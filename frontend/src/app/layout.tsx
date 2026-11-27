@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "UniAdmit AI - Hệ Thống Phân Tích Tuyển Sinh & Big Data MLOps",
-  description: "Dự báo xác suất trúng tuyển liên tục, cố vấn giỏ nguyện vọng Smart Wishlist, phân tích Google Trends và MLOps Dashboard",
+  title: "UniAdmit - Xác suất trúng tuyển dựa trên phân vị",
+  description: "Dự báo phân vị điểm chuẩn và xác suất trúng tuyển, kiểm chứng ngoài mẫu trên dữ liệu công khai",
 };
 
 export default function RootLayout({

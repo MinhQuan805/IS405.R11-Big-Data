@@ -1,0 +1,117 @@
+{
+  "exam_scores": {
+    "rows_read": 9666995,
+    "rows_by_exam_round": {
+      "16": 877460,
+      "17": 861068,
+      "18": 921520,
+      "19": 882594,
+      "20": 881374,
+      "20-2": 10857,
+      "21": 987704,
+      "21-2": 12086,
+      "22": 995441,
+      "23": 1022060,
+      "24": 1061605,
+      "25": 1153226
+    },
+    "excluded_exam_rounds": {
+      "20-2": 10857
+    },
+    "subject_scores_out_of_range_set_null": {},
+    "candidates_without_any_subject": 15772,
+    "rows_written_by_year_program": {
+      "2016/CT2006": 877127,
+      "2017/CT2006": 850303,
+      "2018/CT2006": 921520,
+      "2019/CT2006": 882557,
+      "2020/CT2006": 881374,
+      "2021/CT2006": 999790,
+      "2022/CT2006": 995435,
+      "2023/CT2006": 1017584,
+      "2024/CT2006": 1061604,
+      "2025/CT2006": 22088,
+      "2025/CT2018": 1130984
+    }
+  },
+  "cutoff_scores": {
+    "admission_method_repairs": {
+      "Điểm x��t tuyển kết hợp": "Điểm xét tuyển kết hợp",
+      "Chứng chỉ quốc t���": "Chứng chỉ quốc tế",
+      "Chứng chỉ qu��c tế": "Chứng chỉ quốc tế",
+      "Điểm xét tuyển kết h���p": "Điểm xét tuyển kết hợp",
+      "Điểm học b���": "Điểm học bạ",
+      "Đi��m thi THPT": "Điểm thi THPT",
+      "��iểm thi THPT": "Điểm thi THPT",
+      "Đi���m ĐGNL V-ACT": "Điểm ĐGNL V-ACT",
+      "��iểm ĐGNL HSA": "Điểm ĐGNL HSA",
+      "Điểm h��c bạ": "Điểm học bạ",
+      "Điểm xét tuyển kết h��p": "Điểm xét tuyển kết hợp",
+      "Đi���m thi THPT": "Điểm thi THPT",
+      "Chứng chỉ quốc t��": "Chứng chỉ quốc tế",
+      "Điểm xét tuyển k���t hợp": "Điểm xét tuyển kết hợp"
+    },
+    "clean_issue": {
+      "missing_required_field": 6195,
+      "invalid_year": 1,
+      "non_positive_mark": 6336,
+      "duplicate_row": 3423,
+      "valid": 131716
+    },
+    "valid_by_admission_method": {
+      "Chứng chỉ quốc tế": 2193,
+      "Khác": 2,
+      "Điểm học bạ": 24113,
+      "Điểm thi THPT": 76521,
+      "Điểm thi riêng": 551,
+      "Điểm xét tuyển kết hợp": 4280,
+      "Điểm xét tốt nghiệp THPT": 90,
+      "Điểm ĐGNL H-SCA": 35,
+      "Điểm ĐGNL HSA": 5197,
+      "Điểm ĐGNL QDA": 46,
+      "Điểm ĐGNL SP2E": 24,
+      "Điểm ĐGNL SPT": 1464,
+      "Điểm ĐGNL V-ACT": 11166,
+      "Điểm ĐGTD TSA": 3306,
+      "Điểm Đánh giá đầu vào V-SAT": 1389,
+      "ƯTXT, XT thẳng": 1339
+    },
+    "valid_weighted_subject": 2412,
+    "valid_major_mapping_method": {
+      "ambiguous": 24958,
+      "code_not_in_catalog": 20273,
+      "exact_title": 9434,
+      "longest_title_phrase": 1651,
+      "unique_code": 75400
+    }
+  },
+  "trend_keywords": {
+    "by_type": {
+      "admission_method": 5,
+      "major": 422,
+      "major_group": 32,
+      "school": 268,
+      "subject": 65,
+      "subject_group": 135
+    },
+    "topic_is_school_by_type": {
+      "major": 10,
+      "major_group": 3,
+      "school": 152,
+      "subject": 4,
+      "subject_group": 9
+    }
+  },
+  "rows": {
+    "exam_scores": 9640366,
+    "majors": 506,
+    "score_blocks": 279,
+    "cutoff_scores": 147671,
+    "trend_queries": 879,
+    "trend_keywords": 927,
+    "trend_timeline": 240846,
+    "trend_regions": 10195,
+    "trend_related_queries": 1182
+  },
+  "seconds": 181.7
+}

@@ -1,0 +1,71 @@
+{
+  "score_distribution_knots": 54658,
+  "exam_block_pairs_by_year": {
+    "2016": 2045991,
+    "2017": 3529722,
+    "2018": 3609388,
+    "2019": 3314745,
+    "2020": 3081603,
+    "2021": 3559078,
+    "2022": 3426826,
+    "2023": 3482667,
+    "2024": 3634387,
+    "2025": 1408007
+  },
+  "cutoff_rows_valid": 131716,
+  "scope_reason": {
+    "in_scope": 42852,
+    "other_admission_method": 55195,
+    "non_university": 3106,
+    "forecast_year": 1636,
+    "outside_study_years": 21631,
+    "cutoff_outside_0_30": 1405,
+    "no_supported_block": 5283,
+    "weighted_subject": 608
+  },
+  "labelled_program_years": 38819,
+  "program_years_major_unknown": 11252,
+  "gold_by_year": {
+    "2017": {
+      "rows": 3039,
+      "labelled": 3039
+    },
+    "2018": {
+      "rows": 3260,
+      "labelled": 3260
+    },
+    "2019": {
+      "rows": 3715,
+      "labelled": 3715
+    },
+    "2020": {
+      "rows": 3596,
+      "labelled": 3596
+    },
+    "2021": {
+      "rows": 4093,
+      "labelled": 4093
+    },
+    "2022": {
+      "rows": 4196,
+      "labelled": 4196
+    },
+    "2023": {
+      "rows": 4462,
+      "labelled": 4462
+    },
+    "2024": {
+      "rows": 4854,
+      "labelled": 4854
+    },
+    "2025": {
+      "rows": 5168,
+      "labelled": 5168
+    },
+    "2026": {
+      "rows": 5168,
+      "labelled": 0
+    }
+  },
+  "seconds": 209.4
+}

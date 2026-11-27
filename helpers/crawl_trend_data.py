@@ -826,7 +826,8 @@ class GoogleTrendsCrawler:
         :param date: Time range token or GoogleDateRange enum (e.g. 'today 12-m').
         :param geo: Country code or GoogleGeo enum (e.g. 'VN', 'US', or '' for worldwide).
         :param offline_html_path: Optional path to an offline HTML snapshot for testing/fallback.
-        :return: GoogleTrendResult containing scraped datasets.
+        :Returns:
+         GoogleTrendResult containing scraped datasets.
         """
         # Normalize inputs
         query_terms = [q.strip()] if isinstance(q, str) else [term.strip() for term in q if term.strip()]
@@ -1196,7 +1197,8 @@ def crawl_trend_data(
     :param retry_delay: Base exponential backoff delay in seconds (default: 3.0).
     :param export_dir: Directory path to persist exported CSV files.
     :param offline_html_path: Local HTML file path for testing or offline extraction.
-    :return: GoogleTrendResult schema instance.
+    :Returns:
+         GoogleTrendResult schema instance.
 
     Examples:
     >>> # Example 1: Standard relative token

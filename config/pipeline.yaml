@@ -1,0 +1,86 @@
+# Cấu hình duy nhất của pipeline Spark. Mọi đường dẫn tương đối tính từ thư mục gốc dự án.
+paths:
+  # Đầu ra của Fetcher, đầu vào của Cleaner.
+  raw_score_distribution_ct2006: data-raw/score-distribution/score-distribution-2016-2025-ct2006.parquet
+  raw_score_distribution_ct2018: data-raw/score-distribution/score-distribution-2025-ct2018.parquet
+  raw_cutoff_scores: data-raw/admission-cutoff-score/cutoff-scores.parquet
+  raw_majors: data-raw/admission-cutoff-score/majors.parquet
+  raw_score_blocks: data-raw/admission-cutoff-score/score-blocks.parquet
+  raw_trends: data-raw/google-trends/trends.json
+  lakehouse: lakehouse
+  models: models
+  reports: reports
+
+cleaner:
+  exam_scores:
+    # Đợt 20-2 trùng 100% (10.857/10.857 dòng) với đợt 20 theo kiểm tra điểm từng môn.
+    excluded_exam_rounds: ["20-2"]
+    subject_range: [0, 10]
+  cutoff_scores:
+    # Năm hợp lệ của một dòng điểm chuẩn (dữ liệu thô có năm 0 và các năm 2010..2026).
+    valid_years: [2010, 2026]
+    # Từ khóa (không dấu, chữ thường) trong score_introtext cho biết điểm có môn nhân hệ số hoặc thang 40.
+    # Cleaner chỉ gắn cờ weighted_subject; không tự quy đổi điểm.
+    weighted_subject_keywords: ["thang diem 40", "thang 40", "he so 2", "nhan 2"]
+
+spark:
+  master: local[4]
+  driver_memory: 6g
+  shuffle_partitions: 8
+
+scope:
+  first_year: 2016 # đặc tả: chỉ dùng dữ liệu từ 2016
+  last_year: 2025 # năm có nhãn cuối cùng
+  forecast_year: 2026 # năm phục vụ dự báo
+  first_training_year: 2017 # năm đầu có đặc trưng trễ t-1
+
+modeler:
+  # Loại các dòng điểm chuẩn có môn hệ số / thang 40 khỏi phạm vi (scope_reason = weighted_subject).
+  # Kiểm nghiệm (feature-analysis.ipynb mục 6, đặc tả mục 5.2): loại cho RMSE thấp hơn có ý nghĩa trên cùng tập đánh giá.
+  exclude_weighted_subject: true
+
+trends:
+  window_start_month: 1
+  window_end_month: 6 # cửa sổ nowcasting tháng 1..6, kết thúc trước kỳ thi và ngày công bố điểm chuẩn
+  smoothing: 1.0 # hằng số cộng khi tính log tăng trưởng để xử lý chuỗi bằng 0
+
+evaluation:
+  development_years: [2019, 2020, 2021, 2022, 2023] # dùng để chọn đặc trưng và siêu tham số
+  holdout_years: [2024, 2025] # chỉ dùng một lần cho báo cáo cuối và cổng chất lượng
+  bootstrap_reps: 500
+  seed: 42
+  interval_level: 0.8
+
+model:
+  # Đặc trưng nền (tương đương mốc lag-1) và ứng viên cho bước chọn tiến dần (đặc tả mục 6.2).
+  # Ứng viên = các đặc trưng có kết luận "đóng góp riêng" hoặc "có tín hiệu, trùng lặp" trong
+  # reports/feature_analysis.json (scripts-processing/notebooks/feature-analysis.ipynb, đặc tả mục 5.5).
+  base_features: [prog_prior, is_new_program]
+  candidate_features: [prog_lag2, prog_lag3, prog_mean_lag13, prog_std_lag13, prog_history_years, cutoff_lag1,
+                       cutoff_floor_lag1, cutoff_rows_lag1, num_blocks, num_blocks_listed, score_prior,
+                       score_prior_delta, score_density_at_prior, block_population_ratio, school_min_lag1,
+                       school_major_city, delta_prog_school, inter_prior_school, major_mean_lag1, major_median_lag1,
+                       major_change_lag12, group_mean_lag1, delta_prog_major, inter_school_major]
+  # Mỗi mô hình là trung bình của các LightGBM chỉ khác random_state (đặc tả mục 5.5, 6.1).
+  seeds: [42, 43, 44, 45, 46]
+  # Tham số dùng khi chọn đặc trưng (giống feature-analysis.ipynb); bước tinh chỉnh chọn lại trên search_space.
+  params:
+    n_estimators: 400
+    learning_rate: 0.03
+    num_leaves: 15
+    min_child_samples: 40
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_lambda: 1.0
+  search_space:
+    num_leaves: [7, 15, 31]
+    min_child_samples: [20, 80]
+    n_estimators: [200, 400, 800]
+
+quality_gate:
+  # Mô hình chỉ được phát hành khi tốt hơn mốc lag-1 trên các năm holdout một cách có ý nghĩa
+  # (cận dưới khoảng tin cậy bootstrap 95% của RMSE(lag-1) - RMSE(LightGBM) > 0) và độ bao phủ khoảng 80% đã hiệu chỉnh
+  # nằm trong dải dưới đây.
+  min_coverage: 0.72
+  max_coverage: 0.88

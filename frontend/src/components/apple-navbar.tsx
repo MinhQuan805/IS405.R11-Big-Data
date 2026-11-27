@@ -28,7 +28,7 @@ export const AppleNavbar: React.FC<AppleNavbarProps> = ({
     { id: 1, label: "Thí Sinh", icon: GraduationCap },
     { id: 2, label: "Giáo Viên", icon: Users },
     { id: 3, label: "Google Trends", icon: TrendingUp },
-    { id: 4, label: "MLOps", icon: Cpu },
+    { id: 4, label: "Kiểm định", icon: Cpu },
   ];
 
   return (
@@ -49,7 +49,7 @@ export const AppleNavbar: React.FC<AppleNavbarProps> = ({
                 UniAdmit
               </span>
               <span className="text-[10px] font-bold tracking-wider uppercase text-[#86868b]">
-                v3.0
+                v4.0
               </span>
             </div>
           </div>

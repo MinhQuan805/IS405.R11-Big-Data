@@ -2,17 +2,18 @@
 .venv-linux/
 __pycache__/
 *.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
 logs/*.log
+
+# Dữ liệu và kết quả sinh ra
 data-cleaned/
 data-raw/
-models_backup/
-*.egg-info/
-runs/
-.pytest_cache/
-artifacts/
+lakehouse/
+models/releases/
+models/current.json
+reports/out_of_time_predictions.parquet
 spark-warehouse/
 derby.log
-build/
-models/versions/
-models/current.json
-
+tools/*.jar

@@ -16,7 +16,8 @@ raw_data:
   score_distribution_ct2006: "data-raw/score-distribution/score-distribution-2016-2025-ct2006.parquet"
   score_distribution_ct2018: "data-raw/score-distribution/score-distribution-2025-ct2018.parquet"
 
-# Dữ liệu đã làm sạch / chuẩn hóa (Cleaned Data)
+# Dữ liệu đã làm sạch bằng các script pandas cũ (đã xóa). Pipeline không còn đọc thư mục này; chỉ
+# scripts-fetching/unit-scripts/get_topics.py còn đọc majors, cutoff_scores, score_blocks.
 cleaned_data:
   cutoff_scores: "data-cleaned/admission-cutoff-score/cutoff-scores.parquet"
   majors: "data-cleaned/admission-cutoff-score/majors.parquet"
@@ -37,11 +38,7 @@ supporting_scripts:
 logs:
   google_trends: "logs/google-trends.log"
 
-# Unit Script xử lý dữ liệu (Processing Unit Scripts)
+# Unit Script của Fetcher (các script làm sạch pandas đã được Cleaner Spark thay thế và bị xóa)
 unit_scripts:
-  cutoff_scores: "scripts-processing/unit-scripts/cutoff_scores.py"
-  majors: "scripts-processing/unit-scripts/majors.py"
-  score_blocks: "scripts-processing/unit-scripts/score_blocks.py"
-  clean_trends: "scripts-processing/unit-scripts/clean_trends.py"
   get_topics: "scripts-fetching/unit-scripts/get_topics.py"
   get_trends: "scripts-fetching/unit-scripts/get_trends.py"

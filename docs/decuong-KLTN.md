@@ -107,34 +107,34 @@ graph LR
    - Xử lý dữ liệu theo thời điểm tra cứu (Point-in-Time): Nếu thí sinh tra cứu vào tháng 4 (trước kỳ thi), hệ thống chỉ dùng dữ liệu lũy kế từ tháng 1 đến tháng 4 và so sánh với cùng kỳ năm trước; nếu tra cứu sau tháng 7 (đã có điểm thi), hệ thống dùng dữ liệu trọn vẹn cả mùa thi.
 2. **Module 2 – Xây dựng phổ điểm tích lũy và quy đổi thứ hạng:**
    - Đọc dữ liệu điểm thi toàn quốc của từng tổ hợp môn (A00, B00, D01,...) qua từng năm để tính bảng phân phối điểm tích lũy thực tế.
-   - Quy đổi điểm thi thô $s$ thành **thứ hạng phân vị toàn quốc**: Thí sinh đạt điểm $s$ đang thuộc **Top mấy % cao nhất cả nước**.
+   - Quy đổi điểm thi thô $\text{score\_value}$ thành **thứ hạng phân vị toàn quốc**: Thí sinh đạt điểm $\text{score\_value}$ đang thuộc **Top mấy % cao nhất cả nước**.
 3. **Module 3 – Dự đoán thứ hạng phân vị trúng tuyển:**
-   - Dùng các mô hình học máy (LightGBM) để dự đoán xem ngành học năm nay sẽ lấy thí sinh ở mức Top bao nhiêu % cả nước ($R^*$).
+   - Dùng các mô hình học máy (LightGBM) để dự đoán xem ngành học năm nay sẽ lấy thí sinh ở mức Top bao nhiêu % cả nước ($\text{cutoff\_rank}$).
    - Các đặc trưng đầu vào gồm: thứ hạng điểm chuẩn các năm trước của trường, của ngành trên toàn quốc, độ chênh lệch giữa ngành so với mặt bằng chung của trường, và mức độ quan tâm từ Google Trends.
    - Sử dụng kỹ thuật hồi quy phân vị (Quantile Regression) để đưa ra 3 mốc dự phòng:
-     - *Kịch bản cạnh tranh tăng cao ($\tau = 0.1$):* Điểm chuẩn tăng mạnh, ngành lấy mức top cao hơn bình thường.
-     - *Kịch bản trung bình ($\tau = 0.5$):* Mức điểm chuẩn khả dĩ nhất theo xu hướng các năm.
-     - *Kịch bản hạ nhiệt ($\tau = 0.9$):* Điểm chuẩn giảm nhẹ, an toàn hơn.
+     - *Kịch bản cạnh tranh tăng cao ($\text{quantile\_level} = 0.1$):* Điểm chuẩn tăng mạnh, ngành lấy mức top cao hơn bình thường.
+     - *Kịch bản trung bình ($\text{quantile\_level} = 0.5$):* Mức điểm chuẩn khả dĩ nhất theo xu hướng các năm.
+     - *Kịch bản hạ nhiệt ($\text{quantile\_level} = 0.9$):* Điểm chuẩn giảm nhẹ, an toàn hơn.
    - **Xử lý một số tình huống đặc biệt:**
-     - *Ngành mới mở:* Ước lượng mức điểm khởi điểm dựa trên điểm trung bình của trường và điểm trung bình của ngành đó trên toàn quốc: $\hat{R}^*_{j, t-1} = 0.5 R^*_{\text{school}} + 0.5 R^*_{\text{major}}$ kèm cờ `is_new_program = 1`.
+     - *Ngành mới mở:* Ước lượng mức điểm khởi điểm dựa trên điểm trung bình của trường và điểm trung bình của ngành đó trên toàn quốc: $\widehat{\text{cutoff\_rank}}_{\text{program},\text{year}-1} = 0.5\,\text{cutoff\_rank}_{\text{school},\text{year}-1} + 0.5\,\text{cutoff\_rank}_{\text{major},\text{year}-1}$ kèm cờ `is_new_program = 1`.
      - *Ngành xét nhiều tổ hợp:* Tính toán dung hòa giữa các tổ hợp môn.
      - *Ngành có môn nhân hệ số hoặc điểm ưu tiên cao vượt 30 điểm:* Chuẩn hóa thang điểm và gắn cờ cảnh báo `is_cutoff_over_30 = 1`.
 4. **Module 4 – Tính xác suất trúng tuyển và phân loại nguyện vọng:**
-   - So sánh thứ hạng của thí sinh (từ Module 2) với ngưỡng phân vị dự đoán của ngành (từ Module 3) để tính ra xác suất trúng tuyển cụ thể $P \in [0, 1]$.
+   - So sánh thứ hạng của thí sinh (từ Module 2) với ngưỡng phân vị dự đoán của ngành (từ Module 3) để tính ra xác suất trúng tuyển cụ thể $\text{probability} \in [0, 1]$.
    - Phân loại nguyện vọng thành 3 nhóm:
-     - *Vùng An toàn ($P \ge 80\%$ hoặc $r_{i} \le \hat{R}^*_{0.1}$):* Điểm thí sinh vượt hẳn ngưỡng dự báo, khả năng đỗ rất cao, dùng làm nguyện vọng lót đáy bảo đảm.
-     - *Vùng Cạnh tranh ($50\% \le P < 80\%$ hoặc $\hat{R}^*_{0.1} < r_{i} \le \hat{R}^*_{0.9}$):* Điểm nằm sát ngưỡng dự báo, có cơ hội đỗ tốt nhưng cần chuẩn bị thêm nguyện vọng an toàn phía sau.
-     - *Vùng Rủi ro ($P < 50\%$ hoặc $r_{i} > \hat{R}^*_{0.9}$):* Điểm thấp hơn ngưỡng dự báo, cơ hội đỗ thấp, chỉ nên đặt ở nhóm nguyện vọng mơ ước ban đầu.
+     - *Vùng An toàn ($\text{probability} \ge 80\%$ hoặc $\text{student\_rank}_{\text{student}} \le \widehat{\text{quantile}}_{0.1}$):* Điểm thí sinh vượt hẳn ngưỡng dự báo, khả năng đỗ rất cao, dùng làm nguyện vọng lót đáy bảo đảm.
+     - *Vùng Cạnh tranh ($50\% \le \text{probability} < 80\%$ hoặc $\widehat{\text{quantile}}_{0.1} < \text{student\_rank}_{\text{student}} \le \widehat{\text{quantile}}_{0.9}$):* Điểm nằm sát ngưỡng dự báo, có cơ hội đỗ tốt nhưng cần chuẩn bị thêm nguyện vọng an toàn phía sau.
+     - *Vùng Rủi ro ($\text{probability} < 50\%$ hoặc $\text{student\_rank}_{\text{student}} > \widehat{\text{quantile}}_{0.9}$):* Điểm thấp hơn ngưỡng dự báo, cơ hội đỗ thấp, chỉ nên đặt ở nhóm nguyện vọng mơ ước ban đầu.
 
 #### 1.4.2. Quy trình lựa chọn đặc trưng cho mô hình
 Đối với từng dạng dữ liệu, nhóm áp dụng các kỹ thuật phân tích riêng. Nhìn chung có các kỹ thuật sau đây:
 1. **Phân tích độ trễ:** Khảo sát PACF trên chuỗi điểm chuẩn.
 2. **Khử nhiễu:** Dùng trung bình trượt 2 năm (SMA-2) hoặc trung vị trượt (SMM-2).
-3. **Lọc tương quan song song:** Tính hệ số tương quan Pearson $r$ và Spearman $\rho$.
-4. **Loại bỏ biến trùng lặp (Đa cộng tuyến):** Với các cặp biến đo cùng một đại lượng mà có mức tương quan quá cao ($|r| > 0.8$), loại bỏ biến yếu hơn để tránh làm sai lệch mô hình.
+3. **Lọc tương quan song song:** Tính hệ số tương quan Pearson ($\text{pearson}$) và Spearman ($\text{spearman}$).
+4. **Loại bỏ biến trùng lặp (Đa cộng tuyến):** Với các cặp biến đo cùng một đại lượng mà có mức tương quan quá cao ($|\text{pearson}| > 0.8$), loại bỏ biến yếu hơn để tránh làm sai lệch mô hình.
 5. **Đánh giá mức độ quan trọng bằng cây quyết định (Extra Trees):** Xếp hạng mức độ đóng góp theo chỉ số MDI, giữ lại nhóm biến đóng góp chính ($80\% - 90\%$).
 6. **Khai triển tương tác bậc 2:** Tạo các biến tương tác chéo bậc 2.
-7. **Kiểm định thống kê ANOVA F-test:** Chỉ những biến đạt ý nghĩa thống kê khắt khe ($p < 0.05$) mới được đưa vào tập đặc trưng huấn luyện cuối cùng.
+7. **Kiểm định thống kê ANOVA F-test:** Chỉ những biến đạt ý nghĩa thống kê khắt khe ($\text{p-value} < 0.05$) mới được đưa vào tập đặc trưng huấn luyện cuối cùng.
 
 ---
 
