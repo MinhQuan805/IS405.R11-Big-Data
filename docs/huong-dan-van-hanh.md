@@ -23,14 +23,14 @@ toàn cục khác phiên bản không gây xung đột.
 | Lệnh | Việc thực hiện | Đầu ra |
 | --- | --- | --- |
 | `python -m admission_core clean` | Cleaner (Spark): làm sạch `data-raw/` thành các bảng Silver | `lakehouse/silver/{exam_scores, cutoff_scores, majors, score_blocks, trend_*}`, `reports/clean_audit.json` |
-| `python -m admission_core data` | Modeler (Spark): phổ điểm, phạm vi, nhãn `cutoff_rank`, Trends, 43 đặc trưng | `lakehouse/gold/{score_distribution, exam_population, cutoff_scope, programs, trends_yoy, program_features}`, `reports/modeler_audit.json` |
-| `python -m admission_core train` | Modeler: chọn đặc trưng, tinh chỉnh, kiểm định theo năm, chọn phân phối, cổng chất lượng, phát hành | `reports/evaluation.json`, `reports/out_of_time_predictions.parquet`, `models/releases/<version>/`, `models/current.json` |
+| `python -m admission_core data` | Modeler (Spark): phổ điểm, phạm vi, nhãn `cutoff_rank`, phạm vi mô hình, Trends, 38 đặc trưng | `lakehouse/gold/{score_distribution, exam_population, cutoff_scope, programs, trends_yoy, program_features}`, `reports/modeler_audit.json` |
+| `python -m admission_core train` | Modeler: chọn đặc trưng, tinh chỉnh, kiểm định theo năm, chọn phân phối, phát hành LightGBM (không có cổng chất lượng) | `reports/evaluation.json`, `reports/out_of_time_predictions.parquet`, `models/releases/<version>/`, `models/current.json` |
 | `python -m admission_core run` | `clean`, `data` rồi `train` | như trên |
 | `python -m admission_core serve --port 8000` | API phục vụ bản trong `models/current.json` | `http://127.0.0.1:8000/api/v1/health` |
 
 Tham số khác: `--config <đường dẫn yaml>`.
 
-Muốn đổi năm phát triển/holdout, cửa sổ Trends, đặc trưng ứng viên (`model.candidate_features`) hay cổng chất lượng, sửa
+Muốn đổi năm phát triển/holdout, cửa sổ Trends, hay đặc trưng ứng viên (`model.candidate_features`), sửa
 `config/pipeline.yaml` rồi chạy lại. Đổi năm holdout sau
 khi đã xem kết quả holdout sẽ làm mất tính độc lập của đánh giá, nên không đổi.
 

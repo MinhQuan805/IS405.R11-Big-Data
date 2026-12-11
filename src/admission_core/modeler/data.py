@@ -5,7 +5,7 @@ import time
 from pyspark.sql import functions as F
 
 from admission_core.contracts import TARGET
-from admission_core.modeler.features import build_gold
+from admission_core.modeler.features import HISTORY_SCOPE, build_gold, model_scope
 from admission_core.modeler.labels import SCOPE_ORDER, build_programs, scope_rows
 from admission_core.modeler.score_distribution import build_score_distribution
 from admission_core.modeler.trends import trends_yoy
@@ -27,7 +27,8 @@ def run_modeler_data(config) -> dict:
 
     Returns:
         dict kiểm toán: số mốc phổ điểm, số cặp thí sinh-tổ hợp theo năm, số dòng theo scope_reason, số chương
-        trình-năm có nhãn, số dòng Gold theo năm, thời gian chạy.
+        trình-năm có nhãn, số chương trình-năm trong / ngoài phạm vi mô hình theo năm (model_scope), số dòng Gold theo
+        năm, thời gian chạy.
     """
     started = time.perf_counter()
     spark = build_spark(config, "admission-modeler")
@@ -53,6 +54,11 @@ def run_modeler_data(config) -> dict:
         features = spark.read.parquet(gold("program_features"))
 
         reasons = {r["scope_reason"]: r["count"] for r in rows.groupBy("scope_reason").count().collect()}
+        history = model_scope(programs, config).groupBy("score_year", "history_scope").count().collect()
+        history_scope = {}
+        for r in sorted(history, key=lambda r: r.score_year):
+            history_scope.setdefault(r.score_year, {"in_scope": 0, **{name: 0 for name in HISTORY_SCOPE}})[
+                r.history_scope or "in_scope"] = r["count"]
         by_year = (features.groupBy("score_year").agg(F.count("*").alias("rows"),
                                                       F.sum(F.col(TARGET).isNotNull().cast("int")).alias("labelled"))
                    .orderBy("score_year").collect())
@@ -65,6 +71,7 @@ def run_modeler_data(config) -> dict:
                              **{name: reasons[name] for name in SCOPE_ORDER if name in reasons}},
             "labelled_program_years": programs.count(),
             "program_years_major_unknown": programs.filter(F.col("major_name").isNull()).count(),
+            "model_scope_by_year": history_scope,
             "gold_by_year": {r.score_year: {"rows": r.rows, "labelled": r.labelled} for r in by_year},
             "seconds": round(time.perf_counter() - started, 1),
         }

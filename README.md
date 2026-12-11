@@ -11,21 +11,28 @@ Hệ thống gồm ba module dữ liệu: **Fetcher** (thu thập, `data-raw/`),
 và **Modeler** (Spark cho phổ điểm, nhãn, đặc trưng ở `lakehouse/gold/`; LightGBM cho huấn luyện, đánh giá, phát hành).
 Sau đó là BE (API) và FE (web).
 
-## Kết quả chính (holdout 2024–2025, n = 10.022 chương trình-năm)
+## Kết quả chính (bản 5.2, holdout 2024–2025, n = 6.954 chương trình-năm trong phạm vi mô hình)
+
+Tại thời điểm dự báo chỉ dùng điểm chuẩn các năm trước, phổ điểm năm nay (hoặc gần nhất) và Google Trends; không dùng dữ liệu
+đề án năm nay. Chỉ dự báo chương trình có điểm chuẩn năm trước và ít nhất 2 năm lịch sử. Mô hình học phần thay đổi so với
+lag-1 (điểm chuẩn năm trước tính theo phân vị).
 
 | | LightGBM | Mốc lag-1 |
 | --- | --- | --- |
-| RMSE của $\text{cutoff\_rank}$ | **0,1606** | 0,1763 |
-| R² | **0,793** | 0,750 |
-| Log loss của xác suất | **0,258** | 0,346 |
-| ECE của xác suất | **0,011** | 0,050 |
-| Độ bao phủ khoảng 80% | 0,787 | 0,776 |
+| RMSE của $	ext{cutoff\_rank}$ | **0,1534** | 0,1617 |
+| MAE của $	ext{cutoff\_rank}$ | 0,0980 | **0,0972** |
+| R² | **0,811** | 0,790 |
+| Log loss của xác suất | **0,251** | 0,406 |
+| ECE của xác suất | **0,022** | 0,055 |
+| Độ bao phủ khoảng 80% | 0,765 | 0,727 |
 
-- Chênh lệch RMSE: +0,0157, CI 95% [0,0102; 0,0210] (bootstrap theo trường). Cổng chất lượng đạt.
-- 8 đặc trưng được chọn từ bể 43 ứng viên; đặc trưng, siêu tham số và phân phối (logit-normal) đều chọn chỉ trên các năm
-  2019–2023. Mỗi mô hình là trung bình 5 seed.
-- Đối chiếu với điểm chuẩn thật năm 2026 (708 chương trình): mô hình sai trung bình 1,40 điểm, kém mốc giữ nguyên điểm chuẩn
-  2025 (1,23 điểm); phân tích và các điểm nghi vấn khác ở mục 6.6 và 9 của đặc tả.
+- Chênh lệch RMSE: +0,0082, CI 95% [0,0059; 0,0104] (bootstrap theo trường). Trên năm phát triển 2020–2023 mô hình vẫn kém
+  lag-1 (RMSE 0,1728 so với 0,1694), nên kết luận chưa chắc chắn (`docs/problem-specification.md`, mục 6.5).
+- Không có cổng chất lượng: LightGBM luôn được phát hành. Mỗi dự báo kèm lịch sử điểm chuẩn và **lịch sử dự báo ngoài mẫu**
+  (mô hình đã dự báo các năm 2020–2025 thế nào, đặt cạnh điểm chuẩn thật).
+- Đặc trưng: `prog_prior`, `cutoff_floor_lag1` (chọn tiến dần từ bể 38 ứng viên).
+- Đối chiếu với điểm chuẩn thật năm 2026 (596 chương trình): LightGBM sai trung bình 1,46 điểm, kém mốc giữ nguyên điểm chuẩn
+  2025 (1,19 điểm).
 
 Nguồn số liệu: `reports/evaluation.json` (pipeline) và `reports/model_training.json` (notebook), hai bản trùng nhau.
 
@@ -57,8 +64,8 @@ cd frontend; npm install; npm run dev        # giao diện tại http://localhos
 config/pipeline.yaml              cấu hình duy nhất (đường dẫn data-raw, quy tắc làm sạch, phạm vi, đặc trưng ứng viên, mô hình)
 src/admission_core/
   cleaner/                        Cleaner: điểm thi, điểm chuẩn, danh mục, Google Trends -> lakehouse/silver
-  modeler/                        Modeler: phổ điểm, phạm vi + nhãn, Trends, 43 đặc trưng -> lakehouse/gold;
-                                  huấn luyện, chọn đặc trưng, CQR, cổng chất lượng
+  modeler/                        Modeler: phổ điểm, phạm vi + nhãn, Trends, 38 đặc trưng -> lakehouse/gold;
+                                  huấn luyện, chọn đặc trưng, CQR, phát hành
   probability.py, release.py      xác suất, phát hành bất biến
   inference.py, api.py, cli.py    BE và dòng lệnh
 test/                             kiểm thử Cleaner, Spark, toán, API

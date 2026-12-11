@@ -20,17 +20,16 @@ from admission_core.contracts import BLOCK_SUBJECTS  # noqa: E402
 SUPPORTED_BLOCKS = tuple(sorted(BLOCK_SUBJECTS))
 THPT = "Điểm thi THPT"
 KEYS = ["school_id", "score_code", "score_year"]
-SCIENCE_BLOCKS = {"A00", "A01", "A02", "B00", "D07"}
 GOLD_DECIMALS = 10  # số chữ số thập phân của mọi cột số thực trong Gold
 SCOPE_ORDER = ["other_admission_method", "non_university", "outside_study_years", "cutoff_outside_0_30",
                "no_supported_block", "weighted_subject"]
 
 # Bể đặc trưng ứng viên theo loại dữ liệu nguồn. Đặc trưng đánh dấu (mới) chưa có trong bản 4.0.
+# Chỉ dùng thông tin có tại thời điểm dự báo: điểm chuẩn đến năm trước, phổ điểm, Google Trends (không có đề án năm nay).
 FEATURE_SOURCES = {
-    "program_history": ["prog_prior", "is_new_program", "prog_lag2", "prog_lag3", "prog_mean_lag13",
-                        "prog_change_lag12", "prog_std_lag13", "prog_history_years"],
-    "cutoff_rows": ["cutoff_lag1", "cutoff_floor_lag1", "cutoff_rows_lag1", "num_blocks", "num_blocks_listed",
-                    "weighted_subject", "block_science_share"],
+    "program_history": ["prog_prior", "prog_lag2", "prog_lag3", "prog_mean_lag13", "prog_change_lag12",
+                        "prog_std_lag13", "prog_history_years"],
+    "cutoff_rows": ["cutoff_lag1", "cutoff_floor_lag1", "cutoff_rows_lag1"],
     "score_distribution": ["score_prior", "score_prior_delta", "score_density_at_prior", "block_population_ratio"],
     "school": ["school_mean_lag1", "school_median_lag1", "school_min_lag1", "school_max_lag1", "school_std_lag1",
                "school_n_lag1", "school_change_lag12", "school_major_city", "delta_prog_school",
@@ -39,10 +38,10 @@ FEATURE_SOURCES = {
               "group_mean_lag1", "group_n_lag1", "delta_prog_major", "delta_major_group", "inter_school_major"],
     "trends": ["trend_school_yoy", "trend_major_yoy", "trend_group_yoy", "trend_major_yoy_clean"],
 }
-NEW_FEATURES = {"prog_std_lag13", "prog_history_years", "cutoff_floor_lag1", "cutoff_rows_lag1", "num_blocks_listed",
-                "weighted_subject", "block_science_share", "score_prior_delta", "score_density_at_prior",
-                "block_population_ratio", "school_change_lag12", "school_major_city", "major_std_lag1",
-                "major_change_lag12", "group_n_lag1", "trend_major_yoy_clean"}
+NEW_FEATURES = {"prog_std_lag13", "prog_history_years", "cutoff_floor_lag1", "cutoff_rows_lag1",
+                "score_prior_delta", "score_density_at_prior", "block_population_ratio", "school_change_lag12",
+                "school_major_city", "major_std_lag1", "major_change_lag12", "group_n_lag1", "trend_major_yoy_clean"}
+LATEST_ATTRIBUTES = ["school_name", "program_name", "province_name", "major_name", "major_group_name", "blocks"]
 ALL_FEATURES = [f for names in FEATURE_SOURCES.values() for f in names]
 
 
@@ -152,7 +151,8 @@ def build_programs(rows: pd.DataFrame, lookup: RankLookup) -> pd.DataFrame:
     if pairs.rank_ge.isna().any():
         raise ValueError("Thiếu phổ điểm cho một số (năm, tổ hợp) của điểm chuẩn")
     label = pairs.groupby(KEYS).rank_ge.mean().rename("cutoff_rank")
-    grouped = rows.groupby(KEYS)
+    # Tên trường, chương trình, tỉnh: giá trị của dòng có row_id nhỏ nhất, như Modeler (min_by).
+    grouped = rows.sort_values("row_id").groupby(KEYS)
     out = pd.DataFrame({
         "cutoff_rank": label,
         "school_name": grouped.school_name.first(),
@@ -161,25 +161,37 @@ def build_programs(rows: pd.DataFrame, lookup: RankLookup) -> pd.DataFrame:
         "cutoff_mean": grouped.score_mark.mean(),
         "cutoff_rows": grouped.size(),
         "blocks": grouped.blocks.agg(lambda s: sorted(set().union(*s))),
-        "num_blocks_listed": grouped.blocks_listed.agg(lambda s: max(len(b) for b in s)),
-        "weighted_subject": grouped.weighted_subject.any().astype(int),
+        "weighted_subject": grouped.weighted_subject.any().astype(int),  # chỉ để kiểm toán, không là đặc trưng
     })
     majors = grouped.major_name.agg(lambda s: set(s.dropna()))
     groups = grouped.major_group_name.agg(lambda s: set(s.dropna()))
     out["major_name"] = majors.map(lambda s: next(iter(s)) if len(s) == 1 else None)
     out["major_group_name"] = [next(iter(g)) if len(m) == 1 and len(g) == 1 else None
                                for m, g in zip(majors, groups)]
-    out["num_blocks"] = out.blocks.map(len)
     return out.reset_index()
 
 
-def with_forecast_rows(programs: pd.DataFrame, last_year: int, forecast_year: int) -> pd.DataFrame:
-    """Thêm dòng năm dự báo: chép danh sách chương trình năm cuối có nhãn, nhãn và điểm chuẩn để trống."""
-    future = programs[programs.score_year == last_year].copy()
-    future["score_year"] = forecast_year
-    future[["cutoff_rank", "cutoff_mean", "cutoff_rows"]] = np.nan
-    return pd.concat([programs.assign(offering_carried_forward=0), future.assign(offering_carried_forward=1)],
+def model_scope(config, programs: pd.DataFrame) -> pd.DataFrame:
+    """Chương trình-năm cần dự báo kèm lý do ngoài phạm vi mô hình (history_scope, null = trong phạm vi).
+
+    Gồm chương trình-năm có nhãn từ first_training_year và dòng năm dự báo (danh sách chương trình năm last_year).
+    Ngoài phạm vi khi không có nhãn năm year-1 (no_latest_cutoff) hoặc có ít hơn min_history_years năm có nhãn trước
+    year (short_history).
+    """
+    scope = config.scope
+    labelled = programs.dropna(subset=["cutoff_rank"])
+    targets = labelled.loc[labelled.score_year >= scope["first_training_year"], KEYS + ["cutoff_rank", "cutoff_mean"]]
+    future = labelled.loc[labelled.score_year == scope["last_year"], ["school_id", "score_code"]].assign(
+        score_year=scope["forecast_year"], cutoff_rank=np.nan, cutoff_mean=np.nan)
+    rows = pd.concat([targets.assign(offering_carried_forward=0), future.assign(offering_carried_forward=1)],
                      ignore_index=True)
+    years = labelled.groupby(["school_id", "score_code"]).score_year.apply(np.array).rename("_years")
+    rows = rows.merge(years, on=["school_id", "score_code"], how="left")
+    rows["prog_history_years"] = [int(np.sum(ys < y)) for ys, y in zip(rows._years, rows.score_year)]
+    has_latest = np.array([bool(np.any(ys == y - 1)) for ys, y in zip(rows._years, rows.score_year)])
+    reason = np.where(~has_latest, "no_latest_cutoff",
+                      np.where(rows.prog_history_years < int(scope["min_history_years"]), "short_history", None))
+    return rows.drop(columns="_years").assign(history_scope=reason)
 
 
 # ---------------------------------------------------------------- Trends
@@ -216,26 +228,22 @@ def _lag_stats(labelled: pd.DataFrame, key: str, prefix: str, stats) -> pd.DataF
 
 
 def build_gold(config, programs: pd.DataFrame, lookup: RankLookup, yoy: pd.DataFrame) -> pd.DataFrame:
-    """Bảng Gold tham chiếu: mỗi chương trình-năm với nhãn và toàn bộ ALL_FEATURES.
+    """Bảng Gold tham chiếu: mỗi chương trình-năm trong phạm vi mô hình với nhãn và toàn bộ ALL_FEATURES.
 
-    Ràng buộc thời gian: đặc trưng dựa trên nhãn chỉ dùng năm year-1 trở về trước; thông tin năm year chỉ gồm
-    danh sách tổ hợp, cờ môn hệ số, phổ điểm và Trends tháng 1-6.
+    Ràng buộc thông tin: điểm chuẩn chỉ đến năm year-1 (thuộc tính chương trình lấy từ dòng điểm chuẩn năm year-1),
+    phổ điểm năm year (năm chưa có phổ điểm dùng năm gần nhất) và Trends tháng 1-6 năm year. Không có đề án năm nay.
     """
-    scope = config.scope
     labelled = programs.dropna(subset=["cutoff_rank"])
-    rows = with_forecast_rows(programs, scope["last_year"], scope["forecast_year"])
-    rows = rows[rows.score_year >= scope["first_training_year"]].copy()
+    rows = model_scope(config, programs)
+    rows = rows[rows.history_scope.isna()].drop(columns="history_scope")
 
-    history = labelled[["school_id", "score_code", "score_year", "cutoff_rank", "cutoff_mean", "cutoff_rows"]]
-    for lag in (1, 2, 3):
-        shifted = history.assign(score_year=history.score_year + lag).rename(columns={
-            "cutoff_rank": f"prog_lag{lag}", "cutoff_mean": f"cutoff_lag{lag}", "cutoff_rows": f"cutoff_rows_lag{lag}"})
-        keep = KEYS + [f"prog_lag{lag}"] + ([f"cutoff_lag{lag}", f"cutoff_rows_lag{lag}"] if lag <= 2 else [])
-        rows = rows.merge(shifted[keep], on=KEYS, how="left")
-    first_seen = labelled.groupby(["school_id", "score_code"]).score_year.apply(np.array).rename("_years")
-    rows = rows.merge(first_seen, on=["school_id", "score_code"], how="left")
-    rows["prog_history_years"] = [int(np.sum(ys < y)) if isinstance(ys, np.ndarray) else 0
-                                  for ys, y in zip(rows._years, rows.score_year)]
+    latest = labelled[["school_id", "score_code", "score_year", *LATEST_ATTRIBUTES, "cutoff_rank", "cutoff_mean",
+                       "cutoff_rows"]].rename(columns={"cutoff_rank": "prog_lag1", "cutoff_mean": "cutoff_lag1",
+                                                       "cutoff_rows": "cutoff_rows_lag1"})
+    rows = rows.merge(latest.assign(score_year=latest.score_year + 1), on=KEYS, how="inner")
+    for lag in (2, 3):
+        shifted = labelled[KEYS + ["cutoff_rank"]].rename(columns={"cutoff_rank": f"prog_lag{lag}"})
+        rows = rows.merge(shifted.assign(score_year=shifted.score_year + lag), on=KEYS, how="left")
 
     stats = ["mean", "median", "min", "max", "std", "count"]
     school = _lag_stats(labelled, "school_id", "school", stats).rename(columns={"school_count_lag1": "school_n_lag1"})
@@ -247,20 +255,14 @@ def build_gold(config, programs: pd.DataFrame, lookup: RankLookup, yoy: pd.DataF
         score_year=lambda f: f.score_year + 1).rename(columns={"major_mean_lag1": "major_mean_lag2"})
     group = _lag_stats(labelled, "major_group_name", "group", ["mean", "count"]).rename(
         columns={"group_count_lag1": "group_n_lag1"})
-    national = labelled.groupby("score_year").cutoff_rank.mean().rename("national_mean_lag1").reset_index()
-    national["score_year"] += 1
     rows = (rows.merge(school, on=["school_id", "score_year"], how="left")
             .merge(school2, on=["school_id", "score_year"], how="left")
             .merge(major, on=["major_name", "score_year"], how="left")
             .merge(major2, on=["major_name", "score_year"], how="left")
-            .merge(group, on=["major_group_name", "score_year"], how="left")
-            .merge(national, on="score_year", how="left"))
+            .merge(group, on=["major_group_name", "score_year"], how="left"))
 
     lags = rows[["prog_lag1", "prog_lag2", "prog_lag3"]]
-    cold = (0.5 * rows.school_mean_lag1 + 0.5 * rows.major_mean_lag1).fillna(rows.school_mean_lag1) \
-        .fillna(rows.major_mean_lag1).fillna(rows.group_mean_lag1).fillna(rows.national_mean_lag1)
-    rows["is_new_program"] = rows.prog_lag1.isna().astype(int)
-    rows["prog_prior"] = rows.prog_lag1.fillna(cold)
+    rows["prog_prior"] = rows.prog_lag1
     rows["prog_mean_lag13"] = lags.mean(axis=1)
     rows["prog_change_lag12"] = rows.prog_lag1 - rows.prog_lag2
     rows["prog_std_lag13"] = lags.std(axis=1, ddof=1)
@@ -274,24 +276,18 @@ def build_gold(config, programs: pd.DataFrame, lookup: RankLookup, yoy: pd.DataF
 
     # Điểm chuẩn thô năm trước.
     frac = rows.cutoff_lag1 % 1
-    rows["cutoff_floor_lag1"] = np.where(rows.cutoff_lag1.isna(), np.nan,
-                                         ((rows.cutoff_lag1 <= 18) & np.isin(frac, [0.0, 0.5])).astype(float))
-    rows["block_science_share"] = rows.blocks.map(lambda b: len(set(b) & SCIENCE_BLOCKS) / len(b) if len(b) else np.nan)
+    rows["cutoff_floor_lag1"] = ((rows.cutoff_lag1 <= 18) & np.isin(frac, [0.0, 0.5])).astype(float)
     city = rows.province_name.fillna("")
     rows["school_major_city"] = np.select([city.str.contains("Hà Nội"), city.str.contains("Hồ Chí Minh")], [1, 2], 0)
 
-    # Phổ điểm năm year (năm chưa có phổ điểm dùng năm gần nhất).
+    # Phổ điểm năm year (năm chưa có phổ điểm dùng năm gần nhất), tổ hợp của dòng điểm chuẩn năm trước.
     last_cdf = max(lookup.years)
-    prior, delta_cut, density, ratio = [], [], [], []
+    prior, density, ratio = [], [], []
     for year, blocks, cut in zip(rows.score_year, rows.blocks, rows.cutoff_lag1):
         cdf_year = min(int(year), last_cdf)
-        if pd.isna(cut):
-            prior.append(np.nan)
-            density.append(np.nan)
-        else:
-            prior.append(float(np.mean([lookup.rank(cdf_year, b, cut) for b in blocks])))
-            density.append(float(np.mean([lookup.rank(cdf_year, b, cut - 0.5) - lookup.rank(cdf_year, b, cut + 0.5)
-                                          for b in blocks])))
+        prior.append(float(np.mean([lookup.rank(cdf_year, b, cut) for b in blocks])))
+        density.append(float(np.mean([lookup.rank(cdf_year, b, cut - 0.5) - lookup.rank(cdf_year, b, cut + 0.5)
+                                      for b in blocks])))
         logs = [np.log(lookup.total(cdf_year, b) / lookup.total(cdf_year - 1, b)) for b in blocks]
         ratio.append(float(np.nanmean(logs)) if len(logs) and not np.all(np.isnan(logs)) else np.nan)
     rows["score_prior"] = prior
@@ -369,11 +365,17 @@ def rmse(y, p) -> float:
     return float(np.sqrt(np.mean((np.asarray(y, float) - np.asarray(p, float)) ** 2)))
 
 
+# Mục tiêu học là phần thay đổi so với lag-1 (đặc tả D19): mô hình học g(cutoff_rank) - g(prog_prior) và dự báo
+# g^-1(g(prog_prior) + f). Mô hình rỗng (f = 0) chính là mốc lag-1.
+OFFSET = "prog_prior"
+
+
 def expanding_oof(data: pd.DataFrame, features, params, years, objective="regression", alpha=None,
                   target="cutoff_rank") -> pd.Series:
     """Dự báo ngoài mẫu theo cửa sổ mở rộng: năm y dùng mô hình học từ các năm < y.
 
-    Mỗi năm dùng một SeedEnsemble (trung bình các seed của model.seeds).
+    Mỗi năm dùng một SeedEnsemble (trung bình các seed của model.seeds), học phần thay đổi `target` − prog_prior trên
+    thang thô; dự báo = prog_prior + đầu ra mô hình.
 
     Returns:
         Series dự báo (chỉ số theo `data`) cho các dòng thuộc `years`; dự báo điểm được cắt về [0, 1].
@@ -384,8 +386,8 @@ def expanding_oof(data: pd.DataFrame, features, params, years, objective="regres
         settings["alpha"] = alpha
     for year in years:
         train, test = data[data.score_year < year], data[data.score_year == year]
-        model = SeedEnsemble(**settings).fit(train[list(features)], train[target])
-        pred = model.predict(test[list(features)])
+        model = SeedEnsemble(**settings).fit(train[list(features)], train[target] - train[OFFSET])
+        pred = test[OFFSET].to_numpy(dtype=float) + model.predict(test[list(features)])
         out.loc[test.index] = np.clip(pred, 0, 1) if objective == "regression" else pred
     return out
 
@@ -427,6 +429,8 @@ def from_space(values, space: str) -> np.ndarray:
 def distribution_oof(data: pd.DataFrame, features, params, years, space: str) -> pd.DataFrame:
     """Dự báo ngoài mẫu của mô hình điểm và ba mô hình phân vị trong không gian `space`.
 
+    Mọi mô hình học phần thay đổi g(cutoff_rank) − g(prog_prior); dự báo = g(prog_prior) + đầu ra mô hình.
+
     Returns:
         DataFrame (chỉ số theo `data`, các dòng thuộc `years`) cột mu_space, mu, y_space, q10, q50, q90 (không gian
         `space`, đã sắp xếp lại nếu cắt nhau) và quantiles_crossed.
@@ -434,12 +438,13 @@ def distribution_oof(data: pd.DataFrame, features, params, years, space: str) ->
     frames = []
     for year in years:
         train, test = data[data.score_year < year], data[data.score_year == year]
-        target = to_space(train.cutoff_rank, space)
+        target = to_space(train.cutoff_rank, space) - to_space(train[OFFSET], space)
+        offset = to_space(test[OFFSET], space)
         point = SeedEnsemble(**BASE_PARAMS, **params, objective="regression").fit(train[list(features)], target)
-        raw = np.column_stack([SeedEnsemble(**BASE_PARAMS, **params, objective="quantile", alpha=q)
+        raw = np.column_stack([offset + SeedEnsemble(**BASE_PARAMS, **params, objective="quantile", alpha=q)
                                .fit(train[list(features)], target).predict(test[list(features)]) for q in QUANTILES])
         out = pd.DataFrame(index=test.index)
-        mu = point.predict(test[list(features)])
+        mu = offset + point.predict(test[list(features)])
         out["mu_space"] = np.clip(mu, 0, 1) if space == "raw" else mu
         out["mu"] = from_space(mu, space)
         out["y_space"] = to_space(test.cutoff_rank, space)

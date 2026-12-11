@@ -105,7 +105,9 @@ def test_clean_trends_tables(spark, tmp_path):
         "keyword_metadata": [{"keyword": "Đại học  A", "keyword_type": "school", "selected_mid": "/m/1",
                               "selected_title": "ĐH A", "selected_type": "Trường đại học ở Hà Nội",
                               "relevance_score": 0.9, "selection_reason": "best_relevant_topic", "candidate_count": 3}],
-        "interest_over_time": {"nonzero_points": 2, "average_interest": 50.0, "max_interest": 100,
+        # max_interest dạng số thực như trends.json thật (100.0); request_terms là lô truy vấn gửi cùng một yêu cầu.
+        "interest_over_time": {"nonzero_points": 2, "average_interest": 50.0, "max_interest": 100.0,
+                               "request_terms": ["/m/1", "/m/2"],
                                "timeline": [{"date": "2024-01-01T00:00:00", "value": 40},
                                             {"date": "2024-02-01T00:00:00", "value": 100}]},
         "interest_by_region": {"regions": [{"region": "Hà Nội", "value": 100, "rank": 1}]},
@@ -123,4 +125,5 @@ def test_clean_trends_tables(spark, tmp_path):
     timeline = tables["trend_timeline"].orderBy("query_id", "date").toPandas()
     assert timeline[timeline.query_id == "q1"][["year", "month", "interest"]].values.tolist() == [[2024, 1, 40], [2024, 2, 100]]
     assert tables["trend_regions"].count() == 1 and tables["trend_related_queries"].count() == 1
-    assert tables["trend_queries"].orderBy("query_id").first().query == "Đại học A"
+    first = tables["trend_queries"].orderBy("query_id").first()
+    assert first.query == "Đại học A" and first.max_interest == 100.0 and list(first.request_terms) == ["/m/1", "/m/2"]

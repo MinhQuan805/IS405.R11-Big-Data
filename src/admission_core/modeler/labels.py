@@ -63,8 +63,8 @@ def build_programs(rows: DataFrame, distribution: DataFrame) -> DataFrame:
     Returns:
         DataFrame theo PROGRAM_KEYS với cutoff_rank, school_name, program_name, province_name (giá trị của dòng có row_id
         nhỏ nhất), cutoff_mean (trung bình điểm chuẩn trên các dòng), cutoff_rows, blocks (hợp các tổ hợp),
-        num_blocks, num_blocks_listed (số tổ hợp lớn nhất trong một dòng, kể cả tổ hợp không hỗ trợ),
-        weighted_subject (0/1), major_name, major_group_name (chỉ gán khi mọi dòng cùng một ngành, một nhóm ngành).
+        weighted_subject (0/1, chỉ để kiểm toán), major_name, major_group_name (chỉ gán khi mọi dòng cùng một ngành, một
+        nhóm ngành).
 
     Lỗi:
         ValueError nếu một cặp không có phổ điểm của (năm, tổ hợp).
@@ -87,7 +87,6 @@ def build_programs(rows: DataFrame, distribution: DataFrame) -> DataFrame:
         F.avg("score_mark").alias("cutoff_mean"),
         F.count(F.lit(1)).alias("cutoff_rows"),
         F.array_sort(F.array_distinct(F.flatten(F.collect_list("blocks")))).alias("blocks"),
-        F.max(F.size("blocks_listed")).alias("num_blocks_listed"),
         F.max(F.col("weighted_subject").cast("int")).alias("weighted_subject"),
         F.collect_set("major_name").alias("_majors"),
         F.collect_set("major_group_name").alias("_groups"))
@@ -95,26 +94,4 @@ def build_programs(rows: DataFrame, distribution: DataFrame) -> DataFrame:
     return (grouped.join(label, PROGRAM_KEYS)
             .withColumn("major_name", F.when(single_major, F.col("_majors")[0]))
             .withColumn("major_group_name", F.when(single_major & (F.size("_groups") == 1), F.col("_groups")[0]))
-            .withColumn("num_blocks", F.size("blocks"))
             .drop("_majors", "_groups"))
-
-
-def with_forecast_rows(programs: DataFrame, last_year: int, forecast_year: int) -> DataFrame:
-    """Thêm dòng năm dự báo bằng cách chép danh sách chương trình năm cuối có nhãn.
-
-    Args:
-        programs: kết quả build_programs.
-        last_year: năm có nhãn cuối cùng.
-        forecast_year: năm dự báo.
-
-    Returns:
-        `programs` nối thêm các dòng năm dự báo (cutoff_rank, cutoff_mean, cutoff_rows null); cột
-        offering_carried_forward bằng 1 cho dòng chép, 0 cho dòng gốc.
-    """
-    future = (programs.filter(F.col("score_year") == last_year)
-              .withColumn("score_year", F.lit(forecast_year).cast(programs.schema["score_year"].dataType))
-              .withColumn(TARGET, F.lit(None).cast("double"))
-              .withColumn("cutoff_mean", F.lit(None).cast("double"))
-              .withColumn("cutoff_rows", F.lit(None).cast("long")))
-    return (programs.withColumn("offering_carried_forward", F.lit(0))
-            .unionByName(future.withColumn("offering_carried_forward", F.lit(1))))

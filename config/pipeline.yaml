@@ -33,6 +33,9 @@ scope:
   last_year: 2025 # năm có nhãn cuối cùng
   forecast_year: 2026 # năm phục vụ dự báo
   first_training_year: 2017 # năm đầu có đặc trưng trễ t-1
+  # Chỉ dự báo (và huấn luyện, đánh giá) chương trình-năm có điểm chuẩn năm trước và ít nhất min_history_years năm có
+  # nhãn trước năm dự báo. Chương trình mới hoặc chỉ có một năm lịch sử chưa được phục vụ (đặc tả mục 1, 5.0).
+  min_history_years: 2
 
 modeler:
   # Loại các dòng điểm chuẩn có môn hệ số / thang 40 khỏi phạm vi (scope_reason = weighted_subject).
@@ -52,15 +55,14 @@ evaluation:
   interval_level: 0.8
 
 model:
-  # Đặc trưng nền (tương đương mốc lag-1) và ứng viên cho bước chọn tiến dần (đặc tả mục 6.2).
+  # Đặc trưng nền (LightGBM cần ít nhất một đặc trưng; mô hình học phần thay đổi so với lag-1) và ứng viên cho bước chọn tiến dần (đặc tả mục 6.2).
   # Ứng viên = các đặc trưng có kết luận "đóng góp riêng" hoặc "có tín hiệu, trùng lặp" trong
   # reports/feature_analysis.json (scripts-processing/notebooks/feature-analysis.ipynb, đặc tả mục 5.5).
-  base_features: [prog_prior, is_new_program]
-  candidate_features: [prog_lag2, prog_lag3, prog_mean_lag13, prog_std_lag13, prog_history_years, cutoff_lag1,
-                       cutoff_floor_lag1, cutoff_rows_lag1, num_blocks, num_blocks_listed, score_prior,
-                       score_prior_delta, score_density_at_prior, block_population_ratio, school_min_lag1,
-                       school_major_city, delta_prog_school, inter_prior_school, major_mean_lag1, major_median_lag1,
-                       major_change_lag12, group_mean_lag1, delta_prog_major, inter_school_major]
+  base_features: [prog_prior]
+  # Kết luận "đóng góp riêng" hoặc "có tín hiệu, trùng lặp" của reports/feature_analysis.json (bản 5.2, mục tiêu "thay đổi
+  # so với lag-1", chạy 2026-12-11), trừ nền.
+  candidate_features: [prog_change_lag12, prog_history_years, cutoff_floor_lag1, score_prior_delta, school_major_city,
+                       delta_prog_school, inter_prior_school]
   # Mỗi mô hình là trung bình của các LightGBM chỉ khác random_state (đặc tả mục 5.5, 6.1).
   seeds: [42, 43, 44, 45, 46]
   # Tham số dùng khi chọn đặc trưng (giống feature-analysis.ipynb); bước tinh chỉnh chọn lại trên search_space.
@@ -78,9 +80,4 @@ model:
     min_child_samples: [20, 80]
     n_estimators: [200, 400, 800]
 
-quality_gate:
-  # Mô hình chỉ được phát hành khi tốt hơn mốc lag-1 trên các năm holdout một cách có ý nghĩa
-  # (cận dưới khoảng tin cậy bootstrap 95% của RMSE(lag-1) - RMSE(LightGBM) > 0) và độ bao phủ khoảng 80% đã hiệu chỉnh
-  # nằm trong dải dưới đây.
-  min_coverage: 0.72
-  max_coverage: 0.88
+# Không có cổng chất lượng (đặc tả D18): LightGBM luôn được phát hành; so sánh với lag-1 trên holdout chỉ để báo cáo.

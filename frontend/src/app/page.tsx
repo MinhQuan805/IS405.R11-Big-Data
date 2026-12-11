@@ -14,7 +14,7 @@ const MODULES = [
   { id: 1, title: "1. Thí sinh", desc: "Xác suất trúng tuyển, mô phỏng điểm, phổ điểm và danh sách nguyện vọng", icon: GraduationCap, color: "#0071e3" },
   { id: 2, title: "2. Giáo viên", desc: "Dự báo hàng loạt cho cả lớp vào một chương trình", icon: Users, color: "#5856d6" },
   { id: 3, title: "3. Google Trends", desc: "Tín hiệu tháng 1–6 và đóng góp thực nghiệm vào dự báo", icon: TrendingUp, color: "#ff9500" },
-  { id: 4, title: "4. Kiểm định & MLOps", desc: "Kiểm định theo năm, cổng chất lượng, độ tin cậy xác suất, backtest", icon: Cpu, color: "#af52de" },
+  { id: 4, title: "4. Kiểm định & MLOps", desc: "Kiểm định theo năm, so sánh với lag-1, độ tin cậy xác suất, lịch sử dự báo", icon: Cpu, color: "#af52de" },
 ];
 
 export default function Home() {

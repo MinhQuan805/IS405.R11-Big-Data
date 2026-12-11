@@ -12,8 +12,12 @@ Notebook kiểm nghiệm bằng dữ liệu các giả định và **từng đ�
 Kết quả được ghi vào mục "Kết quả kiểm nghiệm thực tế" của `docs/problem-specification.md`.
 
 - **Đầu vào:** các bảng Silver do Cleaner sinh ra (`python -m admission_core clean`).
-- **Cài đặt tham chiếu:** `prototype.py` (pandas + duckdb) dựng phổ điểm, nhãn `cutoff_rank` và 43 đặc trưng ứng viên.
+- **Cài đặt tham chiếu:** `prototype.py` (pandas + duckdb) dựng phổ điểm, nhãn `cutoff_rank` và 38 đặc trưng ứng viên.
   Modeler bằng Spark phải cho kết quả trùng với bản tham chiếu.
+- **Thông tin có tại thời điểm dự báo:** điểm chuẩn đến năm trước, phổ điểm năm nay (chưa có thì dùng phổ điểm mới nhất)
+  và Google Trends tháng 1–6. Không có đề án tuyển sinh năm nay: tổ hợp, ngành, tỉnh của chương trình lấy từ dòng điểm
+  chuẩn năm trước.
+- **Phạm vi mô hình:** chương trình-năm có điểm chuẩn năm trước và ít nhất `scope.min_history_years` năm có nhãn trước đó.
 - **Giao thức:** mọi phép đo dùng để quyết định chỉ chạy trên các **năm phát triển** (dự báo năm $y$ bằng mô hình học từ
   các năm $< y$). Năm holdout không được dùng trong notebook này.
 """)
@@ -128,6 +132,11 @@ code(r"""
 display(rows.scope_reason.fillna("trong phạm vi").value_counts().rename("số dòng").to_frame())
 print("Chương trình-năm có nhãn:", len(programs), "| không xác định được ngành:", int(programs.major_name.isna().sum()))
 print("Số dòng điểm chuẩn trên một chương trình-năm:", programs.cutoff_rows.value_counts().sort_index().head(8).to_dict())
+scope_table = P.model_scope(config, programs)
+model_scope = (scope_table.assign(history_scope=scope_table.history_scope.fillna("in_scope"))
+               .groupby(["score_year", "history_scope"]).size().unstack(fill_value=0))
+print("Phạm vi mô hình theo năm (năm dự báo là danh sách chương trình năm cuối có nhãn):")
+display(model_scope)
 fy = rows[rows.scope_reason == "forecast_year"]
 print(f"Dòng THPT đại học của năm dự báo {config.scope['forecast_year']} có trong dữ liệu thô:", len(fy),
       "| chương trình:", fy[["school_id", "score_code"]].drop_duplicates().shape[0])
@@ -173,15 +182,15 @@ md(r"""
 
 | Nhóm | Đặc trưng | Giả thuyết |
 | --- | --- | --- |
-| program_history | `prog_prior`, `is_new_program` | Quán tính: nhãn năm trước; chương trình mới dùng tiên nghiệm khởi đầu lạnh |
+| program_history | `prog_prior` | Quán tính: nhãn năm trước (luôn có trong phạm vi mô hình) |
 | | `prog_lag2`, `prog_lag3`, `prog_mean_lag13`, `prog_change_lag12` | Lịch sử dài hơn, mức trung bình và xu hướng |
 | | `prog_std_lag13` (mới), `prog_history_years` (mới) | Độ biến động và độ dài lịch sử: chương trình biến động mạnh khó dự báo hơn |
 | cutoff_rows | `cutoff_lag1` | Điểm chuẩn thô năm trước |
 | | `cutoff_floor_lag1` (mới) | Điểm chuẩn năm trước là mức sàn tròn (≤ 18, nguyên hoặc ,5): điểm thô có xu hướng đứng yên |
 | | `cutoff_rows_lag1` (mới) | Số dòng điểm chuẩn năm trước: chương trình công bố điểm riêng theo tổ hợp |
-| | `num_blocks`, `num_blocks_listed` (mới) | Số tổ hợp được hỗ trợ / được liệt kê trong đề án năm nay |
-| | `weighted_subject` (mới) | Đề án có môn nhân hệ số |
-| | `block_science_share` (mới) | Tỷ lệ tổ hợp khối tự nhiên (A00, A01, A02, B00, D07) |
+
+Các đặc trưng từ đề án năm nay của bản trước (`num_blocks`, `num_blocks_listed`, `weighted_subject`,
+`block_science_share`) bị loại khỏi bể vì đề án năm nay không có tại thời điểm dự báo.
 """)
 
 # ------------------------------------------------------------------ 3. trường, ngành
@@ -226,8 +235,16 @@ md(r"""
 """)
 code(r"""
 queries = P.read_silver(config, "trend_queries")
-print("Tỷ lệ chuỗi có đỉnh < 100 (dấu hiệu chuẩn hóa theo lô):", round(float((queries.max_interest < 100).mean()), 4))
 timeline = P.read_silver(config, "trend_timeline")
+peak = timeline.groupby("query_id").interest.max()
+print("Tỷ lệ chuỗi có đỉnh < 100 (dấu hiệu chuẩn hóa theo lô):", round(float((queries.max_interest < 100).mean()), 4),
+      "| tính lại từ chuỗi tháng:", round(float((peak < 100).mean()), 4), "| chuỗi toàn 0:", round(float((peak == 0).mean()), 4))
+batches = queries.assign(batch=queries.request_terms.map(tuple), peak=queries.query_id.map(peak))
+per_batch = batches.groupby("batch").agg(size=("query_id", "size"), at_100=("peak", lambda v: int((v == 100).sum())))
+print("Số lô gửi Google:", len(per_batch), "| kích thước lô:", per_batch["size"].value_counts().to_dict(),
+      "| số chuỗi đạt 100 trong mỗi lô:", per_batch.at_100.value_counts().to_dict())
+others = batches[batches.peak < 100].peak
+print("Đỉnh của các chuỗi không dẫn đầu lô: trung vị", float(others.median()), "| tỷ lệ đỉnh <= 5:", round(float((others <= 5).mean()), 4))
 tl = timeline[timeline.year.between(2016, 2025)]
 mean = tl.groupby("query_id").interest.transform("mean")
 tl = tl[mean > 0].assign(rel=lambda f: f.interest / f.groupby("query_id").interest.transform("mean"))
@@ -259,14 +276,17 @@ sau năm dự báo. Dùng chúng làm đặc trưng sẽ rò rỉ thông tin tư
 md(r"""
 ## 5. Kiểm nghiệm từng đặc trưng
 
-Ba phép đo cho **mọi** đặc trưng trong bể 43 ứng viên, trên năm phát triển:
+Ba phép đo cho **mọi** đặc trưng trong bể 38 ứng viên, trên năm phát triển:
 
 1. **Mô tả:** tỷ lệ khuyết; tương quan Spearman với nhãn và với phần nhãn chưa được quán tính giải thích
    (`cutoff_rank − prog_prior`).
-2. **Thêm một (add-one):** mô hình nền {`prog_prior`, `is_new_program`} cộng thêm đặc trưng; mức giảm RMSE ngoài mẫu.
-   Đo **tín hiệu riêng** của đặc trưng so với quán tính. Với `prog_prior`, nền là dự báo hằng số (trung bình năm học);
-   với `is_new_program`, nền là {`prog_prior`}.
+2. **Thêm một (add-one):** mô hình nền {`prog_prior`} cộng thêm đặc trưng; mức giảm RMSE ngoài mẫu.
+   Đo **tín hiệu riêng** của đặc trưng so với quán tính. Với `prog_prior`, nền là mô hình rỗng: lag-1 cộng mức thay đổi
+   trung bình của các năm học.
 3. **Bỏ một (drop-one):** mô hình với toàn bộ bể, bỏ đặc trưng đó; mức tăng RMSE. Đo **đóng góp không thay thế được**.
+
+**Mục tiêu học** (đặc tả D19): mọi mô hình học phần thay đổi so với lag-1, `cutoff_rank − prog_prior`, và dự báo
+`prog_prior` + phần thay đổi. Mô hình rỗng chính là lag-1, nên mỗi mức giảm RMSE đo đúng phần cải thiện so với lag-1.
 
 Khoảng tin cậy 95% bằng bootstrap theo cụm trường (500 lần). Siêu tham số là giá trị mặc định trong cấu hình; tinh chỉnh
 thuộc `model-training.ipynb`.
@@ -281,7 +301,7 @@ code(r"""
 frame = train_view.reset_index(drop=True)
 in_dev = frame.score_year.isin(DEV)
 seed_check = []
-for label, feats in (("nền", ["prog_prior", "is_new_program"]), ("toàn bể", P.ALL_FEATURES)):
+for label, feats in (("nền", ["prog_prior"]), ("toàn bể", P.ALL_FEATURES)):
     ensemble = P.rmse(frame.cutoff_rank[in_dev], P.expanding_oof(frame, feats, PARAMS, DEV)[in_dev])
     per_seed = []
     for seed in tuple(P.SEEDS):
@@ -306,15 +326,16 @@ def oof(features):
         cache[key] = P.expanding_oof(data, features, PARAMS, DEV).loc[dev]
     return cache[key]
 started = time.perf_counter()
-const = pd.Series([data[data.score_year < yr].cutoff_rank.mean() for yr in data.loc[dev, "score_year"]], index=y.index)
-BASE = ["prog_prior", "is_new_program"]
+# Mô hình rỗng của mục tiêu "thay đổi so với lag-1": lag-1 + mức thay đổi trung bình của các năm học.
+change = data.cutoff_rank - data.prog_prior
+const = pd.Series([prior + change[data.score_year < yr].mean()
+                   for yr, prior in zip(data.loc[dev, "score_year"], data.loc[dev, "prog_prior"])], index=y.index).clip(0, 1)
+BASE = ["prog_prior"]
 results = []
 full = oof(P.ALL_FEATURES)
 for name in P.ALL_FEATURES:
     if name == "prog_prior":
         before, after = const, oof(["prog_prior"])
-    elif name == "is_new_program":
-        before, after = oof(["prog_prior"]), oof(BASE)
     else:
         before, after = oof(BASE), oof(BASE + [name])
     add = P.cluster_bootstrap_gain(y, before, after, clusters, REPS, SEED)
@@ -323,7 +344,8 @@ for name in P.ALL_FEATURES:
                     "drop_gain": drop["gain"], "drop_ci_low": drop["ci_low"], "drop_ci_high": drop["ci_high"]})
 tests = pd.DataFrame(results).set_index("feature")
 print(f"Số mô hình đã huấn luyện: {len(cache) * len(DEV) * len(P.SEEDS)} ({len(P.SEEDS)} seed mỗi lần) | thời gian: {time.perf_counter() - started:.0f} s")
-print(f"RMSE ngoài mẫu (năm phát triển): hằng số {P.rmse(y, const):.5f} | nền {P.rmse(y, oof(BASE)):.5f} | toàn bộ bể {P.rmse(y, full):.5f}")
+print(f"RMSE ngoài mẫu (năm phát triển): lag-1 {P.rmse(y, data.loc[dev, 'prog_prior']):.5f} | mô hình rỗng {P.rmse(y, const):.5f} | "
+      f"nền {P.rmse(y, oof(BASE)):.5f} | toàn bộ bể {P.rmse(y, full):.5f}")
 """)
 code(r"""
 desc = []
@@ -375,11 +397,13 @@ cả hai phương án độc lập với lựa chọn đó.
 """)
 code(r"""
 # Hai phương án được dựng riêng, không phụ thuộc lựa chọn hiện tại của cấu hình (modeler.exclude_weighted_subject).
+# Cờ weighted_subject của chương trình-năm lấy từ bảng nhãn (không phải đặc trưng).
+keys = P.KEYS
 def dev_gold(include_weighted):
-    g = P.load_reference(config, include_weighted=include_weighted)["gold"]
+    r = P.load_reference(config, include_weighted=include_weighted)
+    g = r["gold"].merge(r["programs"][keys + ["weighted_subject"]], on=keys, how="left")
     return g[g.cutoff_rank.notna() & (g.score_year <= max(DEV))].reset_index(drop=True)
 gold_keep, gold_ex = dev_gold(True), dev_gold(False)
-keys = P.KEYS
 in_dev = gold_keep.score_year.isin(DEV)
 common = gold_keep.loc[in_dev & (gold_keep.weighted_subject == 0), keys].merge(
     gold_ex.loc[gold_ex.score_year.isin(DEV), keys], on=keys)
@@ -408,10 +432,16 @@ summary = {
     "development_years": DEV, "params": PARAMS, "bootstrap_reps": REPS,
     "labelled_program_years": int(len(labelled)), "gold_rows": int(len(gold)),
     "scope_reason": rows.scope_reason.fillna("in_scope").value_counts().to_dict(),
+    "model_scope_by_year": {int(y): {k: int(v) for k, v in r.items()} for y, r in model_scope.iterrows()},
     "forecast_year_rows": int((rows.scope_reason == "forecast_year").sum()),
     "duplicate_rounds": dup, "population_2025_over_2024": share.to_dict(),
+    "trends_batches": {"queries": int(len(queries)), "batches": int(len(per_batch)),
+                       "peak_below_100": float((peak < 100).mean()), "all_zero": float((peak == 0).mean()),
+                       "series_at_100_per_batch": {int(k): int(v) for k, v in per_batch.at_100.value_counts().items()},
+                       "non_leader_peak_median": float(others.median()), "non_leader_peak_le_5": float((others <= 5).mean())},
     "pacf": pacf.round(4).to_dict("records"), "persistence": persist.to_dict("records"),
-    "rmse_dev": {"constant": P.rmse(y, const), "base": P.rmse(y, oof(BASE)), "full_pool": P.rmse(y, full)},
+    "rmse_dev": {"lag1": P.rmse(y, data.loc[dev, "prog_prior"]), "null_model": P.rmse(y, const),
+                 "base": P.rmse(y, oof(BASE)), "full_pool": P.rmse(y, full)},
     "weighted_subject_test": weighted_test,
     "seed_check": seed_check.to_dict("records"),
     "features": table.reset_index().replace({np.nan: None}).to_dict("records"),

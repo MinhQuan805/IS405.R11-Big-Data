@@ -26,7 +26,7 @@ graph TD
   SIL --> LB[modeler/labels.py<br/>scope_reason, cutoff_rank]
   SD --> LB
   SIL --> TR[modeler/trends.py<br/>window_sum, yoy]
-  SD --> FE[modeler/features.py<br/>43 đặc trưng ứng viên]
+  SD --> FE[modeler/features.py<br/>38 đặc trưng ứng viên]
   LB --> FE
   TR --> FE
   FE --> G[(gold/program_features)]
@@ -79,15 +79,18 @@ Kết quả ghi `reports/modeler_audit.json`. Thời gian tham khảo (`local[4]
 75–110 giây.
 
 ## 5. Modeler: huấn luyện (`python -m admission_core train`)
-0. Gold sắp theo `(school_id, score_code, score_year)`; mỗi mô hình là `SeedEnsemble` của `model.seeds`.
+0. Gold sắp theo `(school_id, score_code, score_year)`; mỗi mô hình là `SeedEnsemble` của `model.seeds`, học phần thay đổi
+   so với lag-1 $g(	ext{cutoff\_rank}) - g(	ext{prog\_prior})$ trong không gian $g$ của nó (`predict_model` cộng lại
+   $g(	ext{prog\_prior})$).
 1. `forward_feature_selection`: từ `model.base_features`, thêm tiến dần từ `model.candidate_features`, bootstrap theo cụm trường.
 2. `tune`: lưới `num_leaves × min_child_samples × n_estimators`.
 3. Dự báo ngoài mẫu mọi năm trong hai không gian `raw` và `logit`, có hồi quy phân vị và CQR.
 4. Chọn {raw, logit} × {interval, residual} theo log loss trên các năm phát triển.
-5. Đánh giá holdout một lần và áp cổng chất lượng.
-6. Học lại trên mọi năm có nhãn, tính dự báo năm dự báo và phát hành.
+5. Đánh giá holdout một lần (chỉ báo cáo, so với mốc lag-1).
+6. Học lại trên mọi năm có nhãn, tính dự báo năm dự báo và phát hành LightGBM, kèm dự báo ngoài mẫu mọi năm làm lịch sử
+   dự báo.
 
-Cổng chất lượng không đạt thì phát hành mốc lag-1 với khoảng conformal, hoặc không phát hành nếu khoảng đó cũng không đạt.
+Không có cổng chất lượng (đặc tả D18): LightGBM luôn được phát hành.
 
 ## 6. Phục vụ
 - `Predictor` kiểm tra `manifest.json` trước khi nạp. Phổ điểm được giữ dạng mảng numpy theo (năm, tổ hợp) để tìm kiếm nhị phân.

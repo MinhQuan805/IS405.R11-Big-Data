@@ -13,7 +13,7 @@ class Config:
     """Cấu hình pipeline đã đọc từ YAML.
 
     Thuộc tính:
-        raw: nội dung YAML dạng dict (các mục paths, scope, cdf, trends, evaluation, model, quality_gate, spark).
+        raw: nội dung YAML dạng dict (các mục paths, scope, cdf, trends, evaluation, model, spark).
         root: thư mục gốc dự án, dùng để phân giải đường dẫn tương đối trong mục `paths`.
     """
     raw: dict # Nội dung YAML

@@ -2,6 +2,8 @@
 
 Dự báo (mu, khoảng, sigma) của mọi chương trình năm dự báo được tính sẵn khi phát hành.
 Lúc phục vụ chỉ còn: tra phân vị thí sinh trên CDF (O(log n)) và áp công thức Module 4.
+Mọi kết quả đều kèm lịch sử điểm chuẩn của chương trình và dự báo quy ra điểm; không thay dự báo của mô hình bằng
+một giá trị khác (ví dụ điểm chuẩn năm trước) mà không báo cho người dùng.
 """
 import json
 import math
@@ -69,7 +71,11 @@ class Predictor:
             frame["search_key"] = (frame.school_name.map(normalize_title) + " " +
                                    frame.program_name.map(normalize_title) + " " + frame.score_code.str.lower())
         self.forecast_index = self.forecast.set_index(["school_id", "score_code"])
+        history = pd.read_parquet(self.release / "cutoff_history.parquet")
+        self.history = {key: frame.sort_values("score_year") for key, frame in history.groupby(["school_id", "score_code"])}
         self.backtest_index = self.backtest.set_index(["school_id", "score_code", "score_year"])
+        self.backtest_by_program = {key: frame.sort_values("score_year")
+                                    for key, frame in self.backtest.groupby(["school_id", "score_code"])}
         cdf = pd.read_parquet(self.release / "score_distribution.parquet")
         self.cdf = {(int(y), b): (g.score_value.to_numpy(), g.candidates_below.to_numpy(), int(g.total_candidates.iloc[0]))
                     for (y, b), g in cdf.groupby(["score_year", "block"])}
@@ -99,6 +105,83 @@ class Predictor:
         index = int(np.searchsorted(scores, score, side="left"))
         count_below = below[index] if index < len(scores) else total
         return float(1 - count_below / total)
+
+    def score_at_rank(self, year: int, block: str, rank: float) -> float:
+        """Điểm tương ứng một phân vị: mức điểm thấp nhất trên phổ điểm có rank_ge <= rank.
+
+        Cùng quy tắc với phép đổi dự báo ra điểm ở model-training.ipynb mục 6.
+
+        Args:
+            year: năm phổ điểm.
+            block: mã tổ hợp.
+            rank: phân vị trong [0, 1].
+
+        Returns:
+            Mức điểm trên thang [0, 30]; mức cao nhất của phổ điểm khi không mức nào thỏa.
+
+        Lỗi:
+            PredictionError (422) nếu không có phổ điểm của (year, block).
+        """
+        key = (int(year), block)
+        if key not in self.cdf:
+            raise PredictionError(f"Không có phổ điểm năm {year} cho tổ hợp {block}")
+        scores, below, total = self.cdf[key]
+        index = np.nonzero(1 - below / total <= rank)[0]
+        return float(scores[index[0]] if len(index) else scores[-1])
+
+    def cutoff_history(self, school_id: str, score_code: str, before_year: int) -> list:
+        """Điểm chuẩn đã công bố của chương trình trước một năm.
+
+        Args:
+            school_id: mã trường.
+            score_code: mã chương trình.
+            before_year: chỉ lấy các năm nhỏ hơn năm này.
+
+        Returns:
+            Danh sách dict year, cutoff_mean, cutoff_rank, cutoff_rows, blocks theo năm tăng dần.
+        """
+        frame = self.history.get((school_id, score_code))
+        if frame is None:
+            return []
+        frame = frame.loc[frame.score_year < before_year]
+        return [_clean_dict({"year": int(r.score_year), "cutoff_mean": r.cutoff_mean, "cutoff_rank": r.cutoff_rank,
+                             "cutoff_rows": int(r.cutoff_rows), "blocks": list(r.blocks)})
+                for r in frame.itertuples()]
+
+    def prediction_history(self, school_id: str, score_code: str, block: str, before_year: int) -> list:
+        """Dự báo ngoài mẫu của mô hình cho các năm trước, đặt cạnh điểm chuẩn thật.
+
+        Mỗi năm là dự báo của mô hình chỉ học từ các năm trước năm đó, nên cho thấy mô hình đã đoán đúng sai thế nào
+        với chính chương trình này. Phân vị dự báo được quy ra điểm trên phổ điểm cùng năm của tổ hợp `block`.
+
+        Args:
+            school_id: mã trường.
+            score_code: mã chương trình.
+            block: tổ hợp dùng để quy phân vị ra điểm.
+            before_year: chỉ lấy các năm nhỏ hơn năm này.
+
+        Returns:
+            Danh sách dict year, holdout (năm holdout hay năm phát triển), predicted_rank (trung vị), interval_80
+            (thang cutoff_rank), predicted_score, interval_80_score (điểm; None khi thiếu phổ điểm năm đó),
+            actual_rank, actual_cutoff_mean, inside_interval, theo năm tăng dần.
+        """
+        frame = self.backtest_by_program.get((school_id, score_code))
+        if frame is None:
+            return []
+        space = self.metadata["distribution"]["space"]
+        rows = []
+        for r in frame.loc[frame.score_year < before_year].itertuples():
+            year, median = int(r.score_year), float(from_space(r.dist_mu, space))
+            has_cdf = (year, block) in self.cdf
+            rows.append(_clean_dict({
+                "year": year, "holdout": bool(r.holdout), "predicted_rank": median,
+                "interval_80": [float(r.lo), float(r.hi)],
+                "predicted_score": self.score_at_rank(year, block, median) if has_cdf else None,
+                "interval_80_score": ([self.score_at_rank(year, block, float(r.hi)),
+                                       self.score_at_rank(year, block, float(r.lo))] if has_cdf else None),
+                "actual_rank": float(r.cutoff_rank), "actual_cutoff_mean": r.cutoff_mean,
+                "inside_interval": bool(r.lo <= r.cutoff_rank <= r.hi)}))
+        return rows
 
     def cdf_curve(self, year: int, block: str, points: int = 241) -> dict:
         """Đường rank_ge theo điểm trên lưới đều [0, 30], dùng để vẽ biểu đồ.
@@ -132,12 +215,14 @@ class Predictor:
                 total_score (điểm trong [0, 30]) hoặc rank (phân vị trong [0, 1]);
                 mode: "forecast" (mặc định) hoặc "backtest";
                 cdf_year: năm phổ điểm để tra phân vị (forecast; mặc định năm phổ điểm mới nhất);
-                year: năm holdout (bắt buộc khi backtest).
+                year: năm có dự báo ngoài mẫu (bắt buộc khi backtest).
 
         Returns:
         
-            dict gồm student_rank, cutoff_percentile_forecast, probability, tier, scenario, flags, predictor,
-            model_version, latency_ms, và actual khi backtest.
+            dict gồm student_rank, cutoff_percentile_forecast, cutoff_score_forecast (dự báo quy ra điểm trên phổ
+            điểm cdf_year của tổ hợp), cutoff_history (điểm chuẩn các năm trước), prediction_history (dự báo ngoài mẫu
+            của mô hình cho các năm trước, kèm điểm chuẩn thật), probability, tier, scenario, flags,
+            predictor, model_version, latency_ms, và actual khi backtest.
 
         Lỗi:
             PredictionError: 400 request sai, 404 không có dự báo cho chương trình, 422 chương trình không xét tổ hợp
@@ -192,6 +277,13 @@ class Predictor:
         dist_mu, dist_sigma = float(row.dist_mu), float(row.dist_sigma)
         probability = admission_probability(rank, dist_mu, dist_sigma, space)
         median = float(from_space(dist_mu, space))
+        # Quy dự báo phân vị ra điểm trên phổ điểm dùng để tra phân vị thí sinh. Phân vị nhỏ (cạnh tranh) ứng với điểm cao.
+        score_year = cdf_year if basis != "user_supplied_rank" else int(request.get("cdf_year") or
+                                                                        min(year, self.cdf_years[-1]))
+        score_forecast = {"cdf_year": score_year, "from_proxy_cdf": score_year != year,
+                          "median": self.score_at_rank(score_year, block, median),
+                          "interval_80": [self.score_at_rank(score_year, block, float(row.hi)),
+                                          self.score_at_rank(score_year, block, float(row.lo))]}
         result = {
             "mode": mode, "year": int(year), "school_id": school_id, "school_name": row.school_name,
             "score_code": score_code, "program_name": row.program_name, "block": block,
@@ -200,12 +292,14 @@ class Predictor:
             "cutoff_percentile_forecast": {"mu": float(row.mu), "median": median,
                                            "interval_80": [float(row.lo), float(row.hi)],
                                            "distribution": {"space": space, "mu": dist_mu, "sigma": dist_sigma}},
+            "cutoff_score_forecast": score_forecast,
+            "cutoff_history": self.cutoff_history(school_id, score_code, year),
+            "prediction_history": self.prediction_history(school_id, score_code, block, year),
             "probability": probability, "tier": decision_tier(probability),
             # lo là kịch bản cạnh tranh nhất (cutoff_rank nhỏ), hi là kịch bản hạ nhiệt (cutoff_rank lớn).
             "scenario": ("passes_even_competitive" if rank <= row.lo
                          else "fails_even_relaxed" if rank > row.hi else "within_interval"),
-            "flags": {"is_new_program": bool(row.is_new_program),
-                      "offering_carried_forward": bool(row.get("offering_carried_forward", 0)),
+            "flags": {"offering_carried_forward": bool(row.get("offering_carried_forward", 0)),
                       "rank_from_proxy_cdf": basis.startswith("proxy")},
             "predictor": self.metadata["predictor"], "model_version": self.metadata["version"],
         }
@@ -233,7 +327,7 @@ class Predictor:
         Args:
             school_id: lọc theo trường; None thì không lọc.
             query: từ khóa; mọi từ (đã chuẩn hóa) phải xuất hiện trong tên trường, tên chương trình hoặc mã.
-            mode: "forecast" (năm dự báo) hoặc "backtest" (các năm holdout).
+            mode: "forecast" (năm dự báo) hoặc "backtest" (các năm có dự báo ngoài mẫu).
             year: lọc năm khi backtest.
             limit: số kết quả tối đa.
 
@@ -250,7 +344,7 @@ class Predictor:
             for token in normalize_title(query).split():
                 frame = frame.loc[frame.search_key.str.contains(token, regex=False)]
         columns = ["school_id", "school_name", "score_code", "program_name", "score_year", "major_name",
-                   "major_group_name", "blocks", "mu", "lo", "hi", "is_new_program"]
+                   "major_group_name", "blocks", "mu", "lo", "hi"]
         if mode == "backtest":
             columns += ["cutoff_rank", "cutoff_mean"]
         return [_clean_dict(r) for r in frame[columns].head(limit).to_dict("records")]

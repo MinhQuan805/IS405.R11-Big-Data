@@ -36,20 +36,20 @@
   },
   "cutoff_scores": {
     "admission_method_repairs": {
-      "Điểm x��t tuyển kết hợp": "Điểm xét tuyển kết hợp",
-      "Chứng chỉ quốc t���": "Chứng chỉ quốc tế",
-      "Chứng chỉ qu��c tế": "Chứng chỉ quốc tế",
-      "Điểm xét tuyển kết h���p": "Điểm xét tuyển kết hợp",
-      "Điểm học b���": "Điểm học bạ",
-      "Đi��m thi THPT": "Điểm thi THPT",
-      "��iểm thi THPT": "Điểm thi THPT",
-      "Đi���m ĐGNL V-ACT": "Điểm ĐGNL V-ACT",
+      "Đi���m thi THPT": "Điểm thi THPT",
       "��iểm ĐGNL HSA": "Điểm ĐGNL HSA",
+      "��iểm thi THPT": "Điểm thi THPT",
+      "Chứng chỉ qu��c tế": "Chứng chỉ quốc tế",
+      "Điểm học b���": "Điểm học bạ",
       "Điểm h��c bạ": "Điểm học bạ",
       "Điểm xét tuyển kết h��p": "Điểm xét tuyển kết hợp",
-      "Đi���m thi THPT": "Điểm thi THPT",
       "Chứng chỉ quốc t��": "Chứng chỉ quốc tế",
-      "Điểm xét tuyển k���t hợp": "Điểm xét tuyển kết hợp"
+      "Đi���m ĐGNL V-ACT": "Điểm ĐGNL V-ACT",
+      "Đi��m thi THPT": "Điểm thi THPT",
+      "Điểm xét tuyển k���t hợp": "Điểm xét tuyển kết hợp",
+      "Điểm x��t tuyển kết hợp": "Điểm xét tuyển kết hợp",
+      "Điểm xét tuyển kết h���p": "Điểm xét tuyển kết hợp",
+      "Chứng chỉ quốc t���": "Chứng chỉ quốc tế"
     },
     "clean_issue": {
       "missing_required_field": 6195,
@@ -113,5 +113,5 @@
     "trend_regions": 10195,
     "trend_related_queries": 1182
   },
-  "seconds": 181.7
+  "seconds": 70.9
 }

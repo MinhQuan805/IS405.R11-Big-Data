@@ -17,10 +17,14 @@ Kết quả được ghi vào mục "Kết quả hiệu chỉnh" của `docs/pro
 | 2 | Siêu tham số LightGBM | RMSE ngoài mẫu | năm phát triển |
 | 3 | Không gian phân phối (raw, logit) và cách tính $\sigma$ | log loss của xác suất trên nhãn thay thế | năm phát triển |
 | 4 | Khoảng 80% (CQR) | độ bao phủ thực nghiệm từng năm | năm phát triển |
-| 5 | Đánh giá cuối và cổng chất lượng | thắng mốc lag-1 có ý nghĩa; độ bao phủ trong dải cấu hình | holdout (một lần) |
+| 5 | Đánh giá cuối | so với mốc lag-1 và độ bao phủ (chỉ báo cáo, không có cổng chất lượng) | holdout (một lần) |
 | 6 | Kiểm chứng năm dự báo | sai số điểm chuẩn thô so với điểm chuẩn thật đã công bố | năm dự báo |
 
 Tập ứng viên của bước 1 được đọc từ kết quả kiểm nghiệm `reports/feature_analysis.json` (notebook `feature-analysis.ipynb`).
+
+**Mục tiêu học** (đặc tả D19): mọi mô hình học phần thay đổi so với lag-1, $g(	ext{cutoff\_rank}) - g(	ext{prog\_prior})$, trong
+không gian $g$ của chính nó (thang thô cho mô hình điểm; thô hoặc logit cho mô hình phân phối), và dự báo
+$g^{-1}(g(	ext{prog\_prior}) + \hat f)$. Mô hình rỗng ($\hat f = 0$) chính là mốc lag-1.
 """)
 
 code(r"""
@@ -58,14 +62,15 @@ học từ chính chương trình đó ở năm sau, nên sai số bị đánh g
 code(r"""
 from sklearn.model_selection import KFold
 import lightgbm as lgb
-BASE = ["prog_prior", "is_new_program"]
+BASE = ["prog_prior"]
 pool = [f["feature"] for f in analysis["features"]]
 dev_part = data[data.score_year <= max(DEV)].reset_index(drop=True)
 mask = dev_part.score_year.isin(DEV)
 kfold = np.zeros(len(dev_part))
 for tr, te in KFold(5, shuffle=True, random_state=SEED).split(dev_part):
-    m = P.SeedEnsemble(**P.BASE_PARAMS, **BASE_PARAMS).fit(dev_part.iloc[tr][pool], dev_part.iloc[tr].cutoff_rank)
-    kfold[te] = np.clip(m.predict(dev_part.iloc[te][pool]), 0, 1)
+    m = P.SeedEnsemble(**P.BASE_PARAMS, **BASE_PARAMS).fit(dev_part.iloc[tr][pool],
+                                                           dev_part.iloc[tr].cutoff_rank - dev_part.iloc[tr].prog_prior)
+    kfold[te] = np.clip(dev_part.iloc[te].prog_prior.to_numpy() + m.predict(dev_part.iloc[te][pool]), 0, 1)
 expanding = P.expanding_oof(dev_part, pool, BASE_PARAMS, DEV)
 print(f"RMSE trên năm phát triển, toàn bộ bể: K-fold ngẫu nhiên {P.rmse(dev_part.cutoff_rank[mask], kfold[mask]):.5f} | "
       f"cửa sổ theo năm {P.rmse(dev_part.cutoff_rank[mask], expanding[mask]):.5f}")
@@ -74,7 +79,7 @@ print(f"RMSE trên năm phát triển, toàn bộ bể: K-fold ngẫu nhiên {P.
 md(r"""
 ## 1. Chọn đặc trưng
 Ứng viên là các đặc trưng mà `feature-analysis.ipynb` kết luận "đóng góp riêng" hoặc "có tín hiệu, trùng lặp".
-Bắt đầu từ nền {`prog_prior`, `is_new_program`} (tương đương mốc lag-1). Mỗi vòng thử thêm từng ứng viên còn lại, chọn
+Bắt đầu từ nền {`prog_prior`} (lag-1 cộng phần thay đổi học theo `prog_prior`). Mỗi vòng thử thêm từng ứng viên còn lại, chọn
 ứng viên giảm RMSE ngoài mẫu nhiều nhất, và chỉ nhận khi cận dưới CI bootstrap 95% của mức giảm > 0.
 """)
 code(r"""
@@ -207,16 +212,16 @@ display(cov[cov["tập"] == "phát triển"].round(4))
 """)
 
 md(r"""
-## 5. Đánh giá holdout (một lần) và cổng chất lượng
-Mọi lựa chọn ở mục 1–4 đã cố định trước khi xem holdout.
+## 5. Đánh giá holdout (một lần)
+Mọi lựa chọn ở mục 1–4 đã cố định trước khi xem holdout. Không có cổng chất lượng (đặc tả D18): LightGBM luôn được phát
+hành; các số dưới đây chỉ để báo cáo, và người dùng thấy lịch sử dự báo ngoài mẫu đi kèm mỗi dự báo.
 """)
 code(r"""
 point = P.expanding_oof(data, FEATURES, PARAMS, HOLD)
 hold = data[data.score_year.isin(HOLD)].assign(mu=point.loc[data.score_year.isin(HOLD)])
 gain = P.cluster_bootstrap_gain(hold.cutoff_rank, hold.prog_prior, hold.mu, hold.school_id, REPS, SEED)
 by = []
-for key, g in [("tổng", hold)] + [(int(yr), g) for yr, g in hold.groupby("score_year")] + \
-              [("chương trình mới" if k else "chương trình cũ", g) for k, g in hold.groupby("is_new_program")]:
+for key, g in [("tổng", hold)] + [(int(yr), g) for yr, g in hold.groupby("score_year")]:
     by.append({"phần": key, "n": len(g), "RMSE LightGBM": P.rmse(g.cutoff_rank, g.mu), "RMSE lag-1": P.rmse(g.cutoff_rank, g.prog_prior),
                "MAE LightGBM": float(np.mean(np.abs(g.cutoff_rank - g.mu))), "MAE lag-1": float(np.mean(np.abs(g.cutoff_rank - g.prog_prior)))})
 by = pd.DataFrame(by); display(by.round(4))
@@ -229,9 +234,7 @@ prob = calibration_table(hd.mu_space.to_numpy(), hd[f"sigma_{SIGMA}"].to_numpy()
 prob_log = calibration_table(hd.mu_space.to_numpy(), hd[f"sigma_{SIGMA}"].to_numpy(), actual.to_numpy(), grid=LOG_RANK_GRID, space=SPACE)
 print("Xác suất trên holdout:", {k: round(prob[k], 4) for k in ("brier", "log_loss", "ece")},
       "| lưới log:", {k: round(prob_log[k], 4) for k in ("brier", "log_loss", "ece")})
-gate = config["quality_gate"]
-checks = {"beats_baseline": gain["ci_low"] > 0, "coverage_in_range": gate["min_coverage"] <= coverage <= gate["max_coverage"]}
-print("Cổng chất lượng:", checks, "| độ bao phủ holdout:", round(coverage, 4), "| dải:", [gate["min_coverage"], gate["max_coverage"]])
+print("Độ bao phủ khoảng 80% trên holdout:", round(coverage, 4))
 rel = pd.DataFrame(prob["reliability"])
 plt.figure(figsize=(5, 5)); plt.plot([0, 1], [0, 1], "k--", lw=1)
 plt.plot(rel.mean_predicted, rel.observed_rate, "o-"); plt.xlabel("xác suất dự báo"); plt.ylabel("tỷ lệ đỗ (nhãn thay thế)")
@@ -246,15 +249,17 @@ Phép kiểm chứng đặt trên **thang điểm thô**:
 - dự báo được đổi sang điểm thô bằng phổ điểm gần nhất: mức điểm thấp nhất có `rank_ge` ≤ dự báo, trung bình theo tổ hợp;
 - mốc so sánh: giữ nguyên điểm chuẩn thô năm trước (`cutoff_lag1`).
 
+Chỉ các chương trình trong phạm vi mô hình (có điểm chuẩn năm trước và đủ lịch sử) có dòng dự báo.
+
 Cả hai cách cùng chịu sai số do độ khó đề năm dự báo chưa biết, nên phép so sánh là công bằng.
 """)
 code(r"""
 FY = int(config.scope["forecast_year"]); last_cdf = max(lookup.years)
 actual_rows = rows[(rows.scope_reason == "forecast_year") & rows.score_mark.between(0, 30) & (rows.blocks.map(len) > 0)]
 actual = actual_rows.groupby(P.KEYS).score_mark.mean().rename("actual_cutoff").reset_index()
-final = P.SeedEnsemble(**P.BASE_PARAMS, **PARAMS).fit(data[FEATURES], data.cutoff_rank)
+final = P.SeedEnsemble(**P.BASE_PARAMS, **PARAMS).fit(data[FEATURES], data.cutoff_rank - data.prog_prior)
 future = gold[gold.score_year == FY].copy()
-future["mu"] = np.clip(final.predict(future[FEATURES]), 0, 1)
+future["mu"] = np.clip(future.prog_prior.to_numpy() + final.predict(future[FEATURES]), 0, 1)
 
 def to_score(rank, blocks):
     values = []
@@ -272,7 +277,9 @@ err_model, err_lag = check.pred_cutoff - check.actual_cutoff, check.cutoff_lag1 
 fy_check = {"programs": len(check), "mae_model": float(err_model.abs().mean()), "mae_lag1_raw": float(err_lag.abs().mean()),
             "within_1_model": float((err_model.abs() <= 1).mean()), "within_1_lag1_raw": float((err_lag.abs() <= 1).mean()),
             "bias_model": float(err_model.mean()), "bias_lag1_raw": float(err_lag.mean())}
-print(f"Năm {FY}: {len(actual)} chương trình có điểm chuẩn thật; ghép được với dòng dự báo và có điểm chuẩn năm trước: {len(check)}")
+print(f"Năm {FY}: {len(actual)} chương trình có điểm chuẩn thật | dòng dự báo trong phạm vi mô hình: {len(future)} | "
+      f"ghép được: {len(check)}")
+fy_check["actual_programs"], fy_check["forecast_rows"] = int(len(actual)), int(len(future))
 print({k: round(v, 4) if isinstance(v, float) else v for k, v in fy_check.items()})
 """)
 
@@ -288,7 +295,6 @@ summary = {"features": FEATURES, "candidates": candidates, "selection_steps": st
            "holdout": {"by": by.round(6).to_dict("records"), "rmse_gain_bootstrap": gain, "coverage_calibrated": coverage,
                        "probability": {k: prob[k] for k in ("brier", "log_loss", "ece")},
                        "probability_log_grid": {k: prob_log[k] for k in ("brier", "log_loss", "ece")}},
-           "quality_gate": {"checks": checks, "passed": all(checks.values()), **gate},
            "forecast_year_check": {"year": FY, **fy_check}}
 out = config.path("reports") / "model_training.json"
 out.write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
@@ -298,7 +304,6 @@ print(f"- Siêu tham số: num_leaves={PARAMS['num_leaves']}, min_child_samples=
 print(f"- Phân phối: {CHOSEN}.")
 print(f"- Holdout: RMSE LightGBM {t.loc['tổng', 'RMSE LightGBM']:.4f} so với lag-1 {t.loc['tổng', 'RMSE lag-1']:.4f}; "
       f"mức giảm {gain['gain']:.4f} [{gain['ci_low']:.4f}; {gain['ci_high']:.4f}]; độ bao phủ 80% = {coverage:.3f}.")
-print(f"- Cổng chất lượng: {'đạt' if all(checks.values()) else 'không đạt'} {checks}.")
 print(f"- Năm {FY}: MAE điểm chuẩn thô {fy_check['mae_model']:.3f} (mô hình) so với {fy_check['mae_lag1_raw']:.3f} (giữ điểm năm trước), "
       f"{len(check)} chương trình.")
 print("Đã ghi", out)

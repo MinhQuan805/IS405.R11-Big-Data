@@ -16,8 +16,9 @@ RAW_TRENDS_SCHEMA = (
     "keyword_metadata array<struct<keyword: string, keyword_type: string, selected_mid: string, "
     "selected_title: string, selected_type: string, relevance_score: double, selection_reason: string, "
     "candidate_count: bigint>>, "
-    "interest_over_time struct<nonzero_points: bigint, average_interest: double, max_interest: bigint, "
-    "timeline: array<struct<date: string, value: bigint>>>, "
+    # max_interest được ghi dạng số thực (100.0): khai báo bigint làm Spark đọc ra null.
+    "interest_over_time struct<nonzero_points: bigint, average_interest: double, max_interest: double, "
+    "request_terms: array<string>, timeline: array<struct<date: string, value: bigint>>>, "
     "interest_by_region struct<regions: array<struct<region: string, value: bigint, rank: bigint>>>, "
     f"commonly_searched_queries struct<top_queries: {_RELATED}, rising_queries: {_RELATED}>")
 
@@ -45,7 +46,8 @@ def clean_trends(spark: SparkSession, config) -> dict:
     Returns:
         dict tên bảng -> DataFrame:
             trend_queries: một dòng mỗi truy vấn (query_id, query, query_kind, mid, title, topic_type,
-                selection_score, status, geo, date_range, nonzero_points, average_interest, max_interest).
+                selection_score, status, geo, date_range, nonzero_points, average_interest, max_interest,
+                request_terms: các truy vấn gửi chung một yêu cầu, được Google chuẩn hóa chung về đỉnh 100).
             trend_keywords: ánh xạ thực thể tuyển sinh -> truy vấn (query_id, keyword, keyword_type, selected_mid,
                 selected_title, selected_type, relevance_score, selection_reason, candidate_count,
                 topic_is_school: chủ đề được chọn là một cơ sở đào tạo).
@@ -62,7 +64,8 @@ def clean_trends(spark: SparkSession, config) -> dict:
         "status", "geo", "date_range",
         F.col("interest_over_time.nonzero_points").cast("int").alias("nonzero_points"),
         F.col("interest_over_time.average_interest").cast("double").alias("average_interest"),
-        F.col("interest_over_time.max_interest").cast("int").alias("max_interest"))
+        F.col("interest_over_time.max_interest").cast("double").alias("max_interest"),
+        F.col("interest_over_time.request_terms").alias("request_terms"))
 
     with_meta = raw.filter(F.size("keyword_metadata") > 0).select(
         "query_id", F.explode("keyword_metadata").alias("m")).select(

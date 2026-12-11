@@ -25,47 +25,95 @@
   },
   "labelled_program_years": 38819,
   "program_years_major_unknown": 11252,
-  "gold_by_year": {
+  "model_scope_by_year": {
     "2017": {
-      "rows": 3039,
-      "labelled": 3039
+      "in_scope": 0,
+      "no_latest_cutoff": 1389,
+      "short_history": 1650
     },
     "2018": {
-      "rows": 3260,
-      "labelled": 3260
+      "in_scope": 1422,
+      "no_latest_cutoff": 765,
+      "short_history": 1073
     },
     "2019": {
-      "rows": 3715,
-      "labelled": 3715
+      "in_scope": 2371,
+      "no_latest_cutoff": 873,
+      "short_history": 471
     },
     "2020": {
-      "rows": 3596,
-      "labelled": 3596
+      "in_scope": 2548,
+      "no_latest_cutoff": 717,
+      "short_history": 331
     },
     "2021": {
-      "rows": 4093,
-      "labelled": 4093
+      "in_scope": 2816,
+      "no_latest_cutoff": 849,
+      "short_history": 428
     },
     "2022": {
-      "rows": 4196,
-      "labelled": 4196
+      "in_scope": 3088,
+      "no_latest_cutoff": 766,
+      "short_history": 342
     },
     "2023": {
-      "rows": 4462,
-      "labelled": 4462
+      "in_scope": 3177,
+      "no_latest_cutoff": 921,
+      "short_history": 364
     },
     "2024": {
-      "rows": 4854,
-      "labelled": 4854
+      "in_scope": 3428,
+      "no_latest_cutoff": 1023,
+      "short_history": 403
     },
     "2025": {
-      "rows": 5168,
-      "labelled": 5168
+      "in_scope": 3526,
+      "no_latest_cutoff": 1027,
+      "short_history": 615
     },
     "2026": {
-      "rows": 5168,
+      "in_scope": 4299,
+      "no_latest_cutoff": 0,
+      "short_history": 869
+    }
+  },
+  "gold_by_year": {
+    "2018": {
+      "rows": 1422,
+      "labelled": 1422
+    },
+    "2019": {
+      "rows": 2371,
+      "labelled": 2371
+    },
+    "2020": {
+      "rows": 2548,
+      "labelled": 2548
+    },
+    "2021": {
+      "rows": 2816,
+      "labelled": 2816
+    },
+    "2022": {
+      "rows": 3088,
+      "labelled": 3088
+    },
+    "2023": {
+      "rows": 3177,
+      "labelled": 3177
+    },
+    "2024": {
+      "rows": 3428,
+      "labelled": 3428
+    },
+    "2025": {
+      "rows": 3526,
+      "labelled": 3526
+    },
+    "2026": {
+      "rows": 4299,
       "labelled": 0
     }
   },
-  "seconds": 209.4
+  "seconds": 61.0
 }

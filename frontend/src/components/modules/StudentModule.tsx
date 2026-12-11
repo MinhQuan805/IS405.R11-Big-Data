@@ -139,6 +139,7 @@ export function StudentModule() {
 function PredictionView({ result, onAdd }: { result: Prediction; onAdd: () => void }) {
   const style = TIER_STYLE[result.tier.code];
   const [lo, hi] = result.cutoff_percentile_forecast.interval_80;
+  const points = result.cutoff_score_forecast;
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -149,16 +150,69 @@ function PredictionView({ result, onAdd }: { result: Prediction; onAdd: () => vo
           hint={`dự báo điểm μ = ${pct(result.cutoff_percentile_forecast.mu, 2)}`} />
         <Stat label="Khoảng 80%" value={`${pct(lo, 1)}–${pct(hi, 1)}`} hint="đã hiệu chỉnh conformal" />
       </div>
+      <CutoffForecastView result={result} />
       <p className="text-[13px] text-[#6e6e73] dark:text-[#a1a1a6]">{SCENARIO_TEXT[result.scenario]}</p>
       {result.flags.rank_from_proxy_cdf && (
         <Note>Năm {result.year} chưa có phổ điểm trong dữ liệu. Phân vị của bạn được tính trên phổ điểm {result.student_rank.cdf_year};
           giả định này chỉ hợp lý khi độ khó và quần thể thí sinh không đổi.</Note>
       )}
-      {result.flags.is_new_program && <Note>Chương trình chưa có điểm chuẩn năm trước. Dự báo dùng tiên nghiệm khởi đầu lạnh (trường và ngành) nên bất định lớn hơn.</Note>}
+      {points.from_proxy_cdf && (
+        <Note>Điểm chuẩn dự báo được quy từ phân vị ra điểm trên phổ điểm {points.cdf_year} của tổ hợp {result.block}. Nếu đề năm {result.year} dễ hơn,
+          điểm chuẩn thật sẽ cao hơn con số này (và ngược lại).</Note>
+      )}
       <div className="flex items-center justify-between text-[11px] text-[#86868b]">
         <span>Bộ dự báo: {result.predictor} · phân phối {result.cutoff_percentile_forecast.distribution.space === "logit" ? "logit-normal" : "chuẩn"} · {result.model_version}</span>
         <button className="apple-btn-secondary flex items-center gap-1" onClick={onAdd}><Plus className="w-3.5 h-3.5" /> Thêm nguyện vọng</button>
       </div>
+    </div>
+  );
+}
+
+export function CutoffForecastView({ result }: { result: Prediction }) {
+  const points = result.cutoff_score_forecast;
+  const [low, high] = points.interval_80;
+  const predicted = new Map(result.prediction_history.map((p) => [p.year, p]));
+  const hits = result.prediction_history.filter((p) => p.inside_interval).length;
+  return (
+    <div className="space-y-2">
+      <p className="text-[12px] text-[#86868b]">
+        Điểm chuẩn dự báo năm {result.year} ({result.block}): trung vị <b className="tnum">{points.median.toFixed(2)}</b> điểm,
+        khoảng 80% <b className="tnum">{low.toFixed(2)}–{high.toFixed(2)}</b> điểm (quy trên phổ điểm {points.cdf_year}).
+      </p>
+      <table className="w-full text-[12px] tnum">
+        <thead>
+          <tr className="text-left text-[#86868b]">
+            <th className="font-normal">Năm</th><th className="font-normal">Điểm chuẩn (TB các dòng)</th>
+            <th className="font-normal">Phân vị cutoff_rank</th>
+            <th className="font-normal">Mô hình đã dự báo ({result.block})</th><th className="font-normal">Tổ hợp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.cutoff_history.map((h) => {
+            const p = predicted.get(h.year);
+            return (
+              <tr key={h.year}>
+                <td>{h.year}</td><td>{h.cutoff_mean.toFixed(2)}{h.cutoff_rows > 1 ? ` (${h.cutoff_rows} dòng)` : ""}</td>
+                <td>Top {pct(h.cutoff_rank, 2)}</td>
+                <td>{p ? <>{p.predicted_score !== null ? `${p.predicted_score.toFixed(2)} · ` : ""}Top {pct(p.predicted_rank, 2)}
+                  {" "}<span className={p.inside_interval ? "text-emerald-600" : "text-rose-500"}>{p.inside_interval ? "✓ trong khoảng 80%" : "✗ ngoài khoảng 80%"}</span>
+                  {p.holdout ? "" : " (năm phát triển)"}</> : <span className="text-[#86868b]">—</span>}</td>
+                <td>{h.blocks.join(", ")}</td>
+              </tr>
+            );
+          })}
+          <tr className="font-medium">
+            <td>{result.year}</td><td>{points.median.toFixed(2)} (dự báo)</td>
+            <td>Top {pct(result.cutoff_percentile_forecast.median, 2)} (dự báo)</td><td></td><td>{result.block}</td>
+          </tr>
+        </tbody>
+      </table>
+      {result.prediction_history.length > 0 && (
+        <p className="text-[11px] text-[#86868b]">
+          Cột "Mô hình đã dự báo": dự báo của mô hình cho từng năm trước, khi mô hình chỉ học từ các năm trước năm đó (điểm quy trên
+          phổ điểm cùng năm). Điểm chuẩn thật rơi vào khoảng 80% ở {hits}/{result.prediction_history.length} năm.
+        </p>
+      )}
     </div>
   );
 }

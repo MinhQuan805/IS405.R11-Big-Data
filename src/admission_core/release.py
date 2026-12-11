@@ -12,11 +12,13 @@ import pandas as pd
 from admission_core.contracts import PROGRAM_KEYS, SCHEMA_VERSION
 
 IDENTITY = ["school_id", "school_name", "score_code", "program_name", "score_year", "major_name",
-            "major_group_name", "blocks", "num_blocks", "offering_carried_forward"]
+            "major_group_name", "blocks", "offering_carried_forward"]
 # mu: dự báo điểm trên thang cutoff_rank. dist_mu, dist_sigma: tham số phân phối chuẩn trong không gian metadata.distribution.space.
 # q10..q90, lo, hi: trên thang cutoff_rank.
-PREDICTION = ["mu", "dist_mu", "dist_sigma", "q10", "q50", "q90", "lo", "hi", "prog_prior", "is_new_program",
-              "prog_lag1", "score_prior_proxy_cdf"]
+PREDICTION = ["mu", "dist_mu", "dist_sigma", "q10", "q50", "q90", "lo", "hi", "prog_prior", "prog_lag1",
+              "cutoff_lag1", "prog_history_years", "score_prior_proxy_cdf"]
+# Lịch sử điểm chuẩn của mọi chương trình-năm có nhãn, hiển thị kèm mọi dự báo.
+HISTORY = ["school_id", "score_code", "score_year", "cutoff_mean", "cutoff_rank", "cutoff_rows", "blocks"]
 
 
 def checksum(path: Path) -> str:
@@ -36,20 +38,21 @@ def checksum(path: Path) -> str:
     return digest.hexdigest()
 
 
-def publish_release(config, report, predictor, features, models, forecast, backtest, q_hat, distribution) -> dict:
+def publish_release(config, report, features, models, forecast, backtest, q_hat, distribution) -> dict:
     """Phát hành một bản mô hình bất biến vào models/releases/<phiên bản>/ và trỏ models/current.json tới nó.
 
-    Ghi mô hình LightGBM dạng văn bản, forecast.parquet, backtest.parquet, bản sao score_distribution và trends_yoy,
-    metadata.json, manifest.json (SHA-256 mọi tệp). Con trỏ current.json được thay thế nguyên tử bằng os.replace.
+    Ghi mô hình LightGBM dạng văn bản, forecast.parquet, backtest.parquet (lịch sử dự báo ngoài mẫu mọi năm),
+    cutoff_history.parquet (lịch sử điểm chuẩn),
+    bản sao score_distribution và trends_yoy, metadata.json, manifest.json (SHA-256 mọi tệp). Con trỏ current.json được thay thế nguyên tử bằng os.replace.
 
     Args:
         config: Config.
         report: báo cáo đánh giá từ run_training.
-        predictor: "lightgbm" hoặc "baseline_lag1".
         features: đặc trưng đã chọn.
-        models: dict tên -> SeedEnsemble (rỗng với baseline_lag1).
+        models: dict tên -> SeedEnsemble. Mỗi mô hình dự báo phần thay đổi so với lag-1 trong không gian của nó
+            (metadata.target); dự báo = g^-1(g(prog_prior) + đầu ra mô hình).
         forecast: dự báo năm dự báo (cột IDENTITY + PREDICTION).
-        backtest: dự báo ngoài mẫu các năm holdout.
+        backtest: dự báo ngoài mẫu của mọi năm (mỗi năm chỉ học từ các năm trước), cột holdout đánh dấu năm holdout.
         q_hat: giá trị hiệu chỉnh conformal.
         distribution: dict space, sigma_method.
 
@@ -76,25 +79,28 @@ def publish_release(config, report, predictor, features, models, forecast, backt
     gold = pd.read_parquet(config.lake("gold", "program_features"),
                            columns=IDENTITY + ["cutoff_mean"])
     gold["blocks"] = gold["blocks"].map(list)
-    columns = PROGRAM_KEYS + ["cutoff_rank", "mu", "dist_mu", "dist_sigma", "lo", "hi", "prog_prior", "is_new_program"]
+    columns = PROGRAM_KEYS + ["cutoff_rank", "mu", "dist_mu", "dist_sigma", "lo", "hi", "prog_prior", "holdout"]
     backtest[columns].merge(gold, on=PROGRAM_KEYS, how="left", validate="one_to_one").to_parquet(
         target / "backtest.parquet", index=False)
+    history = pd.read_parquet(config.lake("gold", "programs"), columns=HISTORY)
+    history["blocks"] = history["blocks"].map(list)
+    history.sort_values(PROGRAM_KEYS).to_parquet(target / "cutoff_history.parquet", index=False)
     cdf = pd.read_parquet(config.lake("gold", "score_distribution"))
     cdf.sort_values(["score_year", "block", "score_value"]).to_parquet(target / "score_distribution.parquet", index=False)
     pd.read_parquet(config.lake("gold", "trends_yoy")).to_parquet(target / "trends_yoy.parquet", index=False)
 
     holdout = report["holdout"]
     metadata = {
-        "schema_version": SCHEMA_VERSION, "version": version, "predictor": predictor,
+        "schema_version": SCHEMA_VERSION, "version": version, "predictor": "lightgbm",
+        "target": "thay đổi so với lag-1: g(cutoff_rank) - g(prog_prior), g theo không gian của từng mô hình",
         "created_at": report["created_at"], "forecast_year": config.scope["forecast_year"],
         "training_years": [config.scope["first_training_year"], config.scope["last_year"]],
-        "features": features if predictor == "lightgbm" else ["prog_prior"],
-        "params": report["params"] if predictor == "lightgbm" else None,
+        "features": features, "params": report["params"],
         "model_files": model_files, "conformal_q": q_hat, "interval_level": report["protocol"]["interval_level"],
         "distribution": distribution,
-        "quality_gate": report["quality_gate"],
         "holdout_summary": {
             "years": report["protocol"]["holdout_years"],
+            "backtest_years": sorted(int(y) for y in backtest.score_year.unique()),
             "lightgbm": holdout["lightgbm"]["model"], "baseline": holdout["lightgbm"]["baseline"],
             "rmse_gain_bootstrap": holdout["rmse_gain_bootstrap"],
             "interval": holdout["lightgbm"].get("interval"),

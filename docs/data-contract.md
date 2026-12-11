@@ -55,9 +55,8 @@ Khóa duy nhất `(school_id, score_code, score_year)`.
 | --- | --- |
 | `cutoff_rank` | nhãn: trung bình `rank_ge` trên mọi cặp (dòng điểm chuẩn, tổ hợp được hỗ trợ), trong [0, 1] |
 | `cutoff_mean`, `cutoff_rows` | trung bình điểm chuẩn thô trên các dòng; số dòng |
-| `blocks`, `num_blocks` | hợp các tổ hợp được hỗ trợ (đã sắp xếp) và số lượng |
-| `num_blocks_listed` | số tổ hợp lớn nhất trong một dòng, kể cả tổ hợp không hỗ trợ |
-| `weighted_subject` | 1 nếu có dòng mang cờ môn hệ số |
+| `blocks` | hợp các tổ hợp được hỗ trợ (đã sắp xếp) |
+| `weighted_subject` | 1 nếu có dòng mang cờ môn hệ số (chỉ để kiểm toán, không là đặc trưng) |
 | `school_name`, `program_name`, `province_name` | theo dòng có `row_id` nhỏ nhất |
 | `major_name`, `major_group_name` | chỉ có giá trị khi mọi dòng cùng một ngành (và một nhóm ngành) |
 
@@ -68,15 +67,18 @@ Khóa duy nhất `(school_id, score_code, score_year)`.
 
 ### 2.6 `gold/program_features`
 Khóa duy nhất `(school_id, score_code, score_year)` với `score_year` từ `first_training_year` đến `forecast_year`.
-Dòng năm dự báo có `cutoff_rank = null`, sao chép danh sách chương trình năm cuối và `offering_carried_forward = 1`.
-Cột: định danh, `cutoff_rank`, `cutoff_mean`, `prog_lag1`, `score_prior_proxy_cdf` và 43 đặc trưng của `FEATURE_SOURCES`
+Chỉ gồm chương trình-năm trong phạm vi mô hình (`model_scope`): có nhãn năm `year-1` và `prog_history_years >=
+scope.min_history_years`. Dòng năm dự báo có `cutoff_rank = null`, sao chép danh sách chương trình năm cuối và
+`offering_carried_forward = 1`. Định danh `school_name`, `program_name`, `province_name`, `major_name`, `major_group_name`,
+`blocks` lấy từ bản ghi năm `year-1` của chương trình (`LATEST_ATTRIBUTES`).
+Cột: định danh, `cutoff_rank`, `cutoff_mean`, `prog_lag1`, `cutoff_lag1`, `prog_history_years`, `score_prior_proxy_cdf` và 38 đặc trưng của `FEATURE_SOURCES`
 ([modeler/features.py](../src/admission_core/modeler/features.py)); định nghĩa ở đặc tả mục 5.1–5.4.
 
 **Bất biến thời gian:** mọi đặc trưng dựa trên nhãn chỉ dùng `cutoff_rank` của năm $\le \text{year}-1$. Thông tin năm
-$\text{year}$ chỉ gồm danh sách tổ hợp và cờ môn hệ số (đề án), phổ điểm năm $\text{year}$ và Trends tháng 1–6. Năm chưa có phổ
-điểm dùng phổ điểm gần nhất và có `score_prior_proxy_cdf = 1`.
+$\text{year}$ chỉ gồm phổ điểm năm $\text{year}$ và Trends tháng 1–6; không dùng dữ liệu đề án năm $\text{year}$. Năm chưa có
+phổ điểm dùng phổ điểm gần nhất và có `score_prior_proxy_cdf = 1`.
 
-**Giá trị khuyết** để `null`, trừ `prog_prior` (không bao giờ khuyết). Mọi cột số thực được làm tròn 10 chữ số thập phân (`GOLD_DECIMALS`).
+**Giá trị khuyết** để `null`, trừ `prog_prior` và `cutoff_lag1` (không bao giờ khuyết; `validate_gold` kiểm tra). Mọi cột số thực được làm tròn 10 chữ số thập phân (`GOLD_DECIMALS`).
 
 ## 3. Báo cáo
 
@@ -85,7 +87,7 @@ $\text{year}$ chỉ gồm danh sách tổ hợp và cờ môn hệ số (đề �
 | `reports/clean_audit.json` | Cleaner: số dòng đọc, theo `clean_issue`, sửa mã hóa, phân giải ngành, số dòng các bảng Silver |
 | `reports/modeler_audit.json` | Modeler: số mốc phổ điểm, số cặp thí sinh-tổ hợp theo năm, số dòng theo `scope_reason`, số chương trình-năm có nhãn, số dòng Gold theo năm |
 | `reports/feature_analysis.json`, `reports/model_training.json` | Kết quả hai notebook (đặc tả mục 5.5, 6) |
-| `reports/evaluation.json` | Giao thức, các bước chọn đặc trưng, tinh chỉnh, chỉ số năm phát triển và holdout, lựa chọn phân phối, cổng chất lượng, bản phát hành |
+| `reports/evaluation.json` | Giao thức, các bước chọn đặc trưng, tinh chỉnh, chỉ số năm phát triển và holdout, lựa chọn phân phối, bản phát hành |
 | `reports/out_of_time_predictions.parquet` | Dự báo ngoài mẫu từng chương trình-năm: `mu` (thang `cutoff_rank`), `mu_space`, `y_space`, `q10..q90` (không gian mô hình), `lo`, `hi` (thang `cutoff_rank`), `sigma_*` |
 
 ## 4. Bản phát hành mô hình
@@ -95,12 +97,13 @@ Mỗi lần huấn luyện tạo thư mục mới, bất biến: `models/release
 
 | Tệp | Nội dung |
 | --- | --- |
-| `metadata.json` | `predictor` (`lightgbm` hoặc `baseline_lag1`), `features`, `params`, `distribution.space` (`raw`/`logit`), `distribution.sigma_method`, `conformal_q`, `quality_gate`, `holdout_summary`, `cdf_years`, `forecast_year` |
+| `metadata.json` | `predictor` (luôn `lightgbm`), `target` (phần thay đổi so với lag-1), `features`, `params`, `distribution.space` (`raw`/`logit`), `distribution.sigma_method`, `conformal_q`, `holdout_summary` (kèm `backtest_years`), `cdf_years`, `forecast_year` |
 | `lightgbm_*.txt` | Mô hình LightGBM dạng văn bản (không dùng pickle) |
 | `forecast.parquet` | Mỗi chương trình năm dự báo: `mu`, `dist_mu`, `dist_sigma`, `q10..q90`, `lo`, `hi` (thang `cutoff_rank`), cờ |
-| `backtest.parquet` | Dự báo ngoài mẫu các năm holdout kèm `cutoff_rank`, `cutoff_mean` thực tế |
+| `backtest.parquet` | Lịch sử dự báo: dự báo ngoài mẫu của mọi năm (mỗi năm chỉ học từ các năm trước) kèm `cutoff_rank`, `cutoff_mean` thực tế; `holdout` đánh dấu năm holdout |
 | `score_distribution.parquet` | Bản sao `gold/score_distribution` để tra phân vị khi phục vụ |
 | `trends_yoy.parquet` | Bản sao `gold/trends_yoy` (giao diện Trends) |
+| `cutoff_history.parquet` | Lịch sử điểm chuẩn từ `gold/programs`: `school_id`, `score_code`, `score_year`, `cutoff_mean`, `cutoff_rank`, `cutoff_rows`, `blocks` (luôn hiển thị kèm dự báo) |
 | `manifest.json` | SHA-256 mọi tệp. API từ chối nạp nếu có tệp sai checksum |
 
 Xác suất khi phục vụ: $\text{probability} = \Phi\big((\text{dist\_mu} - \text{transform}(\text{student\_rank}))/\text{dist\_sigma}\big)$ với $\text{transform}$ là đồng nhất (`raw`) hoặc logit (`logit`).
@@ -128,11 +131,16 @@ Body `/predict`:
 ```
 
 - `total_score` có thể thay bằng `rank` ∈ [0, 1].
-- `mode = "backtest"` cần thêm `year` thuộc các năm holdout.
+- `mode = "backtest"` cần thêm `year` thuộc các năm có dự báo ngoài mẫu (`holdout_summary.backtest_years`).
 
 Kết quả gồm:
 - `student_rank {rank_ge, cdf_year, basis}`, với `basis` ∈ {`same_year_cdf`, `proxy_cdf_<năm>`, `user_supplied_rank`};
 - `cutoff_percentile_forecast {mu, median, interval_80, distribution}`;
+- `cutoff_score_forecast {cdf_year, from_proxy_cdf, median, interval_80}`: dự báo đổi ra điểm trên phổ điểm `cdf_year`;
+- `cutoff_history [{score_year, cutoff_mean, cutoff_rank, cutoff_rows, blocks}]`: điểm chuẩn các năm trước năm dự báo;
+- `prediction_history [{year, holdout, predicted_rank, interval_80, predicted_score, interval_80_score, actual_rank,
+  actual_cutoff_mean, inside_interval}]`: dự báo ngoài mẫu của mô hình cho các năm trước, điểm quy trên phổ điểm cùng năm
+  của tổ hợp được hỏi (`null` khi thiếu phổ điểm);
 - `probability`, `tier`, `scenario`, `flags`;
 - `actual` (chỉ ở chế độ backtest).
 

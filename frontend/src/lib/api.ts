@@ -31,7 +31,7 @@ export interface School { school_id: string; school_name: string; programs: numb
 export interface Program {
   school_id: string; school_name: string; score_code: string; program_name: string; score_year: number;
   major_name: string | null; major_group_name: string | null; blocks: Block[];
-  mu: number; lo: number; hi: number; is_new_program: number;
+  mu: number; lo: number; hi: number;
   cutoff_rank?: number; cutoff_mean?: number | null;
 }
 
@@ -46,11 +46,23 @@ export interface Prediction {
   student_rank: { rank_ge: number; cdf_year: number | null; basis: string };
   cutoff_percentile_forecast: { mu: number; median: number; interval_80: [number, number];
     distribution: { space: "raw" | "logit"; mu: number; sigma: number } };
+  cutoff_score_forecast: { cdf_year: number; from_proxy_cdf: boolean; median: number; interval_80: [number, number] };
+  cutoff_history: CutoffHistory[];
+  prediction_history: PredictionHistory[];
   probability: number; tier: { code: "safe" | "competitive" | "risky"; label: string };
   scenario: "passes_even_competitive" | "within_interval" | "fails_even_relaxed";
-  flags: { is_new_program: boolean; offering_carried_forward: boolean; rank_from_proxy_cdf: boolean };
+  flags: { offering_carried_forward: boolean; rank_from_proxy_cdf: boolean };
   predictor: string; model_version: string; latency_ms: number;
   actual?: { cutoff_rank: number; cutoff_mean: number | null; admitted_proxy: boolean };
+}
+
+export interface CutoffHistory { year: number; cutoff_mean: number; cutoff_rank: number; cutoff_rows: number; blocks: Block[] }
+
+/** Dự báo ngoài mẫu của mô hình cho một năm trước (mô hình chỉ học từ các năm trước năm đó), kèm kết quả thật. */
+export interface PredictionHistory {
+  year: number; holdout: boolean; predicted_rank: number; interval_80: [number, number];
+  predicted_score: number | null; interval_80_score: [number, number] | null;
+  actual_rank: number; actual_cutoff_mean: number | null; inside_interval: boolean;
 }
 
 export interface CdfCurve { year: number; block: Block; total_candidates: number; points: { score: number; rank_ge: number }[] }
@@ -65,7 +77,7 @@ export interface Block_ { model: PointMetrics; baseline: PointMetrics; rmse_gain
 export interface Evaluation {
   evaluation: {
     created_at: string;
-    protocol: { development_years: number[]; holdout_years: number[]; interval_level: number; bootstrap: string };
+    protocol: { development_years: number[]; holdout_years: number[]; backtest_years?: number[]; interval_level: number; bootstrap: string };
     features: string[];
     feature_selection: { groups: string[]; steps: { added: string | null; rmse?: number; reason?: string;
       candidates?: Record<string, { gain: number; ci_low: number; ci_high: number }> }[] };
@@ -73,14 +85,12 @@ export interface Evaluation {
       development: Record<string, { brier: number; log_loss: number; ece: number }> };
     development: Block_ & { by_year: Record<string, Block_>; interval_by_year: Record<string, Record<string, number>> };
     holdout: {
-      lightgbm: Block_ & { by_year: Record<string, Block_>; by_program_status: Record<string, Block_>;
-        interval_by_year: Record<string, Record<string, number>> };
+      lightgbm: Block_ & { by_year: Record<string, Block_>; interval_by_year: Record<string, Record<string, number>> };
       baseline_interval: { coverage_calibrated: number; width_calibrated: number };
       rmse_gain_bootstrap: { gain: number; ci_low: number; ci_high: number; reps: number; clusters: number };
       probability: Record<string, { brier: number; log_loss: number; ece: number;
         reliability: { mean_predicted: number; observed_rate: number; count: number }[] }>;
     };
-    quality_gate: { checks: Record<string, boolean>; passed: boolean; predictor: string | null };
     release?: { version: string };
   };
   data_audit: {
@@ -93,7 +103,7 @@ export interface Evaluation {
 export interface ModelInfo {
   version: string; predictor: string; forecast_year: number; features: string[]; cdf_years: number[];
   conformal_q: number; interval_level: number; distribution: { space: string; sigma_method: string }; trends_window_months: [number, number];
-  holdout_summary: { years: number[]; lightgbm: PointMetrics; baseline: PointMetrics;
+  holdout_summary: { years: number[]; backtest_years?: number[]; lightgbm: PointMetrics; baseline: PointMetrics;
     rmse_gain_bootstrap: { gain: number; ci_low: number; ci_high: number } };
 }
 

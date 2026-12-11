@@ -1,6 +1,6 @@
 """Hằng số hợp đồng dữ liệu dùng chung cho mọi giai đoạn Spark, huấn luyện và phục vụ."""
 
-SCHEMA_VERSION = "5.0"
+SCHEMA_VERSION = "5.2"
 
 # Tổ hợp được hỗ trợ và ba môn cấu thành. Tổng điểm tổ hợp được tính lại từ điểm môn
 # cho cả CT2006 và CT2018, vì nguồn CT2018 không có sẵn cột D07.
@@ -22,9 +22,6 @@ CDF_COLUMNS = ["score_year", "block", "score_value", "candidate_count", "candida
 
 # Biến mục tiêu của Modeler: phân vị điểm chuẩn của chương trình-năm (đặc tả mục 5.2).
 TARGET = "cutoff_rank"
-
-# Tổ hợp khối tự nhiên, dùng cho đặc trưng block_science_share.
-SCIENCE_BLOCKS = ("A00", "A01", "A02", "B00", "D07")
 
 QUANTILES = (0.1, 0.5, 0.9)
 Z_90 = 1.2815515655446004  # Phi^{-1}(0.9)

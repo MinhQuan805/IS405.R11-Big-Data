@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart,
   Tooltip, XAxis, YAxis, ZAxis } from "recharts";
-import { CheckCircle2, XCircle } from "lucide-react";
 import { api, Block, Evaluation, pct, Prediction, Program } from "@/lib/api";
 import { Card, ErrorBox, inputClass, Loading, Note, ProgramPicker, Stat } from "@/components/ui";
+import { CutoffForecastView } from "@/components/modules/StudentModule";
 
 const f4 = (v: number) => v.toFixed(4);
 
@@ -23,7 +23,7 @@ export function MLOpsModule() {
     coverage: (ev.development.interval_by_year[year] ?? hold.interval_by_year[year])?.coverage_calibrated,
     holdout: ev.protocol.holdout_years.includes(Number(year)),
   }));
-  const reliability = ev.holdout.probability[ev.quality_gate.predictor === "lightgbm" ? "lightgbm" : "baseline"]?.reliability ?? [];
+  const reliability = ev.holdout.probability.lightgbm?.reliability ?? [];
 
   return (
     <div className="space-y-5">
@@ -33,21 +33,14 @@ export function MLOpsModule() {
         <Stat label="Chênh lệch RMSE (CI 95%)" value={`${gain.gain >= 0 ? "+" : ""}${f4(gain.gain)}`}
           hint={`[${f4(gain.ci_low)}, ${f4(gain.ci_high)}] · ${gain.clusters} cụm trường`}
           tone={gain.ci_low > 0 ? "#34c759" : "#ff9500"} />
-        <Stat label="Bộ dự báo đang phục vụ" value={ev.quality_gate.predictor ?? "không có"} hint={ev.release?.version ?? "chưa phát hành"} />
+        <Stat label="Bộ dự báo đang phục vụ" value={ev.release ? "lightgbm" : "không có"} hint={ev.release?.version ?? "chưa phát hành"} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Card title="Cổng chất lượng" subtitle={`Đánh giá một lần trên holdout ${ev.protocol.holdout_years.join(", ")}; chọn đặc trưng và siêu tham số chỉ trên ${ev.protocol.development_years.join(", ")}.`}>
-          {Object.entries(ev.quality_gate.checks).map(([name, ok]) => (
-            <div key={name} className="flex items-center gap-2 text-[13px]">
-              {ok ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <XCircle className="w-4 h-4 text-rose-500" />}
-              <span>{name === "beats_baseline" ? "Tốt hơn mốc lag-1 có ý nghĩa (cận dưới CI > 0)" : "Độ bao phủ khoảng 80% đã hiệu chỉnh trong dải cho phép"}</span>
-            </div>
-          ))}
-          {!ev.quality_gate.passed && (
-            <Note>LightGBM không vượt qua cổng chất lượng. Bản phát hành dùng mốc lag-1 kèm khoảng conformal,
-              là bộ dự báo đơn giản nhất không thua mô hình trên dữ liệu holdout.</Note>
-          )}
+        <Card title="Đánh giá holdout" subtitle={`Đánh giá một lần trên holdout ${ev.protocol.holdout_years.join(", ")}; chọn đặc trưng và siêu tham số chỉ trên ${ev.protocol.development_years.join(", ")}.`}>
+          <Note>Không có cổng chất lượng: LightGBM luôn được phát hành. Các số ở đây chỉ để báo cáo; mỗi dự báo đi kèm lịch sử
+            điểm chuẩn và lịch sử dự báo ngoài mẫu để người dùng tự đánh giá.</Note>
+          <p className="text-[12px] text-[#86868b]">Log loss xác suất: {Object.entries(ev.holdout.probability).map(([k, v]) => `${k} ${v.log_loss.toFixed(4)}`).join(" · ")}.</p>
           <p className="text-[12px] text-[#86868b]">Phân phối của cutoff_rank chọn trên năm phát triển theo log loss: <b>{ev.distribution.chosen}</b>
             {" "}({Object.entries(ev.distribution.development).map(([k, v]) => `${k} ${v.log_loss.toFixed(4)}`).join(" · ")}).</p>
           <p className="text-[12px] text-[#86868b]">Độ bao phủ holdout: LightGBM {pct(hold.interval?.coverage_calibrated ?? NaN)} ·
@@ -115,7 +108,7 @@ export function MLOpsModule() {
           </div>
         </Card>
       )}
-      <BacktestExplorer years={ev.protocol.holdout_years} />
+      <BacktestExplorer years={ev.protocol.backtest_years ?? ev.protocol.holdout_years} />
     </div>
   );
 }
@@ -136,7 +129,7 @@ function BacktestExplorer({ years }: { years: number[] }) {
   };
 
   return (
-    <Card title="Kiểm chứng ngoài mẫu (backtest)" subtitle="Dự báo của mô hình chưa từng thấy năm này, đặt cạnh cutoff_rank và điểm chuẩn thực tế.">
+    <Card title="Kiểm chứng ngoài mẫu (backtest)" subtitle="Dự báo của mô hình chưa từng thấy năm này, đặt cạnh cutoff_rank và điểm chuẩn thực tế. Năm phát triển đã được dùng để chọn đặc trưng và siêu tham số; chỉ năm holdout là kiểm chứng sạch.">
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <select className={inputClass} value={year} onChange={(e) => { setYear(Number(e.target.value)); selectProgram(null); }}>
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
@@ -163,6 +156,7 @@ function BacktestExplorer({ years }: { years: number[] }) {
             tone={result.actual.admitted_proxy ? "#34c759" : "#ff3b30"} hint={`phân vị bạn: ${pct(result.student_rank.rank_ge, 2)}`} />
         </div>
       )}
+      {result?.actual && <CutoffForecastView result={result} />}
     </Card>
   );
 }

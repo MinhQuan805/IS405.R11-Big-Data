@@ -12,7 +12,7 @@ from admission_core.contracts import QUANTILES, SCHEMA_VERSION, TARGET
 from admission_core.modeler.features import validate_gold
 from admission_core.modeler.training import (SPACES, bootstrap_rmse_gain, calibrate, conformal_quantile, evaluate,
                                              expanding_predictions, fit_model, forward_feature_selection, from_space,
-                                             interval_metrics, labelled, tune)
+                                             interval_metrics, labelled, predict_model, tune)
 from admission_core.probability import LOG_RANK_GRID, calibration_table, sigma_from_interval
 from admission_core.release import publish_release
 
@@ -166,8 +166,8 @@ def _fit_distribution(data, forecast, features, params, space, sigma_method, las
     models = {"point_" + space: fit_model(data, features, params, space=space)}
     for q in QUANTILES:
         models[f"q{int(q * 100)}_{space}"] = fit_model(data, features, params, "quantile", q, space)
-    point = models["point_" + space].predict(forecast[features])
-    raw = np.sort(np.column_stack([models[f"q{int(q * 100)}_{space}"].predict(forecast[features])
+    point = predict_model(models["point_" + space], forecast, features, space)
+    raw = np.sort(np.column_stack([predict_model(models[f"q{int(q * 100)}_{space}"], forecast, features, space)
                                    for q in QUANTILES]), axis=1)
     lo, hi = raw[:, 0] - q_hat, raw[:, 2] + q_hat
     if space == "raw":
@@ -185,13 +185,13 @@ def _fit_distribution(data, forecast, features, params, space, sigma_method, las
 
 
 def run_training(config) -> dict:
-    """Chạy tầng huấn luyện: chọn đặc trưng, tinh chỉnh, kiểm định theo năm, chọn phân phối, cổng chất lượng, phát hành.
+    """Chạy tầng huấn luyện: chọn đặc trưng, tinh chỉnh, kiểm định theo năm, chọn phân phối, phát hành.
 
-    Ghi reports/evaluation.json và reports/out_of_time_predictions.parquet. Nếu qua cổng chất lượng thì phát hành
-    LightGBM; nếu không thì phát hành mốc lag-1 khi khoảng của nó đạt độ bao phủ; ngược lại không phát hành.
+    Ghi reports/evaluation.json và reports/out_of_time_predictions.parquet, rồi luôn phát hành LightGBM (không có cổng
+    chất lượng, quyết định D18). So sánh với mốc lag-1 trên holdout chỉ để báo cáo.
 
     Args:
-        config: Config. Dùng các mục evaluation, model, quality_gate, scope.
+        config: Config. Dùng các mục evaluation, model, scope.
 
     Returns:
         
@@ -247,21 +247,13 @@ def run_training(config) -> dict:
                                                         hold_dist[f"sigma_{sigma_method}"].to_numpy(), space),
                         "baseline": _probability_scores(hold_base, "prog_prior", hold_base.sigma_interval.to_numpy())},
     }
-    gate_cfg = config["quality_gate"]
-    gain = holdout_report["rmse_gain_bootstrap"]
-    coverage = holdout_report["lightgbm"]["interval"]["coverage_calibrated"]
-    checks = {"beats_baseline": gain["ci_low"] > 0,
-              "coverage_in_range": gate_cfg["min_coverage"] <= coverage <= gate_cfg["max_coverage"]}
-    base_cov = holdout_report["baseline_interval"]["coverage_calibrated"]
-    passed = all(checks.values())
-    predictor = "lightgbm" if passed else "baseline_lag1"
-    if not passed and not gate_cfg["min_coverage"] <= base_cov <= gate_cfg["max_coverage"]:
-        predictor = None
-
+    # Không có cổng chất lượng (quyết định D18, đặc tả mục 6.5): LightGBM luôn được phát hành. Phần so sánh với lag-1 trên
+    # holdout ở trên chỉ để báo cáo; người dùng tự đánh giá qua lịch sử dự báo ngoài mẫu đi kèm mỗi dự báo.
     report = {
         "schema_version": SCHEMA_VERSION,
         "created_at": datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).isoformat(timespec="seconds"),
         "protocol": {"development_years": dev, "holdout_years": holdout, "interval_level": level,
+                     "backtest_years": sorted(int(y) for y in dist_oof.score_year.unique()),
                      "bootstrap": f"cluster bootstrap theo trường, {reps} lần", "seed": seed},
         "feature_selection": selection, "tuning": tuning, "features": features, "params": params,
         "distribution": {"chosen": chosen, "space": space, "sigma_method": sigma_method,
@@ -269,47 +261,29 @@ def run_training(config) -> dict:
         "development": {**evaluate(dev_point), "interval": interval_metrics(dev_dist),
                         "interval_by_year": {int(y): interval_metrics(p) for y, p in dev_dist.groupby("score_year")}},
         "holdout": holdout_report,
-        "quality_gate": {"checks": checks, "passed": passed, "baseline_coverage": base_cov,
-                         "predictor": predictor, **gate_cfg},
     }
     report["seconds"] = round(time.perf_counter() - started, 1)
     _write_json(config.path("reports") / "evaluation.json", report)
-    keep = ["school_id", "score_code", "score_year", TARGET, "prog_prior", "is_new_program", "mu"]
+    keep = ["school_id", "score_code", "score_year", TARGET, "prog_prior", "mu"]
     export = point_oof[keep].merge(
         dist_oof[["school_id", "score_code", "score_year", "space", "mu_space", "y_space", "q10", "q50", "q90",
                   "quantiles_crossed", "conformal_q", "lo", "hi", "sigma_interval", "sigma_residual"]],
         on=["school_id", "score_code", "score_year"], validate="one_to_one")
     export.to_parquet(config.path("reports") / "out_of_time_predictions.parquet", index=False)
-    if predictor is None:
-        return report
-
     # 4. Bản phát hành: mô hình điểm (thang cutoff_rank) + mô hình phân phối (không gian đã chọn), học trên mọi năm có nhãn.
     last = int(data.score_year.max())
     forecast = gold.loc[gold.score_year == config.scope["forecast_year"]].copy()
-    if predictor == "lightgbm":
-        point_model = fit_model(data, features, params)
-        forecast["mu"] = np.clip(point_model.predict(forecast[features]), 0, 1)
-        dist, models, q_hat = _fit_distribution(data, forecast, features, params, space, sigma_method,
-                                                dist_oof.loc[dist_oof.score_year == last], level)
-        models["point"] = point_model
-        forecast = forecast.join(dist)
-        backtest = export.loc[export.score_year.isin(holdout)].assign(
-            dist_mu=lambda f: f.mu_space, dist_sigma=lambda f: f[f"sigma_{sigma_method}"])
-        distribution = {"space": space, "sigma_method": sigma_method}
-    else:
-        last_base = base.loc[base.score_year == last]
-        q_hat = conformal_quantile(np.abs(last_base[TARGET] - last_base.prog_prior).to_numpy(), level)
-        models = {}
-        forecast["mu"] = forecast["dist_mu"] = forecast.prog_prior
-        forecast["q10"] = forecast["q50"] = forecast["q90"] = forecast.prog_prior
-        forecast["lo"] = np.clip(forecast.prog_prior - q_hat, 0, 1)
-        forecast["hi"] = np.clip(forecast.prog_prior + q_hat, 0, 1)
-        forecast["dist_sigma"] = sigma_from_interval(forecast.lo, forecast.hi)
-        backtest = hold_base.assign(mu=hold_base.prog_prior, dist_mu=hold_base.prog_prior,
-                                    dist_sigma=hold_base.sigma_interval)
-        distribution = {"space": "raw", "sigma_method": "interval"}
-    report["release"] = publish_release(config, report, predictor, features, models, forecast, backtest,
-                                        q_hat, distribution)
+    point_model = fit_model(data, features, params)
+    forecast["mu"] = np.clip(predict_model(point_model, forecast, features), 0, 1)
+    dist, models, q_hat = _fit_distribution(data, forecast, features, params, space, sigma_method,
+                                            dist_oof.loc[dist_oof.score_year == last], level)
+    models["point"] = point_model
+    forecast = forecast.join(dist)
+    # Lịch sử dự báo: dự báo ngoài mẫu của mọi năm (mỗi năm chỉ học từ các năm trước), hiển thị kèm mọi dự báo.
+    backtest = export.assign(dist_mu=lambda f: f.mu_space, dist_sigma=lambda f: f[f"sigma_{sigma_method}"],
+                             holdout=lambda f: f.score_year.isin(holdout))
+    distribution = {"space": space, "sigma_method": sigma_method}
+    report["release"] = publish_release(config, report, features, models, forecast, backtest, q_hat, distribution)
     _write_json(config.path("reports") / "evaluation.json", report)
     return report
 

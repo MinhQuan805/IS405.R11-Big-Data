@@ -28,7 +28,7 @@ IS405.R11-Big-Data/
 │
 ├── config/
 │   ├── pipeline.yaml            cấu hình Cleaner và Modeler (đường dẫn data-raw, quy tắc làm sạch, phạm vi năm, Trends,
-│   │                            đặc trưng ứng viên, kiểm định, mô hình, cổng chất lượng)
+│   │                            đặc trưng ứng viên, kiểm định, mô hình)
 │   └── dirs.yaml                đường dẫn dùng bởi script thu thập (Fetcher)
 │
 ├── src/admission_core/          package Python (mục 3)
@@ -78,10 +78,10 @@ IS405.R11-Big-Data/
 | `modeler/score_distribution.py` | Modeler | Tổng điểm tổ hợp, phổ điểm, tra phân vị | `summarize`, `rank_lookup` |
 | `modeler/labels.py` | Modeler | Phạm vi (`scope_reason`), nhãn `cutoff_rank`, dòng năm dự báo | `scope_rows`, `build_programs` |
 | `modeler/trends.py` | Modeler | Tổng cửa sổ tháng 1–6, `yoy` | `trends_yoy`, `attach_trends` |
-| `modeler/features.py` | Modeler | Bể 43 đặc trưng ứng viên (Gold) | `FEATURE_SOURCES`, `build_gold` |
+| `modeler/features.py` | Modeler | Bể 38 đặc trưng ứng viên, phạm vi mô hình (Gold) | `FEATURE_SOURCES`, `build_gold` |
 | `modeler/data.py` | Modeler | Điều phối Silver → Gold | `run_modeler_data` |
 | `modeler/training.py` | Modeler | LightGBM điểm/phân vị trong không gian raw hoặc logit, kiểm định theo năm, CQR, bootstrap, chọn đặc trưng, tinh chỉnh | `expanding_predictions`, `calibrate`, `forward_feature_selection`, `tune` |
-| `modeler/run.py` | Modeler | Chọn phân phối, đánh giá holdout, cổng chất lượng, phát hành | `run_training` |
+| `modeler/run.py` | Modeler | Chọn phân phối, đánh giá holdout, phát hành | `run_training` |
 | `probability.py` | Modeler, BE | Xác suất, phân tầng, hậu kiểm độ tin cậy | `admission_probability`, `calibration_table` |
 | `release.py` | Modeler, BE | Ghi bản phát hành bất biến, manifest SHA-256, con trỏ nguyên tử; kiểm tra khi nạp | `publish_release`, `resolve_release` |
 | `inference.py` | BE | Nạp bản phát hành, tra phân vị, tính dự báo, danh mục, Trends | `Predictor` |
@@ -122,7 +122,7 @@ run_training (driver)
   forward_feature_selection, tune         năm phát triển
   expanding_predictions × {raw, logit} + calibrate (CQR)
   chọn {raw, logit} × {interval, residual} theo log loss năm phát triển
-  đánh giá holdout, cổng chất lượng
+  đánh giá holdout (chỉ báo cáo)
   → reports/evaluation.json, reports/out_of_time_predictions.parquet
   publish_release → models/releases/<version>/, models/current.json
 ```
@@ -149,7 +149,7 @@ frontend/src/
         ├── StudentModule.tsx               dự báo một thí sinh, đường phổ điểm, danh sách nguyện vọng
         ├── TeacherModule.tsx               dự báo cả lớp qua /predict/batch
         ├── TrendsModule.tsx                chuỗi Trends tháng 1–6 và yoy (mô tả; không dùng trong mô hình)
-        └── MLOpsModule.tsx                 kiểm định, cổng chất lượng, độ tin cậy, phạm vi dữ liệu, backtest
+        └── MLOpsModule.tsx                 kiểm định, so sánh với lag-1, độ tin cậy, phạm vi dữ liệu, backtest
 ```
 
 Giao diện không chứa dữ liệu tĩnh. Mọi số liệu đến từ API (`NEXT_PUBLIC_API_URL`, mặc định `http://127.0.0.1:8000/api/v1`).

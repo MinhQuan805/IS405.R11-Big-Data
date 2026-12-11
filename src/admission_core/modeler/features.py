@@ -1,23 +1,23 @@
-"""Bảng Gold: mỗi chương trình-năm với nhãn và toàn bộ 43 đặc trưng ứng viên (đặc tả mục 5.1–5.4).
+"""Bảng Gold: mỗi chương trình-năm trong phạm vi mô hình với nhãn và toàn bộ đặc trưng ứng viên (đặc tả mục 5.0–5.4).
 
-Ràng buộc thời gian: đặc trưng dựa trên nhãn chỉ dùng năm year-1 trở về trước. Thông tin năm year chỉ gồm thông tin
-công bố trước điểm chuẩn: danh sách tổ hợp và cờ môn hệ số (đề án), phổ điểm (tháng 7) và Trends tháng 1–6.
-Giá trị khuyết để trống (null); LightGBM học hướng rẽ nhánh cho giá trị khuyết.
+Ràng buộc thông tin: tại thời điểm dự báo năm year chỉ có (1) điểm chuẩn các năm đến year-1, (2) phổ điểm năm year (năm
+chưa có phổ điểm dùng phổ điểm mới nhất) và (3) Google Trends tháng 1–6 năm year. Đề án tuyển sinh năm year không có.
+Vì vậy mọi thuộc tính mô tả chương trình (tổ hợp, ngành, nhóm ngành, tỉnh, tên) lấy từ dòng điểm chuẩn mới nhất, tức năm
+year-1 của chính chương trình. Không có phép gán thay giá trị khuyết bằng giá trị suy ra: chương trình không đủ lịch sử
+nằm ngoài phạm vi mô hình; đặc trưng khuyết để trống (null), LightGBM học hướng rẽ nhánh cho giá trị khuyết.
 """
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
-from admission_core.contracts import PROGRAM_KEYS, SCIENCE_BLOCKS, TARGET
-from admission_core.modeler.labels import with_forecast_rows
+from admission_core.contracts import PROGRAM_KEYS, TARGET
 from admission_core.modeler.score_distribution import rank_lookup
 from admission_core.modeler.trends import attach_trends
 
 # Bể đặc trưng ứng viên theo loại dữ liệu nguồn (đặc tả mục 5). Kết luận kiểm nghiệm ở mục 5.5.
 FEATURE_SOURCES = {
-    "program_history": ["prog_prior", "is_new_program", "prog_lag2", "prog_lag3", "prog_mean_lag13",
-                        "prog_change_lag12", "prog_std_lag13", "prog_history_years"],
-    "cutoff_rows": ["cutoff_lag1", "cutoff_floor_lag1", "cutoff_rows_lag1", "num_blocks", "num_blocks_listed",
-                    "weighted_subject", "block_science_share"],
+    "program_history": ["prog_prior", "prog_lag2", "prog_lag3", "prog_mean_lag13", "prog_change_lag12",
+                        "prog_std_lag13", "prog_history_years"],
+    "cutoff_rows": ["cutoff_lag1", "cutoff_floor_lag1", "cutoff_rows_lag1"],
     "score_distribution": ["score_prior", "score_prior_delta", "score_density_at_prior", "block_population_ratio"],
     "school": ["school_mean_lag1", "school_median_lag1", "school_min_lag1", "school_max_lag1", "school_std_lag1",
                "school_n_lag1", "school_change_lag12", "school_major_city", "delta_prog_school",
@@ -29,10 +29,52 @@ FEATURE_SOURCES = {
 CANDIDATE_FEATURES = [name for names in FEATURE_SOURCES.values() for name in names]
 IDENTITY = ["school_id", "school_name", "score_code", "program_name", "score_year", "province_name", "major_name",
             "major_group_name", "blocks", "offering_carried_forward"]
+# Thuộc tính chương trình lấy từ dòng điểm chuẩn mới nhất (năm year-1).
+LATEST_ATTRIBUTES = ["school_name", "program_name", "province_name", "major_name", "major_group_name", "blocks"]
+# Lý do một chương trình-năm nằm ngoài phạm vi mô hình, theo thứ tự xét.
+HISTORY_SCOPE = ["no_latest_cutoff", "short_history"]
 # Số chữ số thập phân của mọi cột số thực trong Gold.
 GOLD_DECIMALS = 10
 # Ngưỡng của cutoff_floor_lag1: điểm chuẩn tròn (phần lẻ 0 hoặc 0,5) không quá mức này được coi là ngưỡng sàn.
 FLOOR_MAX = 18
+
+
+def model_scope(programs: DataFrame, config) -> DataFrame:
+    """Các chương trình-năm cần dự báo, kèm lý do ngoài phạm vi mô hình.
+
+    Gồm các chương trình-năm có nhãn từ first_training_year và các dòng năm dự báo (danh sách chương trình năm
+    last_year, chép sang forecast_year). Một dòng ngoài phạm vi khi chương trình không có nhãn năm year-1
+    (no_latest_cutoff) hoặc có ít hơn min_history_years năm có nhãn trước year (short_history).
+
+    Args:
+        programs: kết quả build_programs.
+        config: Config. Dùng scope.first_training_year, last_year, forecast_year, min_history_years.
+
+    Returns:
+        DataFrame cột PROGRAM_KEYS, cutoff_rank, cutoff_mean, offering_carried_forward, prog_history_years,
+        history_scope (null nghĩa là trong phạm vi).
+    """
+    scope = config.scope
+    labelled = programs.filter(F.col(TARGET).isNotNull())
+    year_type = programs.schema["score_year"].dataType
+    targets = (labelled.filter(F.col("score_year") >= scope["first_training_year"])
+               .select(*PROGRAM_KEYS, TARGET, "cutoff_mean").withColumn("offering_carried_forward", F.lit(0)))
+    forecast = (labelled.filter(F.col("score_year") == scope["last_year"])
+                .select("school_id", "score_code", F.lit(scope["forecast_year"]).cast(year_type).alias("score_year"),
+                        F.lit(None).cast("double").alias(TARGET), F.lit(None).cast("double").alias("cutoff_mean"))
+                .withColumn("offering_carried_forward", F.lit(1)))
+    rows = targets.unionByName(forecast)
+    seen = labelled.select("school_id", "score_code", F.col("score_year").alias("_seen"))
+    history = (rows.select(*PROGRAM_KEYS).join(seen, ["school_id", "score_code"])
+               .groupBy(*PROGRAM_KEYS).agg(
+                   F.sum((F.col("_seen") < F.col("score_year")).cast("int")).alias("prog_history_years"),
+                   F.max((F.col("_seen") == F.col("score_year") - 1).cast("int")).alias("_has_latest")))
+    rows = rows.join(history, PROGRAM_KEYS, "left")
+    reason = (F.when(F.coalesce(F.col("_has_latest"), F.lit(0)) == 0, F.lit("no_latest_cutoff"))
+              .when(F.coalesce(F.col("prog_history_years"), F.lit(0)) < int(scope["min_history_years"]),
+                    F.lit("short_history")))
+    return (rows.withColumn("prog_history_years", F.coalesce("prog_history_years", F.lit(0)))
+            .withColumn("history_scope", reason).drop("_has_latest"))
 
 
 def _group_stats(labelled: DataFrame, key: str, prefix: str, stats, lag: int = 1) -> DataFrame:
@@ -59,7 +101,8 @@ def _group_stats(labelled: DataFrame, key: str, prefix: str, stats, lag: int = 1
 def _score_distribution_features(rows: DataFrame, distribution: DataFrame) -> DataFrame:
     """score_prior, score_density_at_prior, block_population_ratio, score_prior_proxy_cdf.
 
-    Phép tra dùng phổ điểm năm cdf_year = min(year, năm cuối có phổ điểm) và danh sách tổ hợp năm year.
+    Phép tra dùng phổ điểm năm cdf_year = min(year, năm cuối có phổ điểm) và danh sách tổ hợp của dòng điểm chuẩn mới
+    nhất (năm year-1).
 
     Args:
         rows: chương trình-năm có blocks, cutoff_lag1.
@@ -109,46 +152,37 @@ def build_gold(programs: DataFrame, yoy: DataFrame, distribution: DataFrame, con
         programs: kết quả build_programs (chương trình-năm có nhãn, mọi năm trong phạm vi).
         yoy: kết quả trends_yoy.
         distribution: phổ điểm theo CDF_COLUMNS.
-        config: Config. Dùng scope.last_year, forecast_year, first_training_year.
+        config: Config. Dùng mục scope.
 
     Returns:
-        DataFrame cột IDENTITY, cutoff_rank, cutoff_mean, prog_lag1, score_prior_proxy_cdf và CANDIDATE_FEATURES, từ
-        first_training_year tới forecast_year, sắp theo PROGRAM_KEYS.
+        DataFrame cột IDENTITY, cutoff_rank, cutoff_mean, prog_lag1, score_prior_proxy_cdf và CANDIDATE_FEATURES của các
+        chương trình-năm trong phạm vi mô hình (model_scope), từ first_training_year tới forecast_year, sắp theo
+        PROGRAM_KEYS.
     """
-    scope = config.scope
     labelled = programs.filter(F.col(TARGET).isNotNull())
-    rows = (with_forecast_rows(programs, scope["last_year"], scope["forecast_year"])
-            .filter(F.col("score_year") >= scope["first_training_year"]))
+    rows = (model_scope(programs, config).filter(F.col("history_scope").isNull()).drop("history_scope"))
 
-    # Lịch sử của chính chương trình.
-    history = labelled.select("school_id", "score_code", "score_year", TARGET, "cutoff_mean", "cutoff_rows")
-    for lag in (1, 2, 3):
-        columns = [F.col(TARGET).alias(f"prog_lag{lag}")]
-        if lag == 1:
-            columns += [F.col("cutoff_mean").alias("cutoff_lag1"), F.col("cutoff_rows").alias("cutoff_rows_lag1")]
-        shifted = history.select("school_id", "score_code", (F.col("score_year") + lag).alias("score_year"), *columns)
+    # Dòng điểm chuẩn mới nhất (năm year-1): thuộc tính chương trình và các trễ bậc 1.
+    latest = labelled.select("school_id", "score_code", (F.col("score_year") + 1).alias("score_year"),
+                             *LATEST_ATTRIBUTES, F.col(TARGET).alias("prog_lag1"),
+                             F.col("cutoff_mean").alias("cutoff_lag1"), F.col("cutoff_rows").alias("cutoff_rows_lag1"))
+    rows = rows.join(latest, PROGRAM_KEYS, "inner")
+    for lag in (2, 3):
+        shifted = labelled.select("school_id", "score_code", (F.col("score_year") + lag).alias("score_year"),
+                                  F.col(TARGET).alias(f"prog_lag{lag}"))
         rows = rows.join(shifted, PROGRAM_KEYS, "left")
-    seen = labelled.select("school_id", "score_code", F.col("score_year").alias("_seen"))
-    years = (rows.select(*PROGRAM_KEYS).join(seen, ["school_id", "score_code"])
-             .groupBy(*PROGRAM_KEYS).agg(F.sum((F.col("_seen") < F.col("score_year")).cast("int"))
-                                         .alias("prog_history_years")))
-    rows = (rows.join(years, PROGRAM_KEYS, "left")
-            .withColumn("prog_history_years", F.coalesce("prog_history_years", F.lit(0))))
 
-    # Mặt bằng trường, ngành, nhóm ngành, toàn quốc năm trước.
+    # Mặt bằng trường, ngành, nhóm ngành năm trước.
     school = _group_stats(labelled, "school_id", "school", ["mean", "median", "min", "max", "std", "n"])
     school2 = _group_stats(labelled, "school_id", "school", ["mean"], lag=2)
     major = _group_stats(labelled, "major_name", "major", ["mean", "median", "std", "n"])
     major2 = _group_stats(labelled, "major_name", "major", ["mean"], lag=2)
     group = _group_stats(labelled, "major_group_name", "group", ["mean", "n"])
-    national = (labelled.groupBy("score_year").agg(F.avg(TARGET).alias("national_mean_lag1"))
-                .withColumn("score_year", F.col("score_year") + 1))
     rows = (rows.join(school, ["school_id", "score_year"], "left")
             .join(school2, ["school_id", "score_year"], "left")
             .join(major, ["major_name", "score_year"], "left")
             .join(major2, ["major_name", "score_year"], "left")
-            .join(group, ["major_group_name", "score_year"], "left")
-            .join(national, ["score_year"], "left"))
+            .join(group, ["major_group_name", "score_year"], "left"))
 
     c = F.col
     lags = [c(f"prog_lag{lag}") for lag in (1, 2, 3)]
@@ -156,15 +190,11 @@ def build_gold(programs: DataFrame, yoy: DataFrame, distribution: DataFrame, con
     total = sum(F.coalesce(v, F.lit(0.0)) for v in lags)
     mean13 = total / available
     squares = sum(F.when(v.isNotNull(), (v - mean13) ** 2).otherwise(0.0) for v in lags)
-    cold_start = F.coalesce(0.5 * c("school_mean_lag1") + 0.5 * c("major_mean_lag1"), c("school_mean_lag1"),
-                            c("major_mean_lag1"), c("group_mean_lag1"), c("national_mean_lag1"))
     floor = (c("cutoff_lag1") <= FLOOR_MAX) & (c("cutoff_lag1") % 1).isin(0.0, 0.5)
-    science = F.array(*[F.lit(b) for b in SCIENCE_BLOCKS])
     province = F.coalesce(c("province_name"), F.lit(""))
     rows = (rows
-            .withColumn("is_new_program", c("prog_lag1").isNull().cast("int"))
-            .withColumn("prog_prior", F.coalesce(c("prog_lag1"), cold_start))
-            .withColumn("prog_mean_lag13", F.when(available > 0, mean13))
+            .withColumn("prog_prior", c("prog_lag1"))
+            .withColumn("prog_mean_lag13", mean13)
             .withColumn("prog_change_lag12", c("prog_lag1") - c("prog_lag2"))
             .withColumn("prog_std_lag13", F.when(available >= 2, F.sqrt(squares / (available - 1))))
             .withColumn("school_change_lag12", c("school_mean_lag1") - c("school_mean_lag2"))
@@ -174,9 +204,7 @@ def build_gold(programs: DataFrame, yoy: DataFrame, distribution: DataFrame, con
             .withColumn("delta_major_group", c("major_mean_lag1") - c("group_mean_lag1"))
             .withColumn("inter_prior_school", c("prog_prior") * c("school_mean_lag1"))
             .withColumn("inter_school_major", c("school_mean_lag1") * c("major_mean_lag1"))
-            .withColumn("cutoff_floor_lag1", F.when(c("cutoff_lag1").isNotNull(), floor.cast("double")))
-            .withColumn("block_science_share", F.when(F.size("blocks") > 0, F.size(F.array_intersect("blocks", science))
-                                                      / F.size("blocks")))
+            .withColumn("cutoff_floor_lag1", floor.cast("double"))
             .withColumn("school_major_city", F.when(province.contains("Hà Nội"), 1)
                         .when(province.contains("Hồ Chí Minh"), 2).otherwise(0)))
     rows = _score_distribution_features(rows, distribution)
@@ -201,14 +229,15 @@ def validate_gold(frame) -> None:
         None.
 
     Lỗi:
-        ValueError nếu trùng khóa chương trình-năm, nhãn ngoài [0, 1], prog_prior khuyết, hoặc đặc trưng chứa vô cực.
+        ValueError nếu trùng khóa chương trình-năm, nhãn ngoài [0, 1], thiếu nhãn năm trước hoặc điểm chuẩn năm trước,
+        hoặc đặc trưng chứa vô cực.
     """
     import numpy as np
     if frame.duplicated(PROGRAM_KEYS).any():
         raise ValueError("Gold trùng khóa chương trình-năm")
     if not frame[TARGET].dropna().between(0, 1).all():
         raise ValueError("cutoff_rank ngoài [0, 1]")
-    if frame["prog_prior"].isna().any():
-        raise ValueError("prog_prior khuyết: thiếu cả dữ liệu trường, ngành, nhóm ngành và toàn quốc")
+    if frame[["prog_prior", "cutoff_lag1"]].isna().any().any():
+        raise ValueError("Gold có dòng thiếu điểm chuẩn năm trước: model_scope chưa được áp dụng")
     if np.isinf(frame[CANDIDATE_FEATURES].to_numpy(dtype=float)).any():
         raise ValueError("Đặc trưng chứa vô cực")

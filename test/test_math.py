@@ -5,7 +5,8 @@ import pytest
 from scipy.stats import norm
 
 from admission_core.probability import admission_probability, calibration_table, decision_tier, sigma_from_interval
-from admission_core.modeler.training import SeedEnsemble, fit_model, bootstrap_rmse_gain, calibrate, conformal_quantile, expanding_predictions
+from admission_core.modeler.training import (SeedEnsemble, fit_model, bootstrap_rmse_gain, calibrate, conformal_quantile,
+                                             expanding_predictions, predict_model, to_space)
 
 
 def test_probability_formula_matches_phi():
@@ -99,7 +100,7 @@ def test_expanding_predictions_never_train_on_test_or_future_year():
         y = rng.uniform(0, 1, 400)
         leak = np.where(year >= 2022, y, 0.5)
         rows.append(pd.DataFrame({"school_id": "S", "score_code": np.arange(400).astype(str), "score_year": year,
-                                  "cutoff_rank": y, "prog_prior": 0.5, "is_new_program": 0, "leak": leak}))
+                                  "cutoff_rank": y, "prog_prior": 0.5, "leak": leak}))
     data = pd.concat(rows, ignore_index=True)
     pred = expanding_predictions(data, ["leak"], {"n_estimators": 50}, [2022], quantiles=False)
     assert np.sqrt(np.mean((pred.cutoff_rank - pred.mu) ** 2)) > 0.2
@@ -114,6 +115,19 @@ def test_seed_ensemble_averages_members_and_fit_model_uses_seeds():
     members = np.array([m.predict(X) for m in ensemble.models])
     assert np.allclose(ensemble.predict(X), members.mean(axis=0))
     assert not np.allclose(members[0], members[1])  # các seed thật sự khác nhau
-    data = X.assign(cutoff_rank=y.clip(0, 1))
+    data = X.assign(cutoff_rank=y.clip(0, 1), prog_prior=0.5)
     model = fit_model(data, ["a", "b"], {**settings, "seeds": [7, 8]})
     assert model.seeds == (7, 8) and len(model.models) == 2
+
+
+def test_target_is_change_from_lag1_so_null_model_is_lag1():
+    # Nhãn đúng bằng prog_prior ở mọi dòng: phần thay đổi luôn bằng 0, nên dự báo phải trùng lag-1 trong cả hai không gian,
+    # kể cả với prog_prior nằm ngoài vùng giá trị đã học (cây không cần ngoại suy).
+    rng = np.random.default_rng(5)
+    prior = rng.uniform(0.05, 0.6, 600)
+    data = pd.DataFrame({"prog_prior": prior, "cutoff_rank": prior, "x": rng.normal(size=600)})
+    test = pd.DataFrame({"prog_prior": [0.9, 0.95], "x": [0.0, 1.0]})
+    settings = {"n_estimators": 20, "verbosity": -1, "seeds": [1]}
+    for space in ("raw", "logit"):
+        model = fit_model(data, ["prog_prior", "x"], settings, space=space)
+        assert np.allclose(predict_model(model, test, ["prog_prior", "x"], space), to_space(test.prog_prior, space))

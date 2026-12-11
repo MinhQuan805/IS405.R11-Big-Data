@@ -50,12 +50,12 @@ def main(argv=None):
         result = run_modeler_data(config)
     elif args.command == "train":
         result = run_training(config)
-        result = {key: result.get(key) for key in ("features", "quality_gate", "release", "seconds")}
+        result = {key: result.get(key) for key in ("features", "release", "seconds")}
     else:
         clean = run_cleaner(config)
         data = run_modeler_data(config)
         training = run_training(config)
-        result = {"clean_seconds": clean.get("seconds"), "data": data, "quality_gate": training["quality_gate"],
+        result = {"clean_seconds": clean.get("seconds"), "data": data,
                   "release": training.get("release")}
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
 

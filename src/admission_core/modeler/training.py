@@ -101,6 +101,45 @@ def from_space(values, space: str) -> np.ndarray:
     return np.clip(values, 0, 1) if space == "raw" else 1 / (1 + np.exp(-values))
 
 
+# Mục tiêu học là phần thay đổi so với lag-1 (đặc tả D19, side-problem-plan mục 6): mô hình học g(cutoff_rank) - g(prog_prior)
+# trong không gian g của chính nó và dự báo g^-1(g(prog_prior) + f). Mô hình rỗng (f = 0) chính là mốc lag-1.
+OFFSET = "prog_prior"
+
+
+def lag1_offset(frame: pd.DataFrame, space: str) -> np.ndarray:
+    """Phần bù lag-1 trong không gian `space`: g(prog_prior).
+
+    Args:
+        frame: DataFrame có cột prog_prior (không khuyết trong phạm vi mô hình).
+        space: "raw" hoặc "logit".
+
+    Returns:
+        numpy array g(prog_prior).
+
+    Lỗi:
+        ValueError nếu prog_prior khuyết.
+    """
+    values = frame[OFFSET].to_numpy(dtype=float)
+    if np.isnan(values).any():
+        raise ValueError("prog_prior khuyết: dòng nằm ngoài phạm vi mô hình")
+    return to_space(values, space)
+
+
+def predict_model(model, frame: pd.DataFrame, features, space="raw") -> np.ndarray:
+    """Dự báo trong không gian `space` của một mô hình học phần thay đổi: g(prog_prior) + đầu ra mô hình.
+
+    Args:
+        model: SeedEnsemble từ fit_model.
+        frame: DataFrame có các cột `features` và prog_prior.
+        features: danh sách đặc trưng.
+        space: không gian mô hình đã học.
+
+    Returns:
+        numpy array trong không gian `space` (chưa kẹp).
+    """
+    return lag1_offset(frame, space) + model.predict(frame[features])
+
+
 def labelled(gold: pd.DataFrame) -> pd.DataFrame:
     """Lọc các dòng có nhãn (bỏ dòng năm dự báo).
 
@@ -115,7 +154,7 @@ def labelled(gold: pd.DataFrame) -> pd.DataFrame:
 
 
 def fit_model(train: pd.DataFrame, features, params, objective="regression", alpha=None, space="raw"):
-    """Huấn luyện một SeedEnsemble trên nhãn đã chuyển sang không gian `space`.
+    """Huấn luyện một SeedEnsemble trên phần thay đổi so với lag-1 trong không gian `space`: g(cutoff_rank) - g(prog_prior).
 
     Args:
         train: DataFrame huấn luyện (cần các cột `features` và cutoff_rank).
@@ -127,13 +166,14 @@ def fit_model(train: pd.DataFrame, features, params, objective="regression", alp
 
     Returns:
         
-        SeedEnsemble đã huấn luyện. Dự báo của nó nằm trong không gian `space`.
+        SeedEnsemble đã huấn luyện. Đầu ra của nó là phần thay đổi; dùng predict_model để có dự báo trong không gian `space`.
     """
     settings = {**BASE_PARAMS, **params, "objective": objective}
     seeds = settings.pop("seeds", DEFAULT_SEEDS)
     if alpha is not None:
         settings["alpha"] = alpha
-    return SeedEnsemble(seeds, **settings).fit(train[features], to_space(train[TARGET], space))
+    target = to_space(train[TARGET], space) - lag1_offset(train, space)
+    return SeedEnsemble(seeds, **settings).fit(train[features], target)
 
 
 def expanding_predictions(data: pd.DataFrame, features, params, test_years, quantiles=True,
@@ -152,7 +192,7 @@ def expanding_predictions(data: pd.DataFrame, features, params, test_years, quan
 
     Returns:
         
-        DataFrame cột school_id, score_code, score_year, cutoff_rank, prog_prior, is_new_program, mu_space, mu, y_space,
+        DataFrame cột school_id, score_code, score_year, cutoff_rank, prog_prior, mu_space, mu, y_space,
         space, và nếu quantiles=True thêm quantiles_crossed, q10, q50, q90.
 
     Lỗi:
@@ -164,14 +204,14 @@ def expanding_predictions(data: pd.DataFrame, features, params, test_years, quan
         test = data.loc[data.score_year == year]
         if train.empty or test.empty:
             raise ValueError(f"Không đủ dữ liệu cho năm kiểm tra {year}")
-        out = test[["school_id", "score_code", "score_year", TARGET, "prog_prior", "is_new_program"]].copy()
-        point = fit_model(train, features, params, space=space).predict(test[features])
+        out = test[["school_id", "score_code", "score_year", TARGET, "prog_prior"]].copy()
+        point = predict_model(fit_model(train, features, params, space=space), test, features, space)
         out["mu_space"] = np.clip(point, 0, 1) if space == "raw" else point
         out["mu"] = from_space(point, space)
         out["y_space"] = to_space(test[TARGET], space)
         if quantiles:
-            raw = np.column_stack([fit_model(train, features, params, "quantile", q, space).predict(test[features])
-                                   for q in QUANTILES])
+            raw = np.column_stack([predict_model(fit_model(train, features, params, "quantile", q, space), test,
+                                                 features, space) for q in QUANTILES])
             out["quantiles_crossed"] = (np.diff(raw, axis=1) < 0).any(axis=1)
             ordered = np.sort(raw, axis=1)
             if space == "raw":
@@ -300,14 +340,14 @@ def interval_metrics(frame: pd.DataFrame) -> dict:
 
 
 def evaluate(frame: pd.DataFrame) -> dict:
-    """Chỉ số dự báo điểm tổng, theo năm và theo trạng thái chương trình, so với mốc lag-1 (prog_prior).
+    """Chỉ số dự báo điểm tổng và theo năm, so với mốc lag-1 (prog_prior).
 
     Args:
-        frame: dự báo ngoài mẫu có cutoff_rank, mu, prog_prior, score_year, is_new_program.
+        frame: dự báo ngoài mẫu có cutoff_rank, mu, prog_prior, score_year.
 
     Returns:
         
-        dict model, baseline, rmse_gain, by_year {năm: ...}, by_program_status {"existing"/"new": ...}.
+        dict model, baseline, rmse_gain, by_year {năm: ...}.
     """
     def block(part):
         """So mô hình với mốc lag-1 trên một phần dữ liệu.
@@ -323,8 +363,6 @@ def evaluate(frame: pd.DataFrame) -> dict:
         return {"model": model, "baseline": baseline, "rmse_gain": baseline["rmse"] - model["rmse"]}
     result = block(frame)
     result["by_year"] = {int(y): block(part) for y, part in frame.groupby("score_year")}
-    result["by_program_status"] = {("new" if k else "existing"): block(part)
-                                   for k, part in frame.groupby("is_new_program")}
     return result
 
 
@@ -365,7 +403,7 @@ def forward_feature_selection(data: pd.DataFrame, candidates, base, params, dev_
     Args:
         data: bảng Gold có nhãn.
         candidates: danh sách đặc trưng ứng viên (kết luận của feature-analysis.ipynb, mục 5.5).
-        base: đặc trưng nền, ví dụ ["prog_prior", "is_new_program"].
+        base: đặc trưng nền, ví dụ ["prog_prior"].
         params: siêu tham số LightGBM dùng khi chọn.
         dev_years: các năm phát triển.
         reps: số lần bootstrap.
