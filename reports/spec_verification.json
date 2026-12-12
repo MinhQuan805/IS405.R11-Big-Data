@@ -1,0 +1,150 @@
+{
+  "mục 3, 4.4 (Trends)": {
+    "timeline_rows": 240846,
+    "timeline_first": "2004-01-01",
+    "timeline_last": "2026-10-01",
+    "months_per_series": 274,
+    "queries": 879,
+    "queries_geo": [
+      "VN"
+    ],
+    "queries_date_range": [
+      "all"
+    ],
+    "regions_queries": 196,
+    "related_queries": 89,
+    "keyword_type_counts": {
+      "major": 422,
+      "school": 268,
+      "subject_group": 135,
+      "subject": 65,
+      "major_group": 32,
+      "admission_method": 5
+    },
+    "topic_is_school_by_type": {
+      "school": 152,
+      "major": 10,
+      "subject_group": 9,
+      "subject": 4,
+      "major_group": 3
+    },
+    "request_groups": 176,
+    "request_group_size_counts": {
+      "5": 175,
+      "4": 1
+    },
+    "interest_collection_dates_vn": [
+      "2026-10-13",
+      "2026-10-14"
+    ],
+    "seasonality_series_used": 694,
+    "seasonality_profile_2004_2025": {
+      "1": 0.72,
+      "2": 0.66,
+      "3": 1.06,
+      "4": 0.94,
+      "5": 0.91,
+      "6": 0.92,
+      "7": 1.45,
+      "8": 1.41,
+      "9": 1.08,
+      "10": 0.95,
+      "11": 0.9,
+      "12": 1.02
+    },
+    "seasonality_peak_month": 7,
+    "trends_yoy_rows_2016_2025": {
+      "major": 4220,
+      "school": 2680,
+      "major_group": 320
+    },
+    "zero_window_share_pct": {
+      "major": 57.5,
+      "major_group": 63.4,
+      "school": 27.7
+    },
+    "yoy_missing_share_pct": {
+      "major": 55.1,
+      "major_group": 60.9,
+      "school": 25.2
+    }
+  },
+  "mục 4.1 (Điểm thi)": {
+    "subject_columns": 13,
+    "A00_2018_candidates_with_block": 382744,
+    "A00_2018_share_total_ge_24_pct": 0.825,
+    "A00_2019_candidates_with_block": 333194,
+    "A00_2019_share_total_ge_24_pct": 3.232,
+    "A00_2020_candidates_with_block": 295539,
+    "A00_2020_share_total_ge_24_pct": 23.651,
+    "D01_2018_candidates_with_block": 811678,
+    "D01_2018_share_total_ge_24_pct": 0.313,
+    "D01_2021_candidates_with_block": 875676,
+    "D01_2021_share_total_ge_24_pct": 14.188,
+    "D01_2025_candidates_with_block": 360248,
+    "D01_2025_share_total_ge_24_pct": 3.822
+  },
+  "mục 4.2 (Điểm chuẩn)": {
+    "in_scope_rows": 42852,
+    "in_scope_top8_score_mark": {
+      "15.0": 7985,
+      "16.0": 2510,
+      "14.0": 2054,
+      "17.0": 1665,
+      "15.5": 1572,
+      "18.0": 1524,
+      "19.0": 1416,
+      "20.0": 963
+    },
+    "in_scope_mapping": {
+      "unique_code": 26607,
+      "ambiguous": 8108,
+      "code_not_in_catalog": 4049,
+      "exact_title": 3645,
+      "longest_title_phrase": 443
+    },
+    "in_scope_share_le_16_2016_pct": 47.34,
+    "in_scope_rows_2016": 2710,
+    "in_scope_share_le_16_2025_pct": 28.74,
+    "in_scope_rows_2025": 6280,
+    "labelled_school_year_groups": 1654,
+    "labelled_programs_per_school_year_median": 10.0,
+    "labelled_programs_per_school_year_max": 99,
+    "labelled_program_years": 22376,
+    "labelled_program_years_score_year_le_2023": 15422
+  },
+  "mục 4.3 (Danh mục)": {
+    "majors_rows": 506,
+    "distinct_major_names": 451,
+    "names_in_more_than_one_group": 53,
+    "in_scope_ambiguous_rows": 8108,
+    "in_scope_ambiguous_codes": 562,
+    "ambiguous_codes_all_candidates_same_name": 426,
+    "raw_rows": 280,
+    "raw_code_V10_rows": 2,
+    "raw_duplicate_rows": 1,
+    "silver_rows": 279,
+    "silver_distinct_codes": 279
+  },
+  "mục 5.0 (Phạm vi)": {
+    "gold_rows": 26675,
+    "gold_labelled_rows": 22376,
+    "gold_columns": 52
+  },
+  "mục 5.5 (cặp đặc trưng có |Spearman| > 0,9)": {
+    "trend_major_yoy|trend_major_yoy_clean": 1.0,
+    "school_mean_lag1|school_median_lag1": 0.978,
+    "prog_lag2|prog_mean_lag13": 0.967,
+    "prog_prior|inter_prior_school": 0.966,
+    "major_mean_lag1|major_median_lag1": 0.957,
+    "prog_prior|prog_mean_lag13": 0.948,
+    "prog_prior|score_prior": 0.942,
+    "prog_prior_mean_lag13_spearman_n": 15422
+  },
+  "mục 5.5 (toàn bể so với lag-1, bootstrap)": {
+    "lag1_minus_full_pool_gain": 0.00142,
+    "ci_low": -0.00244,
+    "ci_high": 0.00562,
+    "n": 14000
+  }
+}
