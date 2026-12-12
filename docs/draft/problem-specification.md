@@ -70,6 +70,30 @@ lấy từ dữ liệu được ghi rõ là *minh họa*; mọi con số khác �
 
 ## 1. Định nghĩa bài toán
 
+**Tên đề tài:** Framework dự đoán khả năng trúng tuyển Đại học tại Việt Nam dựa trên dữ liệu công khai bên ngoài nhà trường:
+tích hợp điểm chuẩn, phổ điểm thi và tín hiệu thị trường lao động.
+
+**Bối cảnh và khoảng trống nghiên cứu.** Đề tài xuất phát từ hai hạn chế của các mô hình dự đoán trúng tuyển hiện có:
+- **Phụ thuộc dữ liệu nội bộ của nhà trường.** Các mô hình dựa nhiều vào yếu tố phía trường như **chỉ tiêu tuyển sinh** và **số
+  hồ sơ đăng ký**. Đây là dữ liệu nội bộ, thường không công khai, nên người dùng bên ngoài (thí sinh, phụ huynh, giáo viên)
+  khó áp dụng các mô hình này trong thực tế.
+- **Chưa sát bối cảnh Việt Nam.** Phần lớn nghiên cứu không xét bối cảnh hiện tại của Việt Nam, nơi phương thức xét tuyển đa
+  dạng và khác nhau giữa các trường, còn độ khó đề và quần thể thí sinh thay đổi theo năm (mục 5.1).
+
+*Ghi chú:* hai nhận định trên là nhận định của nhóm về tài liệu đã đọc; danh sách tài liệu dẫn chứng chưa được đưa vào tài liệu
+này.
+
+Từ đó, đề tài **chỉ dùng dữ liệu công khai bên ngoài nhà trường, trong bối cảnh Việt Nam**, gồm ba nguồn:
+
+| Nguồn | Dữ liệu cụ thể | Mục |
+| --- | --- | --- |
+| Thông tin tuyển sinh các năm trước | Điểm chuẩn công bố, tổ hợp, ngành, trường | 4.2, 4.3, 5.2, 5.3 |
+| Phổ điểm thi của thí sinh các năm trước | Điểm từng thí sinh kỳ thi tốt nghiệp THPT | 4.1, 5.1 |
+| Mức quan tâm của xã hội tới ngành nghề và thông tin tuyển sinh | Chỉ số Google Trends của trường, ngành, nhóm ngành | 3, 4.4, 5.4 |
+
+Không nguồn nào cần chỉ tiêu hay số hồ sơ đăng ký của trường. Hệ quả là mọi biến động cung cầu của từng chương trình dồn vào độ
+bất định của dự báo (mục 8.1).
+
 Cho thí sinh $\text{student}$ có điểm thi $\text{score}_{\text{student},\text{block},\text{year}}$ theo tổ hợp $\text{block}$ tại
 kỳ thi tốt nghiệp THPT năm $\text{year}$. Bài toán ước lượng xác suất thí sinh trúng tuyển vào chương trình $\text{program}$:
 
@@ -302,6 +326,49 @@ Hai bảng này là "từ điển" để hiểu các dòng điểm chuẩn ở m
 
 `trends.json` được đọc với **schema tường minh** (một mảng luôn rỗng trong một lần thu thập sẽ bị Spark tự suy sai kiểu) và
 tách thành các bảng dưới.
+
+**Các khái niệm cần biết trước.** Google Trends không trả về số lượt tìm kiếm thật, mà trả về một *chỉ số quan tâm* từ 0
+đến 100. Để đọc được các bảng dưới, cần phân biệt bốn khái niệm.
+
+- **Từ khóa (keyword)** là thực thể tuyển sinh mà hệ thống muốn đo mức quan tâm: một trường, một ngành, một khối thi…
+  Có 927 từ khóa. Chia theo loại (`keyword_type`): ngành 422, trường 268, khối 135, môn 65, nhóm ngành 32, phương thức xét
+  tuyển 5. Từ khóa là thứ *mình muốn biết*, chưa phải thứ gửi cho Google.
+- **Truy vấn (query)** là thứ *thực sự được gửi* cho Google Trends để đại diện cho một từ khóa. Mỗi truy vấn là một dòng của
+  `trend_queries`, định danh bằng `query_id`, tổng cộng 879 truy vấn. Có hai loại (`query_kind`):
+
+  | Loại | Số truy vấn | Gửi đi cái gì | Ví dụ trong dữ liệu |
+  | --- | --- | --- | --- |
+  | `topic_mid`: chủ đề | 559 | Mã một thực thể trong kho tri thức của Google, dạng `/m/…` hoặc `/g/…` | `/m/0bwj_9k` → "Trường Đại học Kinh tế Quốc dân" |
+  | `search_term`: cụm từ tìm kiếm | 320 | Nguyên văn một chuỗi chữ | "Trường Đại Học Giao Thông Vận Tải TPHCM" |
+
+  Một **chủ đề** gộp mọi cách người dùng gõ cùng chỉ về một khái niệm. Ví dụ (*minh họa*), các cách gõ "NEU", "kinh tế quốc
+  dân", "đh ktqd" đều được tính vào chủ đề Đại học Kinh tế Quốc dân. Vì vậy chuỗi số liệu của chủ đề đầy đủ và ổn định hơn. Một
+  **cụm từ tìm kiếm** chỉ đếm những lần người dùng gõ đúng chuỗi đó. Fetcher chọn cho mỗi từ khóa một chủ đề đủ liên quan.
+  Khi không tìm được chủ đề nào như vậy, nó gửi chính từ khóa dưới dạng cụm từ tìm kiếm, và lúc đó `mid` và `title` để trống.
+- **Ánh xạ từ khóa → truy vấn** nằm ở `trend_keywords`. Ví dụ, từ khóa "Học Viện Cảnh Sát Nhân Dân" (loại trường) được
+  ánh xạ sang chủ đề Google "Học viện Cảnh sát nhân dân (T02) Bộ Công an". Một truy vấn có thể đại diện cho nhiều từ khóa,
+  vì nhiều từ khóa có thể trỏ về cùng một chủ đề Google: trung bình 1,05 từ khóa mỗi truy vấn, nhiều nhất 4. Vì
+  vậy 927 từ khóa chỉ cần 879 truy vấn. Cột `topic_is_school` đánh dấu trường hợp chủ đề được chọn là một cơ sở đào tạo.
+  Cột này dùng để phát hiện từ khóa ngành hoặc nhóm ngành bị ghép nhầm với chủ đề của một trường.
+- **Nhóm gửi chung (`request_terms`).** Mỗi lần gọi, Google Trends nhận tối đa 5 truy vấn. Google chuẩn hóa *chung* cả 5
+  về thang 0–100: tháng nào truy vấn đó có mức quan tâm cao nhất trong cả nhóm thì được 100, mọi giá trị khác tính theo tỷ lệ
+  so với đỉnh này. `request_terms` liệt kê các truy vấn đã được gửi chung với truy vấn đang xét. Hệ quả là chỉ số 0–100
+  của một truy vấn *phụ thuộc vào việc nó bị ghép nhóm với ai*. Ví dụ (*minh họa*), một trường nhỏ ghép chung với Kinh tế
+  Quốc dân sẽ có chỉ số rất thấp, nhiều tháng bằng 0. Cùng trường đó ghép với các trường nhỏ khác thì có thể đạt 100. Vì thế
+  không so sánh trực tiếp chỉ số giữa hai truy vấn khác nhóm. Mục 5.4 chỉ dùng biến động *theo năm của chính một truy vấn*.
+
+Ngoài ra còn hai khái niệm dễ nhầm:
+
+- **Truy vấn liên quan** (`trend_related_queries`) *không phải* truy vấn mình gửi đi. Đó là danh sách những gì *người dùng
+  thật đã gõ* có liên quan tới truy vấn của mình, do Google trả về như một kết quả phụ. Danh sách có hai loại: `top` là các
+  truy vấn phổ biến nhất, `rising` là các truy vấn tăng nhanh nhất. Một truy vấn `rising` có `is_breakout` khi mức tăng quá
+  lớn, đến mức Google không ghi phần trăm cụ thể.
+- **Trạng thái thu thập (`status`).** Fetcher chạy hai giai đoạn. Giai đoạn *interest* lấy chuỗi theo tháng cho mọi truy vấn.
+  Giai đoạn *enrichment* lấy thêm dữ liệu theo tỉnh và truy vấn liên quan, nhưng chỉ cho các truy vấn có tín hiệu và nằm
+  trong giới hạn số lượng (`--max-enrich`), để tránh bị Google chặn. Kết quả: 200 truy vấn có `status = success` (đủ cả hai
+  giai đoạn) và 679 truy vấn `interest_only` (chỉ có chuỗi theo tháng). Vì vậy `trend_regions` và `trend_related_queries`
+  chỉ chứa truy vấn `success`. Thực tế `trend_regions` có 196 truy vấn và `trend_related_queries` có 89, vì Google
+  không trả về dữ liệu tỉnh hay truy vấn liên quan cho mọi truy vấn.
 
 **Vì sao cần schema tường minh.** Khi đọc JSON mà không khai báo kiểu, Spark tự quét dữ liệu để đoán kiểu của từng trường.
 Với một mảng như `regions: []`, Spark không thấy phần tử nào nên không biết phần tử có kiểu gì. Nếu trong một lần thu thập,

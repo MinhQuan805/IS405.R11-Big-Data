@@ -163,7 +163,11 @@ Giao diện không chứa dữ liệu tĩnh. Mọi số liệu đến từ API (
 | [data-contract.md](data-contract.md) | người phát triển | Schema nguồn, lakehouse, báo cáo, bản phát hành, API |
 | [huong-dan-van-hanh.md](huong-dan-van-hanh.md) | người vận hành | Cài đặt, chạy, notebook, giao diện, sự cố |
 | cau-truc-du-an.md (tài liệu này) | người mới | Bản đồ thư mục và mã nguồn |
-| decuong-KLTN.md | giảng viên | Đề cương khóa luận gốc |
+| [side-problem-plan.md](side-problem-plan.md) | chủ dự án | Đề xuất xử lý các điểm nghi vấn ở mục 9.2 của đặc tả |
+| [statistics-cheatsheet.md](statistics-cheatsheet.md) | người mới | Thuật ngữ và công thức thống kê |
+| [../report/main-report/main.tex](../report/main-report/main.tex) | giảng viên, người đọc ngoài | Báo cáo dạng bài báo (IEEEtran, tiếng Anh, 6–8 trang), tóm tắt đặc tả; biên dịch bằng XeLaTeX |
+| [../report/slide/main.tex](../report/slide/main.tex) | hội đồng | Slide thuyết trình (Beamer, tiếng Việt), cùng cấu trúc và tài liệu tham khảo với báo cáo |
+| decuong-KLTN.md | giảng viên | Đề cương khóa luận gốc (hiện không có trong repo) |
 
 ## 7. Tệp chưa đồng bộ
 

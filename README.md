@@ -27,7 +27,7 @@ lag-1 (điểm chuẩn năm trước tính theo phân vị).
 | Độ bao phủ khoảng 80% | 0,765 | 0,727 |
 
 - Chênh lệch RMSE: +0,0082, CI 95% [0,0059; 0,0104] (bootstrap theo trường). Trên năm phát triển 2020–2023 mô hình vẫn kém
-  lag-1 (RMSE 0,1728 so với 0,1694), nên kết luận chưa chắc chắn (`docs/problem-specification.md`, mục 6.5).
+  lag-1 (RMSE 0,1728 so với 0,1694), nên kết luận chưa chắc chắn (`docs/draft/problem-specification.md`, mục 6.5).
 - Không có cổng chất lượng: LightGBM luôn được phát hành. Mỗi dự báo kèm lịch sử điểm chuẩn và **lịch sử dự báo ngoài mẫu**
   (mô hình đã dự báo các năm 2020–2025 thế nào, đặt cạnh điểm chuẩn thật).
 - Đặc trưng: `prog_prior`, `cutoff_floor_lag1` (chọn tiến dần từ bể 38 ứng viên).
@@ -40,12 +40,15 @@ Nguồn số liệu: `reports/evaluation.json` (pipeline) và `reports/model_tra
 
 | Tài liệu | Nội dung |
 | --- | --- |
-| [docs/problem-specification.md](docs/problem-specification.md) | Bài toán; Fetcher, Cleaner, Modeler; đặc điểm dữ liệu, kiểm nghiệm từng đặc trưng, kết quả hiệu chỉnh; quyết định và điểm nghi vấn |
-| [docs/big-data-pipeline-specification.md](docs/big-data-pipeline-specification.md) | Kiến trúc Spark, các phép biến đổi, phục vụ |
-| [docs/data-contract.md](docs/data-contract.md) | Schema Silver, Gold, báo cáo, bản phát hành, API |
-| [docs/huong-dan-van-hanh.md](docs/huong-dan-van-hanh.md) | Cài đặt, chạy pipeline, notebook, giao diện, xử lý sự cố |
-| [docs/cau-truc-du-an.md](docs/cau-truc-du-an.md) | Bản đồ thư mục, vai trò từng tệp mã nguồn, luồng chạy |
-| [docs/decuong-KLTN.md](docs/decuong-KLTN.md) | Đề cương khóa luận (văn bản gốc, không chỉnh sửa) |
+| [docs/draft/problem-specification.md](docs/draft/problem-specification.md) | Bài toán; Fetcher, Cleaner, Modeler; đặc điểm dữ liệu, kiểm nghiệm từng đặc trưng, kết quả hiệu chỉnh; quyết định và điểm nghi vấn |
+| [docs/draft/big-data-pipeline-specification.md](docs/draft/big-data-pipeline-specification.md) | Kiến trúc Spark, các phép biến đổi, phục vụ |
+| [docs/draft/data-contract.md](docs/draft/data-contract.md) | Schema Silver, Gold, báo cáo, bản phát hành, API |
+| [docs/draft/huong-dan-van-hanh.md](docs/draft/huong-dan-van-hanh.md) | Cài đặt, chạy pipeline, notebook, giao diện, xử lý sự cố |
+| [docs/draft/cau-truc-du-an.md](docs/draft/cau-truc-du-an.md) | Bản đồ thư mục, vai trò từng tệp mã nguồn, luồng chạy |
+| [docs/draft/side-problem-plan.md](docs/draft/side-problem-plan.md) | Đề xuất xử lý các điểm nghi vấn của đặc tả |
+| [docs/draft/statistics-cheatsheet.md](docs/draft/statistics-cheatsheet.md) | Thuật ngữ và công thức thống kê |
+| [docs/report/main-report/main.tex](docs/report/main-report/main.tex) | Báo cáo dạng bài báo (IEEEtran, tiếng Anh) |
+| [docs/report/slide/main.tex](docs/report/slide/main.tex) | Slide thuyết trình (Beamer, tiếng Việt) |
 
 ## Chạy nhanh
 

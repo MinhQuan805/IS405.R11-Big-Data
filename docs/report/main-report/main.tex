@@ -1,0 +1,510 @@
+% Compile with XeLaTeX (needed for Vietnamese names):  latexmk -xelatex main.tex
+% Every number in this paper comes from executed output. The source of each number is given in
+% docs/draft/problem-specification.md (lines marked "Minh chứng"), which links to reports/*.json,
+% the notebooks in scripts-processing/notebooks/ and models/releases/<version>/metadata.json.
+\documentclass[lettersize,journal]{IEEEtran}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{amsmath,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{array}
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+\usepackage{textcomp}
+\usepackage{stfloats}
+\usepackage{url}
+\usepackage{verbatim}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{booktabs}
+\usepackage{dsfont}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore Light-GBM}
+
+\usepackage{lettrine}
+% IEEEtran's own drop cap cannot load system fonts under XeLaTeX; lettrine gives the same two-line drop cap.
+\renewcommand{\IEEEPARstart}[2]{\lettrine[lines=2]{#1}{#2}}
+
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+\title{A Quantile-Based Framework for Estimating\\ University Admission Probability in Vietnam\\ from Public External Data}
+
+\author{Cao Thái Bảo and Võ Minh Quân
+\thanks{The authors are with the University of Information Technology, Vietnam National University Ho Chi Minh City, Vietnam.}%
+\thanks{This work is the course project of IS405.R11 (Big Data), supervised by MSc. Nguyễn Hồ Duy Trí. Manuscript written in December 2026.}}
+
+\markboth{IS405.R11 Big Data Course Project, December~2026}%
+{Cao and Võ: A Quantile-Based Framework for Estimating University Admission Probability}
+
+\maketitle
+
+\begin{abstract}
+Every July, Vietnamese students receive their national high school exam scores, but universities publish their cutoff scores only in August. In this gap, students must choose and rank their applications without knowing if they will pass. Most existing admission models need internal school data, such as quotas and the number of applications, which outside users cannot get. This paper presents an end-to-end framework that uses only public data: past cutoff scores, the score distribution of all candidates, and Google Trends. Because exam difficulty changes a lot between years, we move the problem from raw scores to a rank scale: the cutoff of a program is written as ``the top share of candidates'' in its subject block. A LightGBM model predicts the change of this rank from last year, quantile models and conformal calibration give an 80\% interval, and a normal distribution in logit space turns the forecast into an admission probability for each student. Every design choice is made with out-of-time validation. On the 2024--2025 holdout years, the model reduces the rank RMSE from 0.1617 (last-year baseline) to 0.1534, and the log loss of the probability from 0.4058 to 0.2512. We also report clear weaknesses: the model does not beat the baseline on the development years, the interval is too narrow in shock years, and Google Trends features did not help.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Admission prediction, Apache Spark, conformal prediction, Google Trends, LightGBM, out-of-time validation, quantile regression.
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+\IEEEPARstart{I}{n} Vietnam, most universities admit students by the score of the national high school graduation exam. A student takes a subject block, for example A00 (Mathematics, Physics, Chemistry) or D01 (Mathematics, Literature, English), and the total of the three subjects is compared with the cutoff score of each program. The Ministry of Education publishes exam scores in July. Universities publish cutoff scores in August. Between these two dates, students must decide where to apply and in which order. They usually compare their score with the cutoff of last year.
+
+This simple comparison is often wrong, because the difficulty of the exam changes strongly from year to year. Table~\ref{tab:share24} shows the share of candidates who reached 24 points or more. In 2018, only 0.8\% of A00 candidates did so. In 2020, almost one quarter of them did. The same 24 points meant ``very strong student'' in 2018 and ``top quarter'' in 2020. A cutoff of 24 points therefore has a different meaning in each year.
+
+\begin{table}[!t]
+\caption{Share of Candidates With a Block Score of at Least 24\label{tab:share24}}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Year & A00 & D01\\
+\midrule
+2018 & 0.8\% & 0.3\%\\
+2019 & 3.2\% & --\\
+2020 & 23.7\% & --\\
+2021 & -- & 14.2\%\\
+2025 & -- & 3.8\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We see two gaps in current work on admission prediction. First, many models depend on internal data of the school, such as the admission quota and the number of applications \cite{ref1,ref2}. These data are usually not public, so students, parents and teachers cannot use these models in practice. Second, many studies do not consider the current situation in Vietnam \cite{ref3}, where admission methods are many and differ between schools, and where exam difficulty and the group of candidates change every year.
+
+This paper builds a framework that uses only public data from outside the school. It has three sources: (1) past admission information (cutoff scores, subject blocks, majors, schools), (2) the score of every candidate in past exams, and (3) the public interest in majors and schools, measured by Google Trends. Our main contributions are:
+\begin{itemize}
+\item An end-to-end system on Apache Spark: data collection, audited cleaning, label building on a rank scale, model training, model release, an HTTP API and a web interface.
+\item A change of the target from raw cutoff scores to cutoff ranks, so that cutoffs can be compared across years.
+\item A forecast of a full distribution of the cutoff, calibrated with conformalized quantile regression (CQR), which gives an admission probability for each student.
+\item A strict out-of-time protocol for every decision (features, hyperparameters, distribution), with honest reporting of results that are not good.
+\end{itemize}
+
+The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:problem} defines the problem. Section~\ref{sec:system} describes the system and the data. Section~\ref{sec:features} analyzes the data and tests the features. Section~\ref{sec:model} presents the distribution model. Section~\ref{sec:results} reports the experiments. Section~\ref{sec:deploy} describes the deployed system, Section~\ref{sec:limits} discusses the limitations, and Section~\ref{sec:conclusion} concludes.
+
+%=====================================================================
+\section{Related Work}\label{sec:related}
+%=====================================================================
+\textit{Admission prediction.} Several studies predict the admission result of a student or the cutoff of a program with machine learning, for example logistic regression, decision trees and neural networks \cite{ref1,ref2}. Many of them use features from the school side, such as the quota and the number of applicants. Studies on Vietnamese admission \cite{ref3,ref4} mainly predict the raw cutoff score of a program from its past values.
+
+\textit{Gradient boosting and quantile regression.} LightGBM \cite{ref5} is a fast gradient boosting library for tabular data. Quantile regression with the pinball loss \cite{ref6} predicts a chosen quantile of the target instead of its mean, so it can give a prediction interval.
+
+\textit{Conformal prediction.} Conformalized quantile regression (CQR) \cite{ref7} adjusts the interval of a quantile model with past errors, so that the interval reaches a target coverage when the errors of the calibration data and the new data are exchangeable.
+
+\textit{Search data for forecasting.} Google Trends has been used to ``nowcast'' economic and social indicators before official data are published \cite{ref8}.
+
+\textit{Big data processing.} Apache Spark \cite{ref9} is a distributed engine for large-scale data processing. We use it for all data steps, because the score data contain about 9.6 million candidates.
+
+Our work differs from the studies above in three ways: it uses only public external data, it works on the rank scale instead of the raw score, and it outputs a calibrated probability instead of a single cutoff value.
+
+%=====================================================================
+\section{Problem Definition}\label{sec:problem}
+%=====================================================================
+\subsection{Admission Probability}
+A student passes when their score is not lower than the cutoff of the program:
+\begin{equation}
+\label{eq:prob}
+\begin{aligned}
+&\text{probability}_{\text{student},\text{program},\text{year}}\\
+&\quad= \mathbb{P}\left(\text{score}_{\text{student},\text{block},\text{year}} \ge \text{cutoff}_{\text{program},\text{year}}\right).
+\end{aligned}
+\end{equation}
+At the time of the forecast, the score of the student is known (July), but the cutoff is not known (August). So all the uncertainty comes from the cutoff. The system forecasts a distribution for the cutoff and then computes the chance that the score of the student is above it.
+
+\subsection{Rank Scale and Target}
+Let $\text{total\_candidates}_{\text{block},\text{year}}$ be the number of candidates who have all three subjects of a block. The rank of a score value is the share of candidates who reach at least that value:
+\begin{equation}
+\label{eq:rank}
+\text{rank}_{\text{block},\text{year}}(v) = \frac{1}{\text{total\_candidates}}\sum_{\text{student}} \mathds{1}\left(\text{score}_{\text{student}} \ge v\right).
+\end{equation}
+For example, $\text{rank}(24) = 0.12$ means that 24 points is the top 12\%. We use ``at least'' (a left limit of the CDF) because a student with exactly the cutoff score still passes. Since exam scores are discrete, this detail is not small.
+
+A program can publish several cutoff rows, and each row can list several blocks. The target is the mean rank over all (cutoff row, block) pairs:
+\begin{equation}
+\label{eq:target}
+\begin{aligned}
+&\text{cutoff\_rank}_{\text{program},\text{year}}\\
+&\quad= \frac{1}{|\text{CutoffPairs}|}
+\sum_{(\text{row},\,\text{block})} \text{rank}_{\text{block},\text{year}}(\text{cutoff}_{\text{row}}).
+\end{aligned}
+\end{equation}
+For example (illustration only), a cutoff of 24 points listed for A00 (top 10\%) and A01 (top 14\%) gives $\text{cutoff\_rank} = (0.10+0.14)/2 = 0.12$. A program usually takes a fairly stable ``top share'' over the years, even when its raw cutoff jumps.
+
+\subsection{Information Available in July}
+To avoid data leakage, the model uses only the information that a real student has in July of the forecast year: cutoff scores of all past years; the score distribution of the forecast year if it is published, otherwise the latest one; and Google Trends for January to June of the forecast year and earlier years. The admission plan of the forecast year (list of programs, blocks, quotas) is not used. The attributes of a program (school, major, set of blocks) are taken from its latest cutoff record, which is the previous year.
+
+\subsection{Scope}
+We study only the method ``national exam score'', schools of type ``university'', cutoffs on the 30-point scale, and cutoffs without weighted subjects. Labels cover 2016--2025. We use eight blocks that have full subject data in both exam programs: A00, A01, A02, B00, C00, C01, D01 and D07. A program is forecast only if it has a label in the previous year and labels in at least two past years. One year of history shows only one level and does not show how the program moves. Because of this rule, the first training year is 2018; 2016 and 2017 are used only for lag features. New programs are not forecast, and we do not replace them with a school or major average.
+
+%=====================================================================
+\section{System Architecture and Data}\label{sec:system}
+%=====================================================================
+\subsection{Architecture}
+Fig.~\ref{fig:arch} shows the pipeline. The \textit{Fetcher} (Python) collects raw data into \code{data-raw/}. The \textit{Cleaner} (Spark) fixes and flags validity problems and writes the Silver layer. The \textit{Modeler} applies the problem scope, builds score distributions, labels and features with Spark (the Gold layer), and trains LightGBM on the driver. It then writes a model release. The backend (BE) loads the release and serves an HTTP API; the frontend (FE) is a Next.js web application.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[
+  mod/.style={draw, fill=gray!10, rounded corners=2pt, minimum height=0.8cm, text width=1.45cm, align=center, font=\scriptsize},
+  store/.style={draw, cylinder, shape border rotate=90, aspect=0.2, minimum height=0.75cm, text width=1.1cm, align=center, font=\scriptsize},
+  arr/.style={-{Stealth[length=1.6mm]}, thin},
+  node distance=0.25cm]
+\node[mod] (F) {\textbf{Fetcher}\\collect};
+\node[store, right=of F] (R) {Raw};
+\node[mod, right=of R] (C) {\textbf{Cleaner}\\Spark};
+\node[store, right=of C] (S) {Silver};
+\node[mod, below=0.55cm of S] (M) {\textbf{Modeler}\\Spark + LightGBM};
+\node[store, left=of M] (G) {Gold};
+\node[store, left=of G] (REL) {Release};
+\node[mod, left=of REL] (BE) {\textbf{BE}: API\\\textbf{FE}: web};
+\draw[arr] (F) -- (R); \draw[arr] (R) -- (C); \draw[arr] (C) -- (S);
+\draw[arr] (S) -- (M); \draw[arr] (M) -- (G); \draw[arr] (G) -- (REL);
+\draw[arr] (REL) -- (BE);
+\end{tikzpicture}
+\caption{Data pipeline. Raw data go through the Silver and Gold layers to a model release, which the API and the web interface read.}
+\label{fig:arch}
+\end{figure}
+
+The boundary between the Cleaner and the Modeler is clear. The Cleaner answers ``is this row valid?''. The Modeler answers ``does this row belong to the problem?''. For example, a cutoff row of the school-record method is valid, so the Cleaner keeps it, but it is out of scope, so the Modeler removes it. The three data layers make the system easy to audit: when a number in Gold looks wrong, we can trace it back to Silver and then to the raw file.
+
+\subsection{Data Sources}
+\begin{itemize}
+\item \textit{Exam scores:} the score of every candidate from 2016 to 2025, from the 2006 and the 2018 general education programs.
+\item \textit{Cutoff scores:} cutoff rows of all admission methods, 2010--2026, with catalogs of 506 majors and 279 subject blocks.
+\item \textit{Google Trends:} 879 queries for schools, majors and major groups, region Vietnam, monthly series from January 2004 to October 2026.
+\end{itemize}
+
+\subsection{Cleaning}
+The Cleaner read 9,666,995 candidate rows and merged the two exam programs into one schema with 13 subject columns. A subject that does not exist in one program is left empty. It removed the exam round \code{20-2} (10,857 rows), which is a full copy of round \code{20}, and 15,772 candidates with no subject score. The result is 9,640,366 candidates.
+
+For cutoff rows, the Cleaner repaired 14 broken encodings of method names, fixed typing errors in block codes (for example \code{COO} to \code{C00}) only when the fixed code exists in the catalog, and flagged rows with weighted subjects without converting their scores. It never deletes a row; it gives each row the first issue it meets (Table~\ref{tab:clean}). So every decision to drop data can be audited.
+
+\begin{table}[!t]
+\caption{Cutoff Rows by Cleaning Issue\label{tab:clean}}
+\centering
+\begin{tabular}{lr}
+\toprule
+Cleaning issue & Rows\\
+\midrule
+Missing required field & 6,195\\
+Invalid year & 1\\
+Non-positive mark & 6,336\\
+Duplicate row & 3,423\\
+\textbf{Valid} & \textbf{131,716}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Problem Scope in the Modeler}
+The Modeler gives every valid cutoff row one scope reason (Table~\ref{tab:scope}). After this step, 42,852 rows are in scope. They give 38,819 labelled program-years for 2016--2025. After the history rule, the Gold table has 26,675 rows: 22,376 labelled program-years (2018--2025) and 4,299 rows for the forecast year 2026.
+
+\begin{table}[!t]
+\caption{Valid Cutoff Rows by Scope Reason\label{tab:scope}}
+\centering
+\begin{tabular}{lr}
+\toprule
+Reason & Rows\\
+\midrule
+Method other than national exam & 55,195\\
+Not a university & 3,106\\
+Forecast year 2026 (kept for checking) & 1,636\\
+Outside 2016--2025 & 21,631\\
+Cutoff outside $[0, 30]$ & 1,405\\
+No supported block & 5,283\\
+Weighted subject & 608\\
+\midrule
+\textbf{In scope} & \textbf{42,852}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Data Analysis and Feature Testing}\label{sec:features}
+%=====================================================================
+\subsection{Findings That Guide the Features}
+\textit{Strong one-step inertia.} The partial autocorrelation (PACF) of the label is 0.878 at lag 1, but only 0.111 at lag 2 and 0.116 at lag 3. Last year almost decides this year. So the ``lag-1'' forecast (``this year equals last year'') is the baseline that every model must beat.
+
+\textit{Cutoffs gather at round floor values.} Among the 42,852 in-scope rows, 15 points is the most common cutoff (7,985 rows), followed by 16 (2,510) and 14 (2,054). Many programs keep the same raw floor score, so their rank moves with the exam difficulty.
+
+\textit{A structural break in 2025.} In 2025 the first students of the 2018 program took the exam. They choose two subjects freely besides Mathematics and Literature. The number of candidates with all three subjects changed suddenly: the 2025/2024 ratio is 0.017 for A02, 0.077 for D07 and 0.396 for D01. So ranks in 2025 are computed on a different group of candidates.
+
+\textit{Google Trends.} The feature is the log year-over-year growth in the January--June window:
+\begin{equation}
+\text{yoy}_{\text{entity},\text{year}} = \ln\frac{\text{window\_sum}_{\text{year}} + 1}{\text{window\_sum}_{\text{year}-1} + 1}.
+\end{equation}
+We use only January to June because July and August already contain reactions to exam scores and cutoffs. We compare an entity only with itself, because Google scales each series by an unknown constant. The data quality is low: the queries were sent five per request, and Google scales the five series together. As a result, 80.0\% of the series never reach 100, the median peak of the other series is 4, and 19.1\% of the series are all zero. The seasonality is clear, with a peak in July (1.45 times the mean).
+
+\subsection{Candidate Features}
+We built a pool of 38 candidate features in five groups: label history (\code{prog\_prior}, which is last year's rank, \code{prog\_lag2}, \ldots), cutoff rows (\code{cutoff\_floor\_lag1}, \ldots), score distribution (\code{score\_prior\_delta}, \ldots), school, major and major-group levels, and Google Trends (\code{trend\_*\_yoy}). The feature \code{cutoff\_floor\_lag1} marks a program whose cutoff last year was at most 18 points and a whole or half number (15, 15.5, 16, \ldots).
+
+\subsection{Testing Method}
+\textit{Expanding window by year.} To score a given year, the model learns only from the years before it. The development years are 2019--2023.
+
+\textit{Target.} Every model learns the change from lag-1, $\text{cutoff\_rank} - \text{prog\_prior}$, and predicts $\text{prog\_prior} + \hat f$. An empty model ($\hat f = 0$) is exactly the lag-1 baseline.
+
+\textit{Two views.} \textit{Add-one}: does adding the feature to the base set \{\code{prog\_prior}\} reduce the RMSE? \textit{Drop-one}: does removing the feature from the full pool increase the RMSE?
+
+\textit{Confidence intervals.} We use a 95\% bootstrap by school cluster with 500 repeats, because programs of the same school are not independent.
+
+\textit{Seed ensemble.} Each ``model'' is the mean of five LightGBM models with different random seeds. The standard deviation between single seeds (0.0003--0.0008) is as large as the effect of many features. In total, the feature analysis trained 1,925 models in 779 seconds.
+
+A feature is labelled ``unique contribution'' if the lower CI bound of drop-one is above 0; ``harmful'' if the upper CI bound of drop-one or add-one is below 0; ``signal but redundant'' if the lower CI bound of add-one is above 0; and ``no measurable effect'' otherwise.
+
+\subsection{Results}
+Table~\ref{tab:featres} gives the result. Only 7 features passed to the candidate list. All four Google Trends features are harmful, and their correlation with the label is at most 0.03 in absolute value. We keep the Trends data only for description in the interface.
+
+\begin{table}[!t]
+\caption{Feature Testing Results (38 Features)\label{tab:featres}}
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}c>{\raggedright\arraybackslash}p{4.4cm}}
+\toprule
+Result & No. & Examples\\
+\midrule
+Unique contribution & 6 & \code{score\_prior\_delta}, \code{delta\_prog\_school}, \code{school\_major\_city}, \code{prog\_change\_lag12}\\
+Signal but redundant & 1 & \code{cutoff\_floor\_lag1}\\
+Harmful & 24 & \code{prog\_lag2}, \code{cutoff\_lag1}, \code{score\_prior}, four Trends features\\
+No measurable effect & 7 & \code{prog\_lag3}, \code{prog\_mean\_lag13}, \code{major\_mean\_lag1}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the development years, the out-of-time RMSE is 0.1693 for lag-1, 0.1751 for the empty model plus the mean change, 0.1834 for the base set and 0.1679 for the full pool. The full pool is better than lag-1 by 0.0014, but the 95\% CI $[-0.0024;\ 0.0056]$ contains 0.
+
+The tests also show a weakness of decision trees. Features such as \code{score\_prior\_delta} (the rank change caused only by exam difficulty) are almost constant inside one year. A tree can only return levels it has already seen, so a year with a new level is predicted badly. Removing this feature from the full pool makes the model worse ($+0.0105$), but adding it alone to the base set is very harmful ($-0.0512$).
+
+%=====================================================================
+\section{Distribution Model and Admission Probability}\label{sec:model}
+%=====================================================================
+\subsection{Logit Space}
+A rank is always in $[0, 1]$, but a normal distribution spreads to infinity on both sides. For a top-2\% program, a normal distribution around 0.02 would put some probability below zero. We therefore model the rank in logit space:
+\begin{equation}
+g(\text{cutoff\_rank}) = \ln\frac{\text{cutoff\_rank}}{1-\text{cutoff\_rank}} \sim \mathcal{N}(\mu, \sigma^2),
+\end{equation}
+where the rank is clipped to $[10^{-4}, 1-10^{-4}]$ first. The choice between this space and the raw space was made with data (Section~\ref{sec:results}).
+
+\subsection{Model Components}
+Each component is a five-seed ensemble that learns the change from lag-1 in $g$ space:
+\begin{itemize}
+\item $\hat\mu = g(\text{prog\_prior}) + \hat f$, where $\hat f$ is a LightGBM regression with squared error.
+\item $\widehat{\text{quantile}}_{0.1}$ and $\widehat{\text{quantile}}_{0.9}$ come from LightGBM quantile regression with the pinball loss.
+\end{itemize}
+
+\subsection{Conformal Calibration}
+The raw quantile interval aims to contain the true value 80\% of the time, but in practice it is often too narrow or too wide. CQR fixes it with the out-of-time forecasts of the previous year. For each sample of the previous year:
+\begin{equation}
+\begin{aligned}
+\text{conformity} = \max\bigl(&\widehat{\text{quantile}}_{0.1} - g(\text{cutoff\_rank}),\\
+&g(\text{cutoff\_rank}) - \widehat{\text{quantile}}_{0.9}\bigr).
+\end{aligned}
+\end{equation}
+The correction $\widehat{\text{correction}}$ is the $\lceil(n+1)\cdot 0.8\rceil$-th smallest conformity value, where $n$ is the number of samples. The interval for the forecast year is
+\begin{equation}
+\begin{aligned}
+\text{lower} &= g^{-1}\bigl(\widehat{\text{quantile}}_{0.1} - \widehat{\text{correction}}\bigr),\\
+\text{upper} &= g^{-1}\bigl(\widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}\bigr).
+\end{aligned}
+\end{equation}
+This is correct when the errors of two neighboring years are exchangeable. We check this assumption with the coverage of each year.
+
+The spread $\sigma$ can be computed in two ways. The \textit{interval} method takes $\sigma$ from the width of the 80\% interval of each program, $\sigma = (g(\text{upper}) - g(\text{lower}))/(2\,\Phi^{-1}(0.9))$. The \textit{residual} method uses one $\sigma$ for all programs: the standard deviation of last year's out-of-time errors in $g$ space.
+
+\subsection{Admission Probability}
+A student passes when their rank is not larger than the cutoff rank. Because $g$ is increasing,
+\begin{equation}
+\label{eq:final}
+\text{probability} = \Phi\!\left(\frac{\mu_{\text{program},\text{year}} - g(\text{student\_rank})}{\sigma_{\text{program},\text{year}}}\right),
+\end{equation}
+where $\text{student\_rank} = \text{rank}_{\text{block},\text{year}}(\text{score}_{\text{student},\text{block},\text{year}})$ and $\Phi$ is the standard normal CDF. For example (illustration on the raw scale), with $\mu = 0.12$ and $\sigma = 0.04$, a top-8\% student gets $\Phi(1) \approx 0.84$, a top-12\% student gets $0.50$, and a top-16\% student gets $\Phi(-1) \approx 0.16$. If the student has scores in several blocks of the program, we take the highest probability. The interface shows three tiers: safe ($\ge 0.8$), competitive ($[0.5,\ 0.8)$) and high risk ($< 0.5$).
+
+\subsection{Checking Probabilities With Proxy Labels}
+We have no data on which real students passed or failed. So, for each labelled program-year, we create virtual students at every rank of a grid, \code{RANK\_GRID} $=\{0.01, 0.02, \ldots, 0.99\}$, and set $\text{proxy\_admitted} = \mathds{1}\{\text{student\_rank} \le \text{cutoff\_rank}\}$. We compare the out-of-time probabilities with these labels using the Brier score, the log loss and the expected calibration error (ECE, 10 bins). The log loss punishes a model most when it is confident and wrong, for example when it says ``95\% safe'' and the student fails.
+
+%=====================================================================
+\section{Experiments and Results}\label{sec:results}
+%=====================================================================
+\subsection{Protocol}
+Table~\ref{tab:protocol} lists the calibration steps. The development years 2019--2023 are used for every decision. The holdout years 2024--2025 are used only once, at step 5. The lag-1 baseline is always reported next to the model.
+
+\begin{table}[!t]
+\caption{Calibration and Evaluation Steps\label{tab:protocol}}
+\centering
+\begin{tabular}{cll}
+\toprule
+Step & Content & Data\\
+\midrule
+0 & Random K-fold vs.\ split by year & development\\
+1 & Forward feature selection & development\\
+2 & Hyperparameter grid & development\\
+3 & Distribution space and $\sigma$ & development\\
+4 & CQR coverage & development\\
+5 & One-time evaluation & holdout\\
+6 & Check with real cutoffs & year 2026\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Random K-Fold Is Too Optimistic}
+With the full pool, random K-fold gives a development RMSE of 0.1145, while the split by year gives 0.1679. K-fold looks 32\% better only because the same program in a later year can fall into the training set, so the model ``sees the future''. All later steps use the split by year.
+
+\subsection{Feature Selection and Hyperparameters}
+Forward selection starts from \{\code{prog\_prior}\}. In each round it adds the candidate that reduces the RMSE most, but only if the lower bound of its 95\% CI is above 0. In round 1, \code{cutoff\_floor\_lag1} reduced the RMSE from 0.1834 to 0.1774, with a gain of 0.0060 [0.0042; 0.0076]. In round 2, the best candidate (\code{school\_major\_city}) gave 0.0000 [$-$0.0008; 0.0011], so the selection stopped. The released feature set is \{\code{prog\_prior}, \code{cutoff\_floor\_lag1}\}.
+
+The grid tested all 18 combinations of \code{num\_leaves} $\in \{7, 15, 31\}$, \code{min\_child\_samples} $\in \{20, 80\}$ and \code{n\_estimators} $\in \{200, 400, 800\}$. The best setting is 7 / 80 / 200, with an RMSE of 0.17387; the worst setting gives 0.1942. All eight best settings use 80 as the minimum leaf size, so smoother models work better. Tuning reduced the RMSE by 0.0035 [0.0026; 0.0047] compared with the default parameters.
+
+\subsection{Distribution Space and Coverage}
+Table~\ref{tab:dist} compares the four options on the development years. We choose logit / residual because it has the lowest log loss, which was the rule fixed before the test. The two logit options are close; the interval method has a slightly lower Brier score and ECE.
+
+\begin{table}[!t]
+\caption{Distribution Options on the Development Years\label{tab:dist}}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Option & Brier & Log loss & ECE\\
+\midrule
+\textbf{logit / residual} & 0.0831 & \textbf{0.2776} & 0.0163\\
+logit / interval & \textbf{0.0826} & 0.2852 & \textbf{0.0140}\\
+raw / residual & 0.0886 & 0.3069 & 0.0287\\
+raw / interval & 0.0853 & 0.3346 & 0.0183\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:coverage} shows the coverage of the 80\% interval. Year 2019 is missing because CQR needs out-of-time forecasts of the previous year. CQR brings the coverage close to 0.80 in normal years. In shock years, 2020 (an easy exam) and 2025 (the structural break), the coverage stays low. In these years the errors are much larger than in the year before, so the correction from last year is not enough.
+
+\begin{table}[!t]
+\caption{Coverage of the 80\% Interval by Year\label{tab:coverage}}
+\centering
+\begin{tabular}{llrrr}
+\toprule
+Year & Set & Raw & After CQR & Mean width\\
+\midrule
+2020 & development & 0.454 & 0.643 & 0.428\\
+2021 & development & 0.616 & 0.799 & 0.392\\
+2022 & development & 0.791 & 0.894 & 0.398\\
+2023 & development & 0.788 & 0.799 & 0.297\\
+2024 & holdout & 0.799 & 0.827 & 0.282\\
+2025 & holdout & 0.702 & 0.704 & 0.264\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Holdout Evaluation}
+Table~\ref{tab:holdout} gives the results on 6,954 holdout program-years. The model has a lower RMSE than lag-1 by 0.0082, 95\% CI [0.0059; 0.0104], which is about 5\%. Most of the gain comes from 2025; in 2024 the two are almost equal. The total MAE of the model is slightly worse than lag-1 (0.0980 vs.\ 0.0972). RMSE is sensitive to large errors, while MAE treats all errors the same. So the model reduces large errors, but not small ones.
+
+\begin{table}[!t]
+\caption{Rank Forecast on the Holdout Years\label{tab:holdout}}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{RMSE} & \multicolumn{2}{c}{MAE}\\
+Part & $n$ & Model & Lag-1 & Model & Lag-1\\
+\midrule
+Total & 6,954 & \textbf{0.1534} & 0.1617 & 0.0980 & \textbf{0.0972}\\
+2024 & 3,428 & \textbf{0.1405} & 0.1416 & 0.0882 & \textbf{0.0747}\\
+2025 & 3,526 & \textbf{0.1651} & 0.1791 & \textbf{0.1075} & 0.1192\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The probabilities improve more clearly (Table~\ref{tab:prob}). The log loss falls from 0.4058 to 0.2512, which means far fewer confident mistakes. The coverage of the 80\% interval on the holdout is 0.765, against 0.727 for lag-1.
+
+\begin{table}[!t]
+\caption{Admission Probability on the Holdout Years (\code{RANK\_GRID})\label{tab:prob}}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Metric & Model & Lag-1\\
+\midrule
+Brier score & \textbf{0.0720} & 0.0795\\
+Log loss & \textbf{0.2512} & 0.4058\\
+ECE & \textbf{0.0224} & 0.0550\\
+80\% coverage & \textbf{0.765} & 0.727\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+However, the development years tell a different story. On 2020--2023 the model is worse than lag-1 (RMSE 0.1728 vs.\ 0.1694; in 2021, 0.2035 vs.\ 0.1714). Because the holdout and the development years disagree, we cannot firmly say that the model is better than lag-1.
+
+\subsection{Check With Real 2026 Cutoffs}
+The raw data contain real 2026 cutoffs for 1,177 in-scope programs; 596 of them match a forecast row. The 2026 score distribution is not yet available, so we turned the forecast rank into points with the 2025 distribution. Table~\ref{tab:y2026} shows that, on the point scale, the model is worse than simply keeping the 2025 cutoff and predicts too low. This check mixes two error sources: the rank model, and the assumption that the 2026 score distribution is the same as in 2025. We cannot separate them until the 2026 distribution is published.
+
+\begin{table}[!t]
+\caption{Check With Real 2026 Cutoffs (596 Programs)\label{tab:y2026}}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+Forecast & MAE & Error $\le 1$ pt & Mean bias\\
+\midrule
+Model (rank $\to$ points, 2025 CDF) & 1.46 & 36.6\% & $-0.49$\\
+Keep 2025 cutoff & \textbf{1.19} & \textbf{59.7\%} & 0.20\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Deployed System}\label{sec:deploy}
+%=====================================================================
+The release \code{20261211-122640-21a7e2} contains the LightGBM model with the features \{\code{prog\_prior}, \code{cutoff\_floor\_lag1}\}, hyperparameters 7 / 80 / 200 and the logit / residual distribution. It also stores the out-of-time forecasts of 2020--2025 (18,583 program-years) as a forecast history. The pipeline command and the analysis notebook give the same holdout results (RMSE 0.1534, coverage 0.765, Brier / log loss / ECE 0.0720 / 0.2512 / 0.0224), so the conclusions from the notebook apply to the released model.
+
+A forecast works as follows. The user enters a block total score or a rank. The BE looks up the student's rank in the score distribution, applies (\ref{eq:final}) with the $\mu$ and $\sigma$ of each program, and the FE shows the probability, the tier and the competitive and relaxed scenarios ($\text{lower}$ and $\text{upper}$). The API at \code{/api/v1} offers endpoints such as \code{predict}, \code{programs}, \code{cdf} and \code{trends}. The BE does not need Spark.
+
+There is no quality gate: the model is always released, even if it is worse than lag-1. Instead, every forecast is shown with the cutoff history of the program and with the model's past out-of-time forecasts next to the real cutoffs. Users can see for themselves how often the real cutoff fell inside the 80\% interval.
+
+%=====================================================================
+\section{Limitations}\label{sec:limits}
+%=====================================================================
+\textit{Data.} We have no quotas, application counts or priority points, so all supply and demand changes go into $\sigma$. The 2025 break is both the last labelled year and a holdout year. Google Trends was collected five queries per request and lost most of its resolution.
+
+\textit{Scope.} At the holdout years, 29--32\% of the labelled program-years are not forecast because of the history rule. New programs have no forecast yet. Programs with weighted subjects are removed because their scale is unknown.
+
+\textit{Method.} The model does not beat the lag-1 baseline on the development years. Trees cannot extrapolate year-level features such as exam difficulty. The released feature set has only two features, and feature conclusions near the boundary are not stable. The $\sigma$ is shared by all programs in a year.
+
+\textit{Evaluation.} The holdout years were seen in earlier versions of this work, so the holdout is not fully independent. Probabilities are checked only with proxy labels, and their metrics depend on the grid. The 80\% interval is too narrow in shock years. The tier thresholds 0.8 and 0.5 have no data support yet.
+
+%=====================================================================
+\section{Conclusion}\label{sec:conclusion}
+%=====================================================================
+We built an end-to-end framework that estimates the university admission probability of Vietnamese students from public data only. The framework moves cutoffs to a rank scale, forecasts a calibrated distribution of the cutoff rank, and turns it into a probability for each student. All choices were made with out-of-time validation. On the 2024--2025 holdout, the model improves the rank RMSE by about 5\% and strongly improves the probability log loss compared with the last-year baseline. At the same time, it does not beat the baseline on the development years, and it is worse than keeping last year's cutoff on the 2026 point scale. Every forecast is therefore shown with its own forecast history so that users can judge it.
+
+Future work includes: a linear model for year-level features (exam difficulty, number of candidates) to avoid the extrapolation problem of trees; a new Google Trends collection that keeps the resolution, plus labor market signals; a method for new programs and a data-based rule for the tier thresholds; and a separation of the two error sources of 2026 once its score distribution is published.
+
+\section*{Acknowledgments}
+The authors thank MSc. Nguyễn Hồ Duy Trí for his guidance during this project.
+
+% References are placeholders. Replace each entry with the real source.
+\begin{thebibliography}{9}
+
+\bibitem{ref1}
+[Author(s)], ``[Title of a study on admission prediction with machine learning],'' \textit{[Journal or conference]}, vol.~[x], no.~[x], pp.~[x--x], [year].
+
+\bibitem{ref2}
+[Author(s)], ``[Title of a study on admission prediction that uses quota and application data],'' \textit{[Journal or conference]}, [year].
+
+\bibitem{ref3}
+[Author(s)], ``[Title of a study on university admission in Vietnam],'' \textit{[Journal or conference]}, [year].
+
+\bibitem{ref4}
+[Author(s)], ``[Title of a study on cutoff score prediction in Vietnam],'' \textit{[Journal or conference]}, [year].
+
+\bibitem{ref5}
+[Author(s)], ``[LightGBM paper],'' in \textit{[Conference]}, [year], pp.~[x--x].
+
+\bibitem{ref6}
+[Author(s)], ``[Quantile regression paper],'' \textit{[Journal]}, vol.~[x], pp.~[x--x], [year].
+
+\bibitem{ref7}
+[Author(s)], ``[Conformalized quantile regression paper],'' in \textit{[Conference]}, [year].
+
+\bibitem{ref8}
+[Author(s)], ``[Paper on nowcasting with Google Trends],'' \textit{[Journal]}, [year].
+
+\bibitem{ref9}
+[Author(s)], ``[Apache Spark paper],'' \textit{[Journal or conference]}, [year].
+
+\end{thebibliography}
+
+\end{document}

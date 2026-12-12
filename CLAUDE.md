@@ -1,0 +1,72 @@
+# Hướng dẫn cho agent làm việc trên dự án
+
+Dự án: framework ước lượng xác suất trúng tuyển đại học tại Việt Nam trên thang phân vị (Fetcher → Cleaner (Spark) →
+Modeler (Spark + LightGBM) → bản phát hành → BE `/api/v1` → FE Next.js). Tài liệu gốc của mọi quy tắc là
+[docs/draft/problem-specification.md](docs/draft/problem-specification.md) (gọi tắt là *đặc tả*).
+
+## 1. Quy tắc bắt buộc: mọi thay đổi phải đi kèm thay đổi tài liệu
+
+Một thay đổi chỉ được coi là xong khi **mọi tài liệu mô tả phần bị đổi đã được cập nhật trong cùng lượt làm việc**. Không để
+tài liệu "sửa sau". Trước khi kết thúc, rà bảng ở mục 2 và báo cho người dùng danh sách tài liệu đã sửa (hoặc lý do không cần
+sửa).
+
+1. **Xác định phạm vi ảnh hưởng.** Với mỗi tệp mã, cấu hình, dữ liệu hay kết quả bị đổi, tìm mọi nơi trong `docs/`, `README.md`
+   và báo cáo, slide có nhắc tới nó (tên hàm, tên cột, khóa cấu hình, con số, đường dẫn). Dùng tìm kiếm toàn văn, không đoán.
+2. **Cập nhật theo bảng ở mục 2.** Sửa nội dung, con số, bảng, sơ đồ và đường dẫn cho khớp với trạng thái mới.
+3. **Ghi lại quyết định.** Thay đổi về phương pháp (đặc trưng, siêu tham số, phạm vi, phân phối, đánh giá, ngưỡng) phải có
+   một dòng `D<n>` ở mục 9.1 của đặc tả, kèm căn cứ dữ liệu. Vấn đề phát hiện mà chưa xử lý thì ghi thành điểm nghi vấn `#<n>`
+   ở mục 9.2. Mỗi thay đổi đáng kể có một dòng ở mục 10 (*Thay đổi*) của đặc tả, ghi rõ bản (ví dụ 5.3) và so với bản trước.
+4. **Đồng bộ ba bản trình bày.** Đặc tả (tiếng Việt, đầy đủ), báo cáo `docs/report/main-report/main.tex` (tiếng Anh, dạng bài
+   báo) và slide `docs/report/slide/main.tex` (tiếng Việt) phải nói cùng một điều với cùng con số. Đổi một bản thì đổi cả hai
+   bản còn lại.
+5. **Đường dẫn phải còn sống.** Khi di chuyển hay đổi tên tệp, sửa mọi liên kết tương đối trỏ tới nó (đặc tả nằm ở
+   `docs/draft/`, nên liên kết tới gốc repo bắt đầu bằng `../../`).
+
+## 2. Thay đổi nào → tài liệu nào
+
+| Loại thay đổi | Tài liệu phải cập nhật |
+| --- | --- |
+| Định nghĩa bài toán, phạm vi, nhãn `cutoff_rank`, công thức xác suất | Đặc tả mục 1, 5.0, 5.2, 5.6; báo cáo mục Problem Definition, Distribution Model; slide phần "Định nghĩa bài toán", "Mô hình phân phối"; `docs/draft/statistics-cheatsheet.md` nếu đổi ký hiệu, công thức |
+| Fetcher (`scripts-fetching/`), dữ liệu thô `data-raw/` | Đặc tả mục 3; `docs/draft/data-contract.md` mục 1; `docs/draft/side-problem-plan.md` mục 5 nếu liên quan Trends |
+| Cleaner (`src/admission_core/cleaner/`), bảng `lakehouse/silver/` | Đặc tả mục 4; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 3; số làm sạch trong báo cáo (Cleaning) và slide "Cleaner" |
+| Modeler dữ liệu (`modeler/`, Gold, đặc trưng) | Đặc tả mục 5; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 4; báo cáo mục Feature Testing; slide "Đặc trưng và kiểm nghiệm" |
+| Huấn luyện, hiệu chỉnh, đánh giá, bản phát hành | Đặc tả mục 6, 8, 9; `docs/draft/big-data-pipeline-specification.md` mục 5; `docs/draft/data-contract.md` mục 3, 4; báo cáo mục Experiments, Deployed System, Limitations; slide "Thực nghiệm và kết quả" |
+| BE (`api.py`, `inference.py`, `probability.py`), FE (`frontend/`) | Đặc tả mục 7; `docs/draft/data-contract.md` mục 5 (API); `docs/draft/huong-dan-van-hanh.md` mục 5; báo cáo mục Deployed System; slide "Hệ thống triển khai" |
+| Cấu hình `config/pipeline.yaml` | Mọi mục của đặc tả nhắc khóa đó; `docs/draft/huong-dan-van-hanh.md` |
+| Lệnh chạy, cài đặt, phụ thuộc (`requirements.txt`, `pyproject.toml`) | `docs/draft/huong-dan-van-hanh.md`; `README.md` mục "Chạy nhanh" |
+| Thêm, xóa, đổi tên tệp hay thư mục | `docs/draft/cau-truc-du-an.md`; bảng tài liệu trong `README.md`; mọi liên kết tới tệp đó |
+| Hạn chế mới, điểm nghi vấn mới | Đặc tả mục 8, 9.2; báo cáo mục Limitations; slide "Hạn chế"; `docs/draft/side-problem-plan.md` nếu có đề xuất xử lý |
+
+## 3. Quy tắc về số liệu
+
+- **Mọi con số lấy từ kết quả chạy thật**: `reports/*.json`, output của notebook trong `scripts-processing/notebooks/`,
+  `models/releases/<bản>/metadata.json`, bảng Silver, Gold. Không gõ tay, không ước lượng, không chép từ tài liệu cũ mà không
+  kiểm lại.
+- Mỗi đoạn có số liệu trong đặc tả có dòng `*Minh chứng:*` kèm liên kết tới tệp kết quả. Số không có trong `reports/` thì tính
+  bằng `scripts-processing/verify_spec_numbers.py` (`.venv\Scripts\python.exe scripts-processing\verify_spec_numbers.py
+  --with-model`) → `reports/spec_verification.json`; thêm phép tính mới vào script này thay vì tính rời.
+- Khi chạy lại pipeline hay notebook làm đổi kết quả, rà lại **mọi** con số trong đặc tả, báo cáo và slide. Số của bản cũ thì
+  ghi rõ là *lịch sử*, không xóa im lặng.
+- Ví dụ không lấy từ dữ liệu phải ghi rõ là *minh họa* (báo cáo: *illustration*).
+- Mọi quyết định phương pháp phải có căn cứ kiểm định ngoài mẫu theo thời gian (năm phát triển 2019–2023). Năm holdout
+  2024–2025 chỉ dùng để báo cáo.
+
+## 4. Quy ước cho báo cáo và slide
+
+- **Báo cáo** (`docs/report/main-report/main.tex`): mẫu IEEEtran journal theo `docs/report/sample-report/`; tiếng Anh mức B1–B2
+  (câu ngắn, từ thông dụng); dài 6–8 trang; tài liệu tham khảo là placeholder `ref1`…`ref9` do chủ dự án tự điền. Biên dịch:
+  `latexmk -xelatex main.tex` (cần XeLaTeX cho tên tiếng Việt). Kiểm tra số trang và cảnh báo `Overfull` sau mỗi lần sửa.
+- **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. Thứ tự phần và danh sách tài liệu tham
+  khảo giống báo cáo; khi thêm hay đổi một tài liệu tham khảo, sửa ở cả hai nơi.
+- Nút Build của LaTeX Workshop dùng recipe `latexmk (xelatex)` khai báo trong `.vscode/settings.json`; không đổi về
+  pdflatex vì `fontspec` cần XeLaTeX.
+- Tệp sinh ra khi biên dịch (`*.aux`, `*.log`, `*.pdf` tạm…) không phải tài liệu; nên biên dịch ra thư mục tạm
+  (`latexmk -outdir=<tạm>`).
+
+## 5. Quy tắc làm việc khác
+
+- **Không commit, không push** trừ khi người dùng yêu cầu rõ.
+- Chủ dự án muốn agent tự chọn phương pháp và ghi quyết định vào đặc tả (mục 9.1) để rà soát sau; không dừng lại hỏi về lựa
+  chọn phương pháp.
+- Chỉ có một cài đặt xử lý dữ liệu trên Spark; không thêm backend thay thế hay lớp chuyển đổi.
+- Không sửa tệp kết quả trong `reports/`, `lakehouse/`, `models/releases/` bằng tay; chỉ sinh lại bằng pipeline hay notebook.
