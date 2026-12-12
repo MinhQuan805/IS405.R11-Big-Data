@@ -1,0 +1,586 @@
+{
+  "title": "Từ phổ điểm đến xác suất trúng tuyển",
+  "voice": "Hải Đăng",
+  "chapters": [
+    {
+      "id": "c00",
+      "no": 0,
+      "title": "Mở đầu",
+      "scenes": [
+        {
+          "id": "c00_rulers",
+          "lines": [
+            "24 điểm khối A00.",
+            "Năm 2018, chỉ khoảng 0,8% thí sinh đạt được mức này.",
+            "Năm 2019, khoảng 3,2%.",
+            "Đến năm 2020, con số nhảy lên 23,7%.",
+            "Cùng là 24 điểm, nhưng năm này là nhóm rất giỏi, năm kia là gần một phần tư thí sinh."
+          ]
+        },
+        {
+          "id": "c00_title",
+          "lines": [
+            "Đồ án này trả lời một câu hỏi mà thí sinh nào cũng hỏi vào tháng 7.",
+            "Với số điểm này, tôi đỗ chương trình X với xác suất bao nhiêu?",
+            "Video sẽ đi lại toàn bộ đồ án theo đúng thứ tự của bản đặc tả.",
+            "Mỗi khi gặp một thuật ngữ toán, một thẻ chú thích sẽ hiện ở lề phải. Cứ dừng video lại để đọc nếu cần."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c01",
+      "no": 1,
+      "title": "Bài toán",
+      "scenes": [
+        {
+          "id": "c01_timeline",
+          "lines": [
+            "Thí sinh đỗ khi điểm của mình không thấp hơn điểm chuẩn.",
+            "Vấn đề nằm ở thời điểm.",
+            "Tháng 7, Bộ Giáo dục công bố điểm thi. Lúc này điểm của thí sinh đã biết.",
+            "Tháng 8, các trường mới công bố điểm chuẩn.",
+            "Khoảng giữa hai mốc đó là lúc thí sinh điều chỉnh nguyện vọng, và cũng là lúc hệ thống dự báo.",
+            "Vì điểm thí sinh đã biết, toàn bộ sự không chắc chắn đến từ điểm chuẩn.",
+            "Nên hệ thống không đoán một con số điểm chuẩn, mà dự báo cả một phân phối: giá trị khả dĩ nhất, và mức dao động quanh nó."
+          ]
+        },
+        {
+          "id": "c01_percentile",
+          "lines": [
+            "Nhưng dự báo trên thang điểm thô thì gặp ngay vấn đề ở phần mở đầu: độ khó đề thay đổi mỗi năm.",
+            "Đồ án đổi sang thang phân vị.",
+            "Thay vì nói điểm chuẩn 24 điểm, ta nói điểm chuẩn ở mức top 12% thí sinh của tổ hợp.",
+            "Điểm thô nhảy theo đề. Còn một chương trình thường lấy top bao nhiêu phần trăm thì khá ổn định qua các năm.",
+            "Biến mục tiêu của mô hình vì thế có tên là cutoff rank: phân vị của điểm chuẩn."
+          ]
+        },
+        {
+          "id": "c01_leakage",
+          "lines": [
+            "Nguyên tắc thứ hai: mô hình chỉ được dùng thông tin mà thí sinh thật sự có trong tay vào tháng 7 năm đó.",
+            "Chỉ có ba nguồn.",
+            "Điểm chuẩn của các năm trước.",
+            "Phổ điểm của năm nay, vì nó được công bố trước điểm chuẩn.",
+            "Và Google Trends từ tháng 1 đến tháng 6.",
+            "Đề án tuyển sinh năm nay thì không được dùng, vì dữ liệu đề án thường được tổng hợp lại sau mùa tuyển sinh.",
+            "Dùng thông tin chỉ có sau thời điểm dự báo gọi là rò rỉ dữ liệu. Nó làm kết quả đánh giá đẹp hơn thực tế."
+          ]
+        },
+        {
+          "id": "c01_scope",
+          "lines": [
+            "Phạm vi của đồ án khá hẹp, và điều đó có chủ ý.",
+            "Chỉ xét phương thức điểm thi trung học phổ thông, chỉ trường đại học, điểm chuẩn thang 30, không có môn nhân hệ số.",
+            "Chỉ tám tổ hợp có đủ điểm môn: A00, A01, A02, B00, C00, C01, D01 và D07.",
+            "Nhãn có từ năm 2016 đến 2025.",
+            "Và chỉ dự báo chương trình có điểm chuẩn năm trước, với ít nhất hai năm lịch sử."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c02",
+      "no": 2,
+      "title": "Kiến trúc",
+      "scenes": [
+        {
+          "id": "c02_modules",
+          "lines": [
+            "Hệ thống gồm năm phần nối tiếp nhau.",
+            "Fetcher thu thập dữ liệu thô, và không sửa gì cả.",
+            "Cleaner chạy bằng Spark, sửa lỗi và đánh dấu dòng không hợp lệ.",
+            "Modeler cũng chạy bằng Spark: áp phạm vi bài toán, dựng phổ điểm, nhãn, đặc trưng, rồi huấn luyện LightGBM.",
+            "Cuối cùng là backend trả lời dự báo qua API, và frontend là giao diện web.",
+            "Backend và frontend chỉ đọc bản mô hình đã phát hành. Chúng không tự huấn luyện."
+          ]
+        },
+        {
+          "id": "c02_layers",
+          "lines": [
+            "Dữ liệu đi qua ba tầng, tầng sau sạch và gọn hơn tầng trước.",
+            "Tầng thô giữ đúng như lúc thu thập, kể cả lỗi. Ví dụ tên phương thức bị hỏng mã hóa.",
+            "Tầng silver đã sửa lỗi và đánh dấu dòng không hợp lệ, nhưng vẫn chi tiết từng dòng.",
+            "Tầng gold là bảng huấn luyện: mỗi dòng là một chương trình trong một năm, đủ nhãn và đặc trưng.",
+            "Tách tầng giúp kiểm toán. Khi một con số ở gold có vấn đề, có thể lần ngược về silver rồi về dữ liệu thô để biết lỗi sinh ra ở đâu."
+          ]
+        },
+        {
+          "id": "c02_boundary",
+          "lines": [
+            "Ranh giới giữa Cleaner và Modeler rất rõ.",
+            "Cleaner hỏi: dòng dữ liệu này có hợp lệ không?",
+            "Modeler hỏi: dòng này có thuộc bài toán không?",
+            "Một dòng điểm chuẩn xét học bạ là hợp lệ, nên Cleaner giữ lại. Nhưng nó nằm ngoài phạm vi, nên Modeler loại ra."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c03",
+      "no": 3,
+      "title": "Thu thập và làm sạch",
+      "scenes": [
+        {
+          "id": "c03_sources",
+          "lines": [
+            "Đầu vào gồm năm loại dữ liệu.",
+            "Điểm từng thí sinh, của hai chương trình giáo dục 2006 và 2018.",
+            "Các dòng điểm chuẩn thô của mọi phương thức, từ năm 2010 đến 2026.",
+            "Danh mục ngành và danh mục tổ hợp.",
+            "Và kết quả Google Trends của 879 truy vấn."
+          ]
+        },
+        {
+          "id": "c03_exam",
+          "lines": [
+            "Với điểm thi, việc đầu tiên là gộp hai nguồn về một bảng chung 13 cột môn.",
+            "Môn nào nguồn không có thì để trống, không điền số không. Vì không điểm và không thi môn này là hai chuyện khác nhau.",
+            "Tiếp theo là một phát hiện thú vị: đợt thi 20-2 trùng hoàn toàn với đợt 20.",
+            "10.857 trên 10.857 dòng, trùng đủ mọi cột điểm.",
+            "Nếu giữ lại, những thí sinh này bị đếm hai lần và phổ điểm năm 2020 bị lệch. Nên đợt này bị loại.",
+            "Còn đợt 21-2 chỉ trùng 30 dòng, tức là thí sinh khác thật, nên được giữ.",
+            "Sau khi loại thêm những thí sinh không có điểm môn nào, còn lại 9.640.366 thí sinh."
+          ]
+        },
+        {
+          "id": "c03_cutoff",
+          "lines": [
+            "Với điểm chuẩn, Cleaner có một nguyên tắc quan trọng: giữ mọi dòng.",
+            "Dòng không hợp lệ không bị xóa, mà được gắn nhãn lỗi trong cột clean issue.",
+            "Mỗi dòng chỉ ghi lỗi đầu tiên theo thứ tự, để tổng các nhóm bằng đúng tổng số dòng.",
+            "Thiếu trường bắt buộc: 6.195 dòng. Năm sai: 1 dòng. Điểm nhỏ hơn hoặc bằng không: 6.336 dòng. Trùng lặp: 3.423 dòng.",
+            "Còn lại 131.716 dòng hợp lệ.",
+            "Vì chỉ đánh dấu, ta luôn đếm lại được đã bỏ bao nhiêu dòng và vì sao."
+          ]
+        },
+        {
+          "id": "c03_repairs",
+          "lines": [
+            "Trên các dòng hợp lệ, Cleaner sửa ba loại lỗi.",
+            "Một: tên phương thức bị hỏng mã hóa. Máy chèn ký tự không đọc được vào giữa chữ. Tên hỏng được sửa về tên lành, nhưng chỉ khi khớp với đúng một tên duy nhất.",
+            "Hai: mã tổ hợp gõ nhầm chữ O thay cho số không, như COO. Nó được sửa thành C00, nhưng chỉ khi mã đã sửa có trong danh mục.",
+            "Ba: dòng có môn nhân hệ số. Cleaner không quy đổi điểm, chỉ gắn cờ.",
+            "Lý do: với 18,87 điểm, ta không biết đó là trên thang 40 hay đã quy về thang 30. Hai cách hiểu cho phân vị rất khác nhau."
+          ]
+        },
+        {
+          "id": "c03_majors",
+          "lines": [
+            "Mỗi dòng điểm chuẩn cần một nhãn ngành, nhưng một mã chương trình có thể nằm trong nhiều ngành.",
+            "Hệ thống phân giải theo năm quy tắc.",
+            "Không có ngành nào chứa mã: code not in catalog. Đúng một ngành: unique code.",
+            "Nhiều ngành, nhưng tên chương trình trùng đúng một tên ngành: exact title.",
+            "Ví dụ, chương trình Kế toán chất lượng cao, bỏ phần trong ngoặc còn Kế toán, trùng đúng một ngành.",
+            "Nếu cụm tên ngành dài nhất nằm trong tên chương trình là duy nhất: longest title phrase. Còn lại là ambiguous, không chọn được."
+          ]
+        },
+        {
+          "id": "c03_trends",
+          "lines": [
+            "Dữ liệu Google Trends là JSON lồng nhau, được đọc bằng một schema khai báo trước.",
+            "Nếu để Spark tự đoán kiểu, một mảng luôn rỗng sẽ bị đoán sai, và kết quả đọc thay đổi theo từng lần thu thập.",
+            "Nhưng schema tường minh cũng có mặt trái. Bản cũ khai báo cột max interest là số nguyên, trong khi tệp thô ghi số thực, 100.0.",
+            "Spark không báo lỗi. Nó âm thầm trả về null cho cả cột. Lỗi này đã được sửa bằng cách khai báo đúng kiểu số thực."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c04",
+      "no": 4,
+      "title": "Phạm vi mô hình",
+      "scenes": [
+        {
+          "id": "c04_funnel",
+          "lines": [
+            "Từ 131.716 dòng hợp lệ, Modeler áp phạm vi bài toán bằng cột scope reason.",
+            "Phương thức khác điểm thi: 55.195 dòng. Ngoài các năm nghiên cứu: 21.631 dòng.",
+            "Không có tổ hợp nào được hỗ trợ, không phải đại học, điểm ngoài thang 30, năm dự báo, và môn hệ số: thêm khoảng 12.000 dòng.",
+            "Còn lại 42.852 dòng trong phạm vi.",
+            "Gộp theo chương trình và năm, ta có 38.819 chương trình-năm có nhãn."
+          ]
+        },
+        {
+          "id": "c04_history",
+          "lines": [
+            "Có thêm một lớp lọc thứ hai, theo lịch sử của chương trình.",
+            "Chương trình phải có nhãn năm trước, và ít nhất hai năm nhãn trước năm cần dự báo.",
+            "Một năm lịch sử chỉ cho biết một mức. Nó chưa cho biết chương trình dao động thế nào.",
+            "Vì dữ liệu bắt đầu từ năm 2016, năm 2017 không chương trình nào đủ điều kiện. Năm huấn luyện đầu tiên là 2018.",
+            "Bảng gold cuối cùng có 26.675 dòng."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c05",
+      "no": 5,
+      "title": "Phổ điểm và nhãn",
+      "scenes": [
+        {
+          "id": "c05_sum",
+          "lines": [
+            "Bây giờ đến phần toán quan trọng nhất: biến điểm chuẩn thành phân vị.",
+            "Bước một: tổng điểm tổ hợp là tổng ba môn của tổ hợp đó.",
+            "Chỉ tính khi thí sinh có đủ cả ba môn. Thiếu một môn thì thí sinh không thuộc phổ điểm của tổ hợp này."
+          ]
+        },
+        {
+          "id": "c05_cdf",
+          "lines": [
+            "Bước hai: hàm phân phối tích lũy thực nghiệm, viết tắt là CDF.",
+            "CDF tại một mức điểm là tỷ lệ thí sinh có điểm không quá mức đó.",
+            "Công thức đọc như sau: đếm số thí sinh có điểm nhỏ hơn hoặc bằng mức điểm, rồi chia cho tổng số thí sinh của tổ hợp.",
+            "Ký hiệu số một in đậm là hàm chỉ thị: bằng một khi điều kiện đúng, bằng không khi sai. Cộng các hàm chỉ thị lại chính là đếm.",
+            "Đi từ trái sang phải trên trục điểm, đường CDF chỉ đi lên, từ không đến một."
+          ]
+        },
+        {
+          "id": "c05_rank",
+          "lines": [
+            "Bước ba: rank, tức tỷ lệ thí sinh đạt từ mức điểm đó trở lên.",
+            "Đây chính là câu: mức điểm này thuộc top bao nhiêu phần trăm.",
+            "Ví dụ, tổ hợp có 1.000 thí sinh, 120 người đạt từ 24 điểm. Thì rank của 24 bằng 0,12.",
+            "Rank nhỏ nghĩa là mức điểm cao, ít người đạt.",
+            "Có một chi tiết dễ sai. Rank bằng một trừ CDF tại giới hạn trái, không phải một trừ CDF.",
+            "Vì thí sinh có đúng 24 điểm vẫn đỗ khi điểm chuẩn là 24.",
+            "Một trừ CDF tại 24 chỉ đếm người có điểm lớn hơn hẳn 24, tức là coi như người đúng 24 bị trượt.",
+            "Điểm thi chấm theo bước cố định, nên rất nhiều người có cùng một tổng điểm. Hai cách tính lệch nhau đúng bằng nhóm người đó."
+          ]
+        },
+        {
+          "id": "c05_label",
+          "lines": [
+            "Bước bốn: tính nhãn cutoff rank cho một chương trình trong một năm.",
+            "Một chương trình có thể công bố nhiều dòng điểm chuẩn, mỗi dòng xét nhiều tổ hợp.",
+            "Ta tạo mọi cặp dòng điểm chuẩn và tổ hợp, tra rank của từng cặp trên phổ điểm tổ hợp đó, rồi lấy trung bình.",
+            "Ví dụ: chương trình X công bố 24 điểm, xét A00 và A01.",
+            "Trên phổ điểm, 24 điểm là top 10% ở A00, và top 14% ở A01. Nhãn là trung bình, 0,12.",
+            "Nếu X công bố thêm dòng 22 điểm cho D01, với rank 0,2, thì có ba cặp. Nhãn thành 0,147.",
+            "Trung bình coi mỗi tổ hợp là một cửa vào ngang nhau. Cái giá là nhãn không phản ánh riêng tổ hợp nào."
+          ]
+        },
+        {
+          "id": "c05_prior",
+          "lines": [
+            "Từ phổ điểm, đồ án tạo bốn đặc trưng. Quan trọng nhất là score prior.",
+            "Score prior trả lời câu hỏi: nếu trường giữ nguyên điểm chuẩn thô của năm ngoái, thì năm nay mức đó là top bao nhiêu phần trăm?",
+            "Ví dụ: năm ngoái điểm chuẩn 24 là top 10%. Năm nay đề dễ hơn, 24 điểm thành top 18%.",
+            "Phần chênh, 0,08, là score prior delta: mức thay đổi phân vị chỉ do độ khó đề.",
+            "Đặc trưng này dùng được vì phổ điểm năm nay có từ tháng 7, trước khi biết điểm chuẩn."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c06",
+      "no": 6,
+      "title": "Đặc trưng",
+      "scenes": [
+        {
+          "id": "c06_pacf",
+          "lines": [
+            "Nguồn thông tin mạnh nhất là lịch sử của chính chương trình.",
+            "Để đo, đồ án dùng PACF, tự tương quan riêng phần.",
+            "PACF bậc k đo mức nhãn năm nay liên quan đến nhãn k năm trước, sau khi đã tính ảnh hưởng của các năm gần hơn.",
+            "Bậc 1 bằng 0,878. Bậc 2 và bậc 3 chỉ khoảng 0,11.",
+            "Nghĩa là năm ngoái gần như quyết định năm nay, các năm xa hơn thêm rất ít.",
+            "Đây là căn cứ của mốc so sánh lag-1: dự báo phân vị năm nay bằng đúng phân vị năm ngoái.",
+            "Mọi mô hình đều phải so với mốc này. Không hơn được lag-1 thì mô hình không có ích."
+          ]
+        },
+        {
+          "id": "c06_floor",
+          "lines": [
+            "Một phát hiện khác: điểm chuẩn tập trung ở các ngưỡng sàn tròn.",
+            "15 điểm là mức phổ biến nhất, 7.985 dòng. Rồi đến 16, 14, 17.",
+            "Các chương trình này đặt điểm theo ngưỡng sàn, nên điểm thô đứng yên, còn phân vị chạy theo độ khó đề.",
+            "Đặc trưng cutoff floor lag-1 đánh dấu chúng: điểm chuẩn năm trước không quá 18, và là số tròn hoặc nửa."
+          ]
+        },
+        {
+          "id": "c06_peers",
+          "lines": [
+            "Đồ án cũng thử các đặc trưng theo trường, ngành và nhóm ngành.",
+            "Ví dụ, khi dự báo chương trình Kế toán của trường A, ta lấy trung bình phân vị năm trước của mọi chương trình trường A, của mọi chương trình Kế toán trên cả nước, và của cả nhóm ngành.",
+            "Các đặc trưng này tương quan cao với nhãn. Nhưng như ta sẽ thấy, thông tin đó phần lớn đã nằm sẵn trong phân vị năm ngoái của chính chương trình."
+          ]
+        },
+        {
+          "id": "c06_trends",
+          "lines": [
+            "Còn Google Trends thì sao?",
+            "Google không cho số lượt tìm kiếm thật, chỉ cho một chỉ số từ 0 đến 100, tháng cao nhất là 100.",
+            "Tức là chỉ số quan sát bằng một hằng số scale chưa biết, nhân với mức quan tâm thật.",
+            "Fetcher gửi 5 truy vấn trong một yêu cầu, và Google chuẩn hóa chung cả 5. Nên mỗi yêu cầu chỉ có đúng một chuỗi đạt 100.",
+            "Bốn chuỗi còn lại bị nén xuống, rồi làm tròn về số nguyên. Đỉnh trung vị của chúng chỉ còn 4. 19% chuỗi bằng không toàn bộ.",
+            "Để né hằng số scale, đồ án dùng log tăng trưởng cùng kỳ, viết tắt yoy.",
+            "Lấy tổng chỉ số tháng 1 đến tháng 6 năm nay, chia cho cùng kỳ năm trước, rồi lấy logarit tự nhiên.",
+            "Khi smoothing bằng 0, scale ở tử và mẫu triệt tiêu nhau. Smoothing bằng 1 được thêm vào để tránh chia cho 0, đổi lại yoy không còn bất biến hoàn toàn."
+          ]
+        },
+        {
+          "id": "c06_window",
+          "lines": [
+            "Vì sao chỉ lấy tháng 1 đến tháng 6?",
+            "Người ta tìm kiếm nhiều nhất vào tháng 7 và tháng 8, lúc có điểm thi và điểm chuẩn.",
+            "Dùng hai tháng đó là đưa phản ứng sau sự kiện vào đặc trưng, tức là rò rỉ.",
+            "Kết quả kiểm nghiệm: cả bốn đặc trưng Trends đều gây hại, không đặc trưng nào được dùng trong mô hình. Dữ liệu vẫn được giữ để mô tả và kiểm nghiệm lại sau."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c07",
+      "no": 7,
+      "title": "Kiểm nghiệm đặc trưng",
+      "scenes": [
+        {
+          "id": "c07_oot",
+          "lines": [
+            "Đặc trưng nào thật sự có ích? Trước khi đo, phải chọn cách chấm điểm cho đúng.",
+            "Đồ án dùng kiểm định ngoài mẫu theo thời gian: để chấm dự báo năm Y, mô hình chỉ được học từ các năm trước Y.",
+            "Cửa sổ huấn luyện mở rộng dần theo năm, giống hệt tình huống thật: lúc dự báo, chưa ai biết điểm chuẩn năm nay.",
+            "Các năm 2019 đến 2023 là năm phát triển, dùng để ra mọi quyết định.",
+            "Năm 2024 và 2025 là holdout, chỉ dùng một lần cho đánh giá cuối. Giống đề luyện tập và đề thi thật."
+          ]
+        },
+        {
+          "id": "c07_spearman",
+          "lines": [
+            "Phép đo đầu tiên là tương quan Spearman: tương quan theo thứ hạng, từ −1 đến 1.",
+            "Nhưng quan trọng hơn là Spearman với phần dư.",
+            "Phần dư là phần nhãn mà câu năm nay giống năm ngoái chưa giải thích được.",
+            "Ví dụ, mặt bằng trường có Spearman với nhãn là 0,752, rất cao. Nhưng với phần dư chỉ là −0,067, gần như không liên quan.",
+            "Trường tốt thì chương trình khó vào, nhưng điều đó đã thể hiện trong phân vị năm ngoái rồi."
+          ]
+        },
+        {
+          "id": "c07_bootstrap",
+          "lines": [
+            "Phép đo thứ hai nhìn đặc trưng từ hai phía.",
+            "Thêm một: nếu chỉ có lag-1, thêm đặc trưng này có giảm sai số không?",
+            "Bỏ một: khi đã có mọi đặc trưng khác, bỏ đặc trưng này có làm tệ đi không?",
+            "Mức chênh sai số gọi là gain. Gain dương là có ích.",
+            "Để biết gain có chắc chắn không, đồ án dùng bootstrap theo cụm trường.",
+            "Bốc ngẫu nhiên có hoàn lại các trường, không phải từng chương trình, tính lại gain, lặp 500 lần.",
+            "Lấy theo trường vì các chương trình cùng trường thường lên xuống cùng nhau. Coi chúng độc lập sẽ làm khoảng tin cậy hẹp giả tạo.",
+            "95% kết quả nằm trong khoảng tin cậy. Nếu khoảng này chứa số 0, ta chưa biết đặc trưng có ích hay có hại."
+          ]
+        },
+        {
+          "id": "c07_seeds",
+          "lines": [
+            "Có thêm một cái bẫy: sự ngẫu nhiên của chính LightGBM.",
+            "Mỗi lần huấn luyện, LightGBM chọn ngẫu nhiên 80% dòng và cột. Chỉ đổi hạt giống ngẫu nhiên đã làm sai số lệch tới 0,0008.",
+            "Con số đó cùng cỡ với tác dụng của nhiều đặc trưng.",
+            "Nên mỗi mô hình trong đồ án là trung bình của 5 LightGBM với 5 seed khác nhau."
+          ]
+        },
+        {
+          "id": "c07_verdicts",
+          "lines": [
+            "Kết luận của mỗi đặc trưng lấy theo bốn quy tắc, theo thứ tự.",
+            "Đóng góp riêng: cận dưới khoảng tin cậy của bỏ một lớn hơn 0.",
+            "Gây hại: cận trên của bỏ một, hoặc của thêm một, nhỏ hơn 0.",
+            "Có tín hiệu nhưng trùng lặp: cận dưới của thêm một lớn hơn 0.",
+            "Còn lại là không đo được tác dụng.",
+            "Kết quả trên 38 đặc trưng: 6 đóng góp riêng, 1 trùng lặp, 24 gây hại, và 7 không đo được.",
+            "Trường hợp đáng nhớ là score prior delta. Bỏ đi thì mô hình tệ hơn nhiều nhất. Nhưng thêm riêng vào thì lại gây hại nhiều nhất.",
+            "Lý do là ngoại suy theo năm. Đặc trưng này gần như bằng nhau trong cùng một năm, nên mô hình cây chỉ thấy một mức mỗi năm. Năm mới có mức chưa từng gặp, cây xếp nó vào nhóm gần nhất và trả về sai."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c08",
+      "no": 8,
+      "title": "Mô hình và xác suất",
+      "scenes": [
+        {
+          "id": "c08_kfold",
+          "lines": [
+            "Chương này chốt cấu hình mô hình.",
+            "Đầu tiên, một thí nghiệm để xác nhận cách kiểm định.",
+            "Với K fold ngẫu nhiên, sai số là 0,1145. Với cửa sổ theo năm là 0,1679.",
+            "K fold lạc quan hơn 32%, vì khi chấm chương trình X năm 2021, mô hình có thể đã học chính X năm 2022. Nó đã thấy tương lai."
+          ]
+        },
+        {
+          "id": "c08_select",
+          "lines": [
+            "Bước tiếp theo là chọn đặc trưng tiến dần.",
+            "Bắt đầu từ nền chỉ có prog prior, tức phân vị năm trước.",
+            "Mỗi vòng, thử thêm từng ứng viên, giữ lại ứng viên tốt nhất nếu nó giúp chắc chắn, nghĩa là cả khoảng tin cậy nằm trên 0.",
+            "Vòng một nhận cutoff floor lag-1, gain 0,006.",
+            "Vòng hai, ứng viên tốt nhất có khoảng tin cậy chứa 0, nên dừng.",
+            "Mô hình phát hành chỉ có hai đặc trưng: prog prior và cutoff floor lag-1.",
+            "Lưới siêu tham số 18 cấu hình chọn ra số lá bằng 7, tối thiểu 80 mẫu mỗi lá, và 200 cây."
+          ]
+        },
+        {
+          "id": "c08_delta",
+          "lines": [
+            "Một quyết định quan trọng của phiên bản 5.2: mô hình học phần thay đổi so với lag-1.",
+            "Mô hình không đoán thẳng phân vị năm nay. Nó đoán năm nay lệch so với năm ngoái bao nhiêu.",
+            "Dự báo cuối cùng là phân vị năm ngoái cộng phần lệch đó.",
+            "Nhờ vậy, nếu không học được gì, mô hình rỗng chính là lag-1."
+          ]
+        },
+        {
+          "id": "c08_logit",
+          "lines": [
+            "Dự báo là một phân phối chuẩn. Nhưng phân vị luôn nằm trong đoạn 0 đến 1, còn phân phối chuẩn trải ra vô hạn hai phía.",
+            "Với chương trình top 2%, một đường chuông quanh 0,02 sẽ đặt một phần xác suất vào vùng âm. Vô nghĩa.",
+            "Phép logit giải quyết việc này: lấy logarit của tỷ số giữa phân vị và một trừ phân vị.",
+            "Nó kéo giãn đoạn 0 đến 1 thành cả trục số. Phân phối chuẩn trên thang logit, khi đổi ngược lại, luôn cho phân vị hợp lệ.",
+            "Thí nghiệm trên năm phát triển chọn thang logit, với độ lệch chuẩn sigma chung, tính từ sai số năm trước."
+          ]
+        },
+        {
+          "id": "c08_cqr",
+          "lines": [
+            "Ngoài trung bình, đồ án còn dự báo khoảng 80%, từ phân vị 10 đến phân vị 90, bằng hồi quy phân vị.",
+            "Khoảng này thường quá hẹp hoặc quá rộng. Bước hiệu chỉnh conformal, gọi là CQR, sửa nó bằng cách nhìn lại năm trước.",
+            "Với mỗi chương trình năm trước, đo xem điểm chuẩn thật nằm ngoài khoảng dự báo bao xa.",
+            "Rồi chọn một mức nới, sao cho nới mọi khoảng thêm đúng mức đó thì 80% chương trình năm trước nằm trọn bên trong.",
+            "Mức nới này được áp cho năm nay. Cách này đúng nếu năm nay giống năm trước về mức sai số."
+          ]
+        },
+        {
+          "id": "c08_prob",
+          "lines": [
+            "Cuối cùng là công thức xác suất trúng tuyển.",
+            "Đổi phân vị của thí sinh sang thang logit, đo xem nó cách giá trị dự báo mu bao nhiêu lần sigma, rồi tra hàm phân phối chuẩn phi.",
+            "Ví dụ trên thang thường cho dễ hình dung: chương trình có mu bằng 0,12, sigma bằng 0,04.",
+            "Thí sinh ở top 8% cách mu một sigma về phía giỏi hơn. Phi của 1 xấp xỉ 0,84: an toàn.",
+            "Thí sinh ở đúng top 12%: phi của 0 bằng 0,5, cạnh tranh.",
+            "Thí sinh ở top 16%: phi của −1, khoảng 0,16, rủi ro cao.",
+            "Ngưỡng phân tầng là 0,8 và 0,5. Nếu chương trình xét nhiều tổ hợp, lấy xác suất lớn nhất trên các tổ hợp mà thí sinh có điểm."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c09",
+      "no": 9,
+      "title": "Đánh giá",
+      "scenes": [
+        {
+          "id": "c09_coverage",
+          "lines": [
+            "Mô hình tốt đến đâu? Bắt đầu với khoảng 80%.",
+            "Độ bao phủ là tỷ lệ chương trình có điểm chuẩn thật nằm trong khoảng. Lý tưởng là 0,8.",
+            "Sau CQR, năm 2021 và 2023 đạt gần đúng 0,8.",
+            "Nhưng các năm có cú sốc thì hụt: năm 2020, đề dễ, chỉ 0,64. Năm 2025, năm đầu chương trình mới, 0,7.",
+            "Giả định năm nay giống năm trước không đúng ở những năm này."
+          ]
+        },
+        {
+          "id": "c09_holdout",
+          "lines": [
+            "Trên holdout hai năm, sai số RMSE của LightGBM là 0,1534, của lag-1 là 0,1617.",
+            "RMSE là căn bậc hai của trung bình bình phương sai số. 0,16 nghĩa là dự báo thường lệch cỡ 16 điểm phần trăm phân vị.",
+            "Mức giảm là 0,0082, khoảng tin cậy từ 0,0059 đến 0,0104. Không chứa số 0, tức là tốt hơn có ý nghĩa.",
+            "Nhưng phần lớn mức cải thiện đến từ năm 2025. Năm 2024 thì gần như ngang nhau."
+          ]
+        },
+        {
+          "id": "c09_caveat",
+          "lines": [
+            "Và đây là phần cần nói thật.",
+            "Trên các năm phát triển, mô hình vẫn kém lag-1: 0,1728 so với 0,1694.",
+            "Sai số tuyệt đối trung bình MAE trên holdout cũng hơi kém: 0,0980 so với 0,0972.",
+            "RMSE nhạy với các lần sai lớn, còn MAE coi mọi sai số như nhau. Mô hình giảm được các lần sai lớn, nhưng các lần sai nhỏ thì không tốt hơn.",
+            "Nên kết luận mô hình tốt hơn lag-1 vẫn chưa chắc chắn."
+          ]
+        },
+        {
+          "id": "c09_prob",
+          "lines": [
+            "Còn xác suất thì sao? Không có dữ liệu ai đỗ ai trượt, nên đồ án tạo thí sinh ảo ở mọi mức phân vị và dùng điểm chuẩn thật để gán đỗ hoặc trượt.",
+            "Log loss phạt rất nặng khi mô hình tự tin mà sai. LightGBM có log loss 0,25, lag-1 là 0,41. Tốt hơn hẳn.",
+            "Biểu đồ hiệu chỉnh so xác suất dự báo với tỷ lệ đỗ thật. Ở vùng cao khá khớp: dự báo khoảng 75% thì thực tế khoảng 74%. Ở vùng 20 đến 40% thì mô hình hơi lạc quan: dự báo 25% nhưng thực tế chỉ 15%.",
+            "Đây là lý do đồ án bỏ cổng chất lượng: LightGBM luôn được phát hành, kèm lịch sử dự báo của từng chương trình để người dùng tự đánh giá."
+          ]
+        },
+        {
+          "id": "c09_2026",
+          "lines": [
+            "Phép thử cuối: năm 2026 đã có điểm chuẩn thật cho 596 chương trình ghép được.",
+            "Đổi ra điểm, sai lệch trung bình của mô hình là 1,46 điểm. Giữ nguyên điểm chuẩn năm trước chỉ lệch 1,19.",
+            "Nhưng phép so này lẫn hai nguồn sai số. Chưa có phổ điểm năm 2026, nên phải đổi phân vị ra điểm bằng phổ điểm năm 2025. Đề khác đi là điểm quy đổi lệch, dù phân vị dự báo đúng."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c10",
+      "no": 10,
+      "title": "Sản phẩm",
+      "scenes": [
+        {
+          "id": "c10_flow",
+          "lines": [
+            "Toàn bộ những thứ trên được đóng gói vào một bản phát hành.",
+            "Một lần dự báo đi qua năm bước.",
+            "Người dùng gửi tổng điểm tổ hợp. Backend tra phân vị của thí sinh trên phổ điểm.",
+            "Lấy mu và sigma của chương trình từ bản phát hành, áp công thức xác suất.",
+            "Frontend hiển thị xác suất, phân tầng, lịch sử điểm chuẩn, điểm chuẩn dự đoán quy ra điểm, và lịch sử những lần mô hình đã dự báo cho chính chương trình đó."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c11",
+      "no": 11,
+      "title": "Hạn chế và việc chưa giải quyết",
+      "scenes": [
+        {
+          "id": "c11_missing",
+          "lines": [
+            "Đồ án còn nhiều giới hạn, và tài liệu ghi rõ từng cái.",
+            "Thiếu hẳn các biến quyết định điểm chuẩn: chỉ tiêu, số hồ sơ đăng ký, dữ liệu lọc ảo. Mọi biến động cung cầu dồn vào sigma.",
+            "Gần một phần ba chương trình không được dự báo, vì thiếu lịch sử. Chương trình mới hoàn toàn chưa có phương án."
+          ]
+        },
+        {
+          "id": "c11_issues",
+          "lines": [
+            "Sáu vấn đề đang mở, mỗi vấn đề có đề xuất và cách kiểm chứng riêng.",
+            "Một: ngưỡng 0,8 và 0,5 chép từ bản cũ, chưa có căn cứ. Đề xuất chọn ngưỡng theo tỷ lệ đỗ thực tế mục tiêu của từng tầng.",
+            "Hai: MAE và RMSE cho kết luận ngược nhau. Đề xuất báo cáo cả hai, và hiển thị trung vị thay cho trung bình.",
+            "Ba: chỉ số xác suất phụ thuộc lưới thí sinh ảo. Đề xuất dùng lưới đều làm chỉ số chính, thêm một lưới quanh vùng quyết định.",
+            "Bốn: đặc trưng thành phố mã hóa 0, 1, 2, bị coi như có thứ tự. Đề xuất tách thành hai cờ Hà Nội và thành phố Hồ Chí Minh.",
+            "Năm: Google Trends nên thu thập lại, mỗi yêu cầu một truy vấn, và sửa ba lỗi trong script Fetcher.",
+            "Sáu: mô hình nền vẫn kém lag-1 vì ngoại suy theo năm. Phương án học phần thay đổi đã làm. Còn lại: thêm thành phần tuyến tính, hoặc bắt đầu năm phát triển từ 2020."
+          ]
+        },
+        {
+          "id": "c11_honest",
+          "lines": [
+            "Và một lưu ý về tính độc lập: holdout đã được xem qua các phiên bản trước, nên kết quả holdout hiện tại không còn là bài thi độc lập hoàn toàn."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c12",
+      "no": 12,
+      "title": "Tổng kết",
+      "scenes": [
+        {
+          "id": "c12_recap",
+          "lines": [
+            "Tóm lại, có ba ý để mang về.",
+            "Một: điểm thô thay đổi theo độ khó đề, nên bài toán được giải trên thang phân vị.",
+            "Hai: mọi quyết định đều được kiểm định ngoài mẫu theo thời gian, và luôn so với mốc đơn giản nhất là năm nay giống năm ngoái.",
+            "Ba: đầu ra không phải một con số, mà là một phân phối, đổi thành xác suất, kèm lịch sử để người dùng tự đánh giá.",
+            "Từ 9 triệu bài thi, đến một xác suất."
+          ]
+        }
+      ]
+    }
+  ]
+}
