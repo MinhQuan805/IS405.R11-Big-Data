@@ -49,6 +49,7 @@ Nguồn số liệu: `reports/evaluation.json` (pipeline) và `reports/model_tra
 | [docs/draft/statistics-cheatsheet.md](docs/draft/statistics-cheatsheet.md) | Thuật ngữ và công thức thống kê |
 | [docs/report/main-report/main.tex](docs/report/main-report/main.tex) | Báo cáo dạng bài báo (IEEEtran, tiếng Anh) |
 | [docs/report/slide/main.tex](docs/report/slide/main.tex) | Slide thuyết trình (Beamer, tiếng Việt) |
+| [docs/report/references.bib](docs/report/references.bib) | Tài liệu tham khảo (BibTeX) dùng chung cho báo cáo và slide |
 
 ## Chạy nhanh
 

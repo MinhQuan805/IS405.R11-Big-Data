@@ -27,7 +27,7 @@
 
 \usepackage{fontspec}
 \setsansfont{Arial}
-\setmainfont{Times New Roman}
+\setmainfont{Roboto}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic] % nạp theo tên tệp: Roboto chỉ có trong MiKTeX, không cài vào Windows
 \usepackage{url}
 \usepackage{booktabs}
 \usepackage{amsmath}
@@ -46,24 +46,27 @@
 \newcommand{\good}[1]{\textcolor{GoodGreen}{\textbf{#1}}}
 \newcommand{\bad}[1]{\textcolor{BadRed}{\textbf{#1}}}
 
+\newfontfamily\blackfont{Roboto-Black.otf}
+\newcommand{\textblack}[1]{{\blackfont #1}}
+
 %------------------------------------------------------------
 % Trang tiêu đề
 \title[Dự đoán khả năng trúng tuyển Đại học]
-{\vspace*{0.9cm}\\\textbf{\small BÁO CÁO ĐỒ ÁN MÔN HỌC}\\[0.15cm]
-\textbf{\normalsize Framework dự đoán khả năng trúng tuyển Đại học tại Việt Nam dựa trên dữ liệu công khai bên ngoài nhà trường: tích hợp điểm chuẩn, phổ điểm thi và tín hiệu thị trường lao động}}
+{\vspace*{0.9cm}\\\textblack{\small BÁO CÁO ĐỒ ÁN MÔN HỌC}\\[0.15cm]
+\textblack{\normalsize FRAMEWORK DỰ ĐOÁN KHẢ NĂNG TRÚNG TUYỂN ĐẠI HỌC TẠI VIỆT NAM DỰA TRÊN DỮ LIỆU CÔNG KHAI BÊN NGOÀI NHÀ TRƯỜNG: TÍCH HỢP ĐIỂM CHUẨN, PHỔ ĐIỂM THI VÀ TÍN HIỆU THỊ TRƯỜNG LAO ĐỘNG}}
 
 \subtitle{}
 
 \author[Cao Thái Bảo, Võ Minh Quân]
-{\footnotesize Giảng viên hướng dẫn: ThS. Nguyễn Hồ Duy Trí\\[0.05cm]
-Sinh viên thực hiện:\\
+{\footnotesize \textbf{Giảng viên hướng dẫn:} ThS. Nguyễn Hồ Duy Trí\\[0.05cm]
+\textbf{Sinh viên thực hiện:}\\
 Cao Thái Bảo -- 24520145\\
-Võ Minh Quân -- 24520145}
+Võ Minh Quân -- 24521459}
 
 \institute[UIT]
 {\footnotesize
-  Trường Đại học Công nghệ Thông tin\\
-  Đại học Quốc gia Thành phố Hồ Chí Minh
+  Đại học Quốc gia Thành phố Hồ Chí minh\\
+  Trường Đại học Công nghệ Thông tin
 }
 
 \date[12/2026]{Tháng 12 năm 2026}
@@ -99,44 +102,12 @@ Võ Minh Quân -- 24520145}
 %=========================================================
 
 \begin{frame}
-\frametitle{Động lực}
-\begin{columns}[T]
-\begin{column}{0.52\textwidth}
-\begin{itemize}
-  \item Tháng 7: thí sinh đã biết \textbf{điểm thi}. Tháng 8: các trường mới công bố \textbf{điểm chuẩn}.
-  \item Trong khoảng trống đó, thí sinh phải chọn và sắp xếp nguyện vọng mà chưa biết mình có đỗ hay không.
-  \item So điểm năm nay với điểm chuẩn năm ngoái là \textbf{sai thang đo}: độ khó đề thay đổi mạnh giữa các năm.
-\end{itemize}
-\end{column}
-\begin{column}{0.44\textwidth}
-\begin{block}{Tỷ lệ thí sinh đạt từ 24 điểm}
-\centering
-\begin{tabular}{lrr}
-\toprule
-Năm & A00 & D01\\
-\midrule
-2018 & 0,8\% & 0,3\%\\
-2019 & 3,2\% & --\\
-2020 & 23,7\% & --\\
-2021 & -- & 14,2\%\\
-2025 & -- & 3,8\%\\
-\bottomrule
-\end{tabular}
-
-\vspace{0.15cm}
-{\scriptsize Cùng 24 điểm: năm 2018 là nhóm rất giỏi, năm 2020 là gần một phần tư thí sinh khối A00.}
-\end{block}
-\end{column}
-\end{columns}
-\end{frame}
-
-\begin{frame}
 \frametitle{Khoảng trống của các nghiên cứu hiện có}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
 \begin{block}{1. Phụ thuộc dữ liệu nội bộ của nhà trường}
 \begin{itemize}
-  \item Mô hình dựa nhiều vào yếu tố phía trường: \textbf{chỉ tiêu tuyển sinh}, \textbf{số hồ sơ đăng ký} \cite{ref1,ref2}.
+  \item Mô hình dựa nhiều vào yếu tố phía trường: \textbf{chỉ tiêu tuyển sinh}, \textbf{số hồ sơ đăng ký} \cite{phung2026,sharma2026}.
   \item Đây là dữ liệu nội bộ, thường \textbf{không công khai}.
   \item[$\Rightarrow$] Người dùng bên ngoài (thí sinh, phụ huynh, giáo viên) \textbf{khó áp dụng} trong thực tế.
 \end{itemize}
@@ -145,26 +116,13 @@ Năm & A00 & D01\\
 \begin{column}{0.48\textwidth}
 \begin{block}{2. Chưa sát bối cảnh Việt Nam}
 \begin{itemize}
-  \item Phần lớn nghiên cứu \textbf{không xét bối cảnh hiện tại} của Việt Nam \cite{ref3}.
+  \item Phần lớn nghiên cứu \textbf{không xét bối cảnh hiện tại} của Việt Nam.
   \item Ở Việt Nam, \textbf{phương thức xét tuyển đa dạng} và \textbf{khác nhau giữa các trường}.
   \item Độ khó đề và quần thể thí sinh thay đổi theo năm (ví dụ chương trình 2018 từ năm 2025).
 \end{itemize}
 \end{block}
 \end{column}
 \end{columns}
-\end{frame}
-
-\begin{frame}
-\frametitle{Nghiên cứu liên quan}
-\begin{itemize}
-  \item \textbf{Dự đoán trúng tuyển:} hồi quy logistic, cây quyết định, mạng nơ-ron, thường dùng chỉ tiêu và số hồ sơ \cite{ref1,ref2}; nghiên cứu ở Việt Nam chủ yếu dự đoán điểm chuẩn thô từ các năm trước \cite{ref3,ref4}.
-  \item \textbf{LightGBM} \cite{ref5}: gradient boosting nhanh cho dữ liệu dạng bảng. \textbf{Hồi quy phân vị} với pinball loss \cite{ref6}: dự báo một phân vị, cho khoảng dự báo.
-  \item \textbf{Conformal (CQR)} \cite{ref7}: nới khoảng của mô hình phân vị bằng sai số quá khứ để đạt độ bao phủ mục tiêu.
-  \item \textbf{Google Trends} dùng để \textit{nowcast} chỉ số kinh tế, xã hội trước khi có số liệu chính thức \cite{ref8}.
-  \item \textbf{Apache Spark} \cite{ref9}: xử lý dữ liệu lớn (khoảng 9,6 triệu thí sinh).
-\end{itemize}
-\vspace{0.15cm}
-\textbf{Khác biệt của đề tài:} chỉ dùng dữ liệu công khai bên ngoài nhà trường; làm việc trên thang phân vị thay vì điểm thô; cho ra xác suất đã hiệu chỉnh thay vì một con số điểm chuẩn.
 \end{frame}
 
 \begin{frame}
@@ -189,6 +147,8 @@ Năm & A00 & D01\\
   \item Cả ba nguồn đều \textbf{công khai}, ai cũng thu thập được: không cần chỉ tiêu hay số hồ sơ của trường.
   \item Xét riêng phương thức điểm thi THPT, theo từng tổ hợp, trên rank để thích nghi với biến động hằng năm.
 \end{itemize}
+\vspace{0.15cm}
+\textbf{Khác biệt của đề tài:} chỉ dùng dữ liệu công khai bên ngoài nhà trường; làm việc trên thang phân vị thay vì điểm thô; cho ra xác suất đã hiệu chỉnh thay vì một con số điểm chuẩn.
 \end{frame}
 
 \begin{frame}
@@ -847,19 +807,10 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \begin{frame}
 \frametitle{Tài liệu tham khảo}
 \scriptsize
-% Placeholder, giống mục References của báo cáo (docs/report/main-report/main.tex). Điền nguồn thật vào cả hai nơi.
-\begin{thebibliography}{9}
+% Dùng chung tệp docs/report/references.bib với báo cáo.
 \setbeamertemplate{bibliography item}[text]
-\bibitem{ref1} [Tác giả], ``[Nghiên cứu dự đoán trúng tuyển bằng học máy],'' \textit{[Tạp chí/hội nghị]}, [năm].
-\bibitem{ref2} [Tác giả], ``[Nghiên cứu dự đoán trúng tuyển dùng chỉ tiêu và số hồ sơ],'' \textit{[Tạp chí/hội nghị]}, [năm].
-\bibitem{ref3} [Tác giả], ``[Nghiên cứu về tuyển sinh đại học tại Việt Nam],'' \textit{[Tạp chí/hội nghị]}, [năm].
-\bibitem{ref4} [Tác giả], ``[Nghiên cứu dự đoán điểm chuẩn tại Việt Nam],'' \textit{[Tạp chí/hội nghị]}, [năm].
-\bibitem{ref5} [Tác giả], ``[Bài báo LightGBM],'' \textit{[Hội nghị]}, [năm].
-\bibitem{ref6} [Tác giả], ``[Bài báo hồi quy phân vị],'' \textit{[Tạp chí]}, [năm].
-\bibitem{ref7} [Tác giả], ``[Bài báo conformalized quantile regression],'' \textit{[Hội nghị]}, [năm].
-\bibitem{ref8} [Tác giả], ``[Bài báo nowcasting bằng Google Trends],'' \textit{[Tạp chí]}, [năm].
-\bibitem{ref9} [Tác giả], ``[Bài báo Apache Spark],'' \textit{[Tạp chí/hội nghị]}, [năm].
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{../references}
 \end{frame}
 
 \setbeamertemplate{footline}{}

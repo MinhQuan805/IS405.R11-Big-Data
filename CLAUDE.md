@@ -54,10 +54,10 @@ sửa).
 ## 4. Quy ước cho báo cáo và slide
 
 - **Báo cáo** (`docs/report/main-report/main.tex`): mẫu IEEEtran journal theo `docs/report/sample-report/`; tiếng Anh mức B1–B2
-  (câu ngắn, từ thông dụng); dài 6–8 trang; tài liệu tham khảo là placeholder `ref1`…`ref9` do chủ dự án tự điền. Biên dịch:
+  (câu ngắn, từ thông dụng); dài 6–8 trang; tài liệu tham khảo nằm trong tệp BibTeX dùng chung `docs/report/references.bib` (chủ dự án chọn nguồn; không tự thêm). Biên dịch:
   `latexmk -xelatex main.tex` (cần XeLaTeX cho tên tiếng Việt). Kiểm tra số trang và cảnh báo `Overfull` sau mỗi lần sửa.
-- **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. Thứ tự phần và danh sách tài liệu tham
-  khảo giống báo cáo; khi thêm hay đổi một tài liệu tham khảo, sửa ở cả hai nơi.
+- **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. Thứ tự phần giống báo cáo; tài liệu
+  tham khảo lấy từ cùng tệp `docs/report/references.bib` nên chỉ sửa ở một nơi.
 - Nút Build của LaTeX Workshop dùng recipe `latexmk (xelatex)` khai báo trong `.vscode/settings.json`; không đổi về
   pdflatex vì `fontspec` cần XeLaTeX.
 - Tệp sinh ra khi biên dịch (`*.aux`, `*.log`, `*.pdf` tạm…) không phải tài liệu; nên biên dịch ra thư mục tạm

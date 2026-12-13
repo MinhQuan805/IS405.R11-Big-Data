@@ -72,7 +72,7 @@ Year & A00 & D01\\
 \end{tabular}
 \end{table}
 
-We see two gaps in current work on admission prediction. First, many models depend on internal data of the school, such as the admission quota and the number of applications \cite{ref1,ref2}. These data are usually not public, so students, parents and teachers cannot use these models in practice. Second, many studies do not consider the current situation in Vietnam \cite{ref3}, where admission methods are many and differ between schools, and where exam difficulty and the group of candidates change every year.
+We see two gaps in current work on admission prediction. First, many models depend on internal data of the school, such as the admission quota and the number of applications \cite{phung2026,sharma2026}. These data are usually not public, so students, parents and teachers cannot use these models in practice. Second, many studies do not consider the current situation in Vietnam \cite{civan2026}, where admission methods are many and differ between schools, and where exam difficulty and the group of candidates change every year.
 
 This paper builds a framework that uses only public data from outside the school. It has three sources: (1) past admission information (cutoff scores, subject blocks, majors, schools), (2) the score of every candidate in past exams, and (3) the public interest in majors and schools, measured by Google Trends. Our main contributions are:
 \begin{itemize}
@@ -87,15 +87,15 @@ The rest of the paper is organized as follows. Section~\ref{sec:related} reviews
 %=====================================================================
 \section{Related Work}\label{sec:related}
 %=====================================================================
-\textit{Admission prediction.} Several studies predict the admission result of a student or the cutoff of a program with machine learning, for example logistic regression, decision trees and neural networks \cite{ref1,ref2}. Many of them use features from the school side, such as the quota and the number of applicants. Studies on Vietnamese admission \cite{ref3,ref4} mainly predict the raw cutoff score of a program from its past values.
+\textit{Admission prediction.} Several studies predict the admission result of a student or the cutoff of a program with machine learning, for example a hybrid of machine learning and fuzzy inference \cite{dasgupta2026} or meta-learning for enrolment \cite{sharma2026}; a recent scoping review summarizes the use of AI in admissions \cite{civan2026}. Many of these models use features from the school side, such as the quota and the number of applicants. A recent study in Vietnam \cite{phung2026} forecasts application demand and score distributions, then optimizes quotas and cutoff scores for the school, not for the candidate.
 
-\textit{Gradient boosting and quantile regression.} LightGBM \cite{ref5} is a fast gradient boosting library for tabular data. Quantile regression with the pinball loss \cite{ref6} predicts a chosen quantile of the target instead of its mean, so it can give a prediction interval.
+\textit{Gradient boosting and quantile regression.} LightGBM is a fast gradient boosting library for tabular data. Quantile regression with the pinball loss predicts a chosen quantile of the target instead of its mean, so it can give a prediction interval.
 
-\textit{Conformal prediction.} Conformalized quantile regression (CQR) \cite{ref7} adjusts the interval of a quantile model with past errors, so that the interval reaches a target coverage when the errors of the calibration data and the new data are exchangeable.
+\textit{Conformal prediction.} Conformalized quantile regression (CQR) adjusts the interval of a quantile model with past errors, so that the interval reaches a target coverage when the errors of the calibration data and the new data are exchangeable.
 
-\textit{Search data for forecasting.} Google Trends has been used to ``nowcast'' economic and social indicators before official data are published \cite{ref8}.
+\textit{Search data for forecasting.} Google Trends has been used to ``nowcast'' economic and social indicators before official data are published.
 
-\textit{Big data processing.} Apache Spark \cite{ref9} is a distributed engine for large-scale data processing. We use it for all data steps, because the score data contain about 9.6 million candidates.
+\textit{Big data processing.} Apache Spark is a distributed engine for large-scale data processing. We use it for all data steps, because the score data contain about 9.6 million candidates.
 
 Our work differs from the studies above in three ways: it uses only public external data, it works on the rank scale instead of the raw score, and it outputs a calibrated probability instead of a single cutoff value.
 
@@ -475,36 +475,7 @@ Future work includes: a linear model for year-level features (exam difficulty, n
 \section*{Acknowledgments}
 The authors thank MSc. Nguyễn Hồ Duy Trí for his guidance during this project.
 
-% References are placeholders. Replace each entry with the real source.
-\begin{thebibliography}{9}
-
-\bibitem{ref1}
-[Author(s)], ``[Title of a study on admission prediction with machine learning],'' \textit{[Journal or conference]}, vol.~[x], no.~[x], pp.~[x--x], [year].
-
-\bibitem{ref2}
-[Author(s)], ``[Title of a study on admission prediction that uses quota and application data],'' \textit{[Journal or conference]}, [year].
-
-\bibitem{ref3}
-[Author(s)], ``[Title of a study on university admission in Vietnam],'' \textit{[Journal or conference]}, [year].
-
-\bibitem{ref4}
-[Author(s)], ``[Title of a study on cutoff score prediction in Vietnam],'' \textit{[Journal or conference]}, [year].
-
-\bibitem{ref5}
-[Author(s)], ``[LightGBM paper],'' in \textit{[Conference]}, [year], pp.~[x--x].
-
-\bibitem{ref6}
-[Author(s)], ``[Quantile regression paper],'' \textit{[Journal]}, vol.~[x], pp.~[x--x], [year].
-
-\bibitem{ref7}
-[Author(s)], ``[Conformalized quantile regression paper],'' in \textit{[Conference]}, [year].
-
-\bibitem{ref8}
-[Author(s)], ``[Paper on nowcasting with Google Trends],'' \textit{[Journal]}, [year].
-
-\bibitem{ref9}
-[Author(s)], ``[Apache Spark paper],'' \textit{[Journal or conference]}, [year].
-
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{../references}
 
 \end{document}

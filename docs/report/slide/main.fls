@@ -1,6 +1,6 @@
 PWD D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide
 INPUT C:\Users\Admin\AppData\Local\MiKTeX\miktex\data\le\xetex\xelatex.fmt
-INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\main.tex
+INPUT d:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\main.tex
 OUTPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\main.log
 INPUT C:\Users\Admin\AppData\Local\Programs\MiKTeX\tex\latex\beamer\beamer.cls
 INPUT C:\Users\Admin\AppData\Local\Programs\MiKTeX\tex\latex\beamer\beamer.cls
@@ -423,9 +423,6 @@ INPUT C:\Users\Admin\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmr6.tfm
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
-INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
-INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
-INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT C:\Users\Admin\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\cmextra\cmex7.tfm
 INPUT C:\Users\Admin\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\cmextra\cmex7.tfm
 INPUT C:\Users\Admin\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
@@ -555,6 +552,12 @@ INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
+INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
+INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
+INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
+INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\main.bbl
+INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\main.bbl
+INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\main.bbl
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
 INPUT D:\UNIDOCS\IS405.R11-Big-Data\docs\report\slide\images\Background.pdf
