@@ -276,14 +276,18 @@ sau năm dự báo. Dùng chúng làm đặc trưng sẽ rò rỉ thông tin tư
 md(r"""
 ## 5. Kiểm nghiệm từng đặc trưng
 
-Ba phép đo cho **mọi** đặc trưng trong bể 38 ứng viên, trên năm phát triển:
+Bốn phép đo cho **mọi** đặc trưng trong bể 38 ứng viên, trên năm phát triển:
 
 1. **Mô tả:** tỷ lệ khuyết; tương quan Spearman với nhãn và với phần nhãn chưa được quán tính giải thích
    (`cutoff_rank − prog_prior`).
-2. **Thêm một (add-one):** mô hình nền {`prog_prior`} cộng thêm đặc trưng; mức giảm RMSE ngoài mẫu.
-   Đo **tín hiệu riêng** của đặc trưng so với quán tính. Với `prog_prior`, nền là mô hình rỗng: lag-1 cộng mức thay đổi
-   trung bình của các năm học.
+2. **Thêm một (add-one):** mô hình chỉ có đặc trưng đó, so với **mô hình rỗng** (lag-1 cộng mức thay đổi trung bình của các
+   năm học); mức giảm RMSE ngoài mẫu. Đo **tín hiệu riêng** của đặc trưng so với quán tính.
 3. **Bỏ một (drop-one):** mô hình với toàn bộ bể, bỏ đặc trưng đó; mức tăng RMSE. Đo **đóng góp không thay thế được**.
+4. **Bỏ một theo nhóm:** gom các đặc trưng có |Spearman| > 0,9 thành nhóm và bỏ cả nhóm một lần, vì khi bỏ từng đặc trưng thì
+   đặc trưng trùng với nó bù lại và mức tăng RMSE bị che.
+
+**Vai trò của kết luận** (đặc tả D20): các nhãn ở đây chỉ mô tả từng đặc trưng. Chúng **không** lọc ứng viên: bước chọn tiến
+dần ở `model-training.ipynb` thử cả 38 đặc trưng, bắt đầu từ mô hình rỗng.
 
 **Mục tiêu học** (đặc tả D19): mọi mô hình học phần thay đổi so với lag-1, `cutoff_rank − prog_prior`, và dự báo
 `prog_prior` + phần thay đổi. Mô hình rỗng chính là lag-1, nên mỗi mức giảm RMSE đo đúng phần cải thiện so với lag-1.
@@ -297,11 +301,11 @@ có tác dụng cỡ 0,001 RMSE, dao động này làm kết luận đổi khi d
 không đo được dao động đó. Ô ngay dưới đo trực tiếp độ dao động giữa các seed.
 """)
 code(r"""
-# Độ dao động do seed: RMSE của từng mô hình đơn lẻ so với RMSE của trung bình 5 seed, cho nền và toàn bể.
+# Độ dao động do seed: RMSE của từng mô hình đơn lẻ so với RMSE của trung bình 5 seed, cho {prog_prior} và toàn bể.
 frame = train_view.reset_index(drop=True)
 in_dev = frame.score_year.isin(DEV)
 seed_check = []
-for label, feats in (("nền", ["prog_prior"]), ("toàn bể", P.ALL_FEATURES)):
+for label, feats in (("{prog_prior}", ["prog_prior"]), ("toàn bể", P.ALL_FEATURES)):
     ensemble = P.rmse(frame.cutoff_rank[in_dev], P.expanding_oof(frame, feats, PARAMS, DEV)[in_dev])
     per_seed = []
     for seed in tuple(P.SEEDS):
@@ -327,25 +331,18 @@ def oof(features):
     return cache[key]
 started = time.perf_counter()
 # Mô hình rỗng của mục tiêu "thay đổi so với lag-1": lag-1 + mức thay đổi trung bình của các năm học.
-change = data.cutoff_rank - data.prog_prior
-const = pd.Series([prior + change[data.score_year < yr].mean()
-                   for yr, prior in zip(data.loc[dev, "score_year"], data.loc[dev, "prog_prior"])], index=y.index).clip(0, 1)
-BASE = ["prog_prior"]
+const = oof([])
 results = []
 full = oof(P.ALL_FEATURES)
 for name in P.ALL_FEATURES:
-    if name == "prog_prior":
-        before, after = const, oof(["prog_prior"])
-    else:
-        before, after = oof(BASE), oof(BASE + [name])
-    add = P.cluster_bootstrap_gain(y, before, after, clusters, REPS, SEED)
+    add = P.cluster_bootstrap_gain(y, const, oof([name]), clusters, REPS, SEED)
     drop = P.cluster_bootstrap_gain(y, oof([f for f in P.ALL_FEATURES if f != name]), full, clusters, REPS, SEED)
     results.append({"feature": name, "add_gain": add["gain"], "add_ci_low": add["ci_low"], "add_ci_high": add["ci_high"],
                     "drop_gain": drop["gain"], "drop_ci_low": drop["ci_low"], "drop_ci_high": drop["ci_high"]})
 tests = pd.DataFrame(results).set_index("feature")
 print(f"Số mô hình đã huấn luyện: {len(cache) * len(DEV) * len(P.SEEDS)} ({len(P.SEEDS)} seed mỗi lần) | thời gian: {time.perf_counter() - started:.0f} s")
 print(f"RMSE ngoài mẫu (năm phát triển): lag-1 {P.rmse(y, data.loc[dev, 'prog_prior']):.5f} | mô hình rỗng {P.rmse(y, const):.5f} | "
-      f"nền {P.rmse(y, oof(BASE)):.5f} | toàn bộ bể {P.rmse(y, full):.5f}")
+      f"toàn bộ bể {P.rmse(y, full):.5f}")
 """)
 code(r"""
 desc = []
@@ -380,6 +377,26 @@ corr = train_view[P.ALL_FEATURES].corr(method="spearman")
 pairs = corr.where(np.triu(np.ones(corr.shape, dtype=bool), 1)).stack()
 print("Các cặp đặc trưng có |Spearman| > 0,9:")
 print(pairs[pairs.abs() > 0.9].round(3).sort_values(ascending=False).to_string())
+
+# Bỏ một theo nhóm: nhóm = thành phần liên thông của đồ thị nối hai đặc trưng có |Spearman| > 0,9.
+group_of = {f: f for f in P.ALL_FEATURES}
+def root(f):
+    while group_of[f] != f:
+        f = group_of[f]
+    return f
+for a, b in pairs[pairs.abs() > 0.9].index:
+    group_of[root(a)] = root(b)
+groups = {}
+for f in P.ALL_FEATURES:
+    groups.setdefault(root(f), []).append(f)
+group_tests = []
+for members in (g for g in groups.values() if len(g) > 1):
+    drop = P.cluster_bootstrap_gain(y, oof([f for f in P.ALL_FEATURES if f not in members]), full, clusters, REPS, SEED)
+    single = table.loc[members, "drop_gain"]
+    group_tests.append({"nhóm": members, "drop_gain nhóm": drop["gain"], "ci_low": drop["ci_low"], "ci_high": drop["ci_high"],
+                        "drop_gain từng đặc trưng (lớn nhất)": float(single.max())})
+group_tests = pd.DataFrame(group_tests)
+display(group_tests.round(5))
 """)
 
 # ------------------------------------------------------------------ 6. quyết định dữ liệu
@@ -441,7 +458,8 @@ summary = {
                        "non_leader_peak_median": float(others.median()), "non_leader_peak_le_5": float((others <= 5).mean())},
     "pacf": pacf.round(4).to_dict("records"), "persistence": persist.to_dict("records"),
     "rmse_dev": {"lag1": P.rmse(y, data.loc[dev, "prog_prior"]), "null_model": P.rmse(y, const),
-                 "base": P.rmse(y, oof(BASE)), "full_pool": P.rmse(y, full)},
+                 "full_pool": P.rmse(y, full)},
+    "group_drop": group_tests.to_dict("records"),
     "weighted_subject_test": weighted_test,
     "seed_check": seed_check.to_dict("records"),
     "features": table.reset_index().replace({np.nan: None}).to_dict("records"),

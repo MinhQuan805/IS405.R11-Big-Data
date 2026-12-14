@@ -38,13 +38,27 @@
 \usepackage{colortbl}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,decorations.pathreplacing,patterns}
 \usepackage{multicol}
 \usepackage{array}
+\usepackage{ragged2e}
+\usepackage{etoolbox}
+% Căn đều hai bên mọi đoạn văn (Beamer mặc định căn trái): thân khung, danh sách, khối, cột.
+\apptocmd{\frame}{}{\justifying}{}
+\addtobeamertemplate{itemize/enumerate body begin}{}{\justifying}
+\addtobeamertemplate{itemize/enumerate subbody begin}{}{\justifying}
+\addtobeamertemplate{block begin}{}{\justifying}
+\addtobeamertemplate{block alerted begin}{}{\justifying}
+\addtobeamertemplate{block example begin}{}{\justifying}
+\AtBeginEnvironment{column}{\justifying}
 
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\good}[1]{\textcolor{GoodGreen}{\textbf{#1}}}
 \newcommand{\bad}[1]{\textcolor{BadRed}{\textbf{#1}}}
+\newcommand{\klR}{\good{Đóng góp riêng}}
+\newcommand{\klT}{\textcolor{MainColor}{\textbf{Trùng lặp}}}
+\newcommand{\klH}{\bad{Gây hại}}
+\newcommand{\klK}{\textcolor{TextSoft}{Không đo được}}
 
 \newfontfamily\blackfont{Roboto-Black.otf}
 \newcommand{\textblack}[1]{{\blackfont #1}}
@@ -76,7 +90,7 @@ Võ Minh Quân -- 24521459}
 {
   \begin{frame}
     \frametitle{Nội dung}
-    \tableofcontents[currentsection]
+    \begin{columns}[T]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={1-4}]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={5-8}]\end{columns}
   \end{frame}
 }
 %------------------------------------------------------------
@@ -94,20 +108,21 @@ Võ Minh Quân -- 24521459}
 
 \begin{frame}
 \frametitle{Nội dung}
-\tableofcontents
+\begin{columns}[T]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={1-4}]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={5-8}]\end{columns}
 \end{frame}
 
 %=========================================================
 \section{Giới thiệu}
 %=========================================================
 
+\subsection{Khoảng trống nghiên cứu}
 \begin{frame}
-\frametitle{Khoảng trống của các nghiên cứu hiện có}
+\frametitle{Khoảng trống nghiên cứu}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
-\begin{block}{1. Phụ thuộc dữ liệu nội bộ của nhà trường}
+\begin{block}{1. Phụ thuộc dữ liệu nội bộ các trường}
 \begin{itemize}
-  \item Mô hình dựa nhiều vào yếu tố phía trường: \textbf{chỉ tiêu tuyển sinh}, \textbf{số hồ sơ đăng ký} \cite{phung2026,sharma2026}.
+  \item Mô hình dựa nhiều vào yếu tố phía trường: \textbf{chỉ tiêu tuyển sinh}, \textbf{số hồ sơ đăng ký}, hồ sơ ứng viên nội bộ.
   \item Đây là dữ liệu nội bộ, thường \textbf{không công khai}.
   \item[$\Rightarrow$] Người dùng bên ngoài (thí sinh, phụ huynh, giáo viên) \textbf{khó áp dụng} trong thực tế.
 \end{itemize}
@@ -125,6 +140,7 @@ Võ Minh Quân -- 24521459}
 \end{columns}
 \end{frame}
 
+\subsection{Hướng tiếp cận}
 \begin{frame}
 \frametitle{Hướng tiếp cận: dữ liệu công khai, bối cảnh Việt Nam}
 \centering
@@ -141,36 +157,47 @@ Võ Minh Quân -- 24521459}
 \draw[arr] (A.south) -- (M); \draw[arr] (B.south) -- (M); \draw[arr] (C.south) -- (M);
 \end{tikzpicture}
 
-\vspace{0.3cm}
-\raggedright
+\vspace{0.1cm}
+\justifying
+\textbf{Khác biệt của đề tài:}
 \begin{itemize}\small
-  \item Cả ba nguồn đều \textbf{công khai}, ai cũng thu thập được: không cần chỉ tiêu hay số hồ sơ của trường.
-  \item Xét riêng phương thức điểm thi THPT, theo từng tổ hợp, trên rank để thích nghi với biến động hằng năm.
+  \item Chỉ dùng dữ liệu công khai bên ngoài nhà trường.
+  \item Làm việc trên thang phân vị thay vì điểm thô
+  \item Cho ra xác suất đã hiệu chỉnh thay vì một con số điểm chuẩn.
 \end{itemize}
-\vspace{0.15cm}
-\textbf{Khác biệt của đề tài:} chỉ dùng dữ liệu công khai bên ngoài nhà trường; làm việc trên thang phân vị thay vì điểm thô; cho ra xác suất đã hiệu chỉnh thay vì một con số điểm chuẩn.
 \end{frame}
 
+\subsection{Mục tiêu}
 \begin{frame}
-\frametitle{Mục tiêu và phạm vi}
-\textbf{Mục tiêu:} ước lượng \textbf{xác suất trúng tuyển} của một thí sinh vào một chương trình đào tạo, tại thời điểm sau khi có điểm thi và trước khi có điểm chuẩn.
+\frametitle{Mục tiêu}
+Ước lượng \textbf{xác suất trúng tuyển} của một thí sinh vào một chương trình đào tạo, tại thời điểm sau khi có điểm thi và trước khi có điểm chuẩn.
 \begin{enumerate}
   \item Đưa điểm chuẩn về \textbf{rank} để so sánh được giữa các năm.
-  \item Dự báo một \textbf{phân phối} của điểm chuẩn, không chỉ một con số.
-  \item Mọi lựa chọn (đặc trưng, siêu tham số, phân phối) đều quyết định bằng \textbf{kiểm định ngoài mẫu theo thời gian}.
+  \item Dự báo một \textbf{phân phối xác suất} của điểm chuẩn, không chỉ một con số.
+  \item Chia theo năm thành 3 vai trò:
+\begin{itemize}
+  \item \textbf{Train} (\textit{từ 2016}): Mọi năm trước năm cần dự báo, dùng cho model học.
+  \item \textbf{Validation} (\textit{2019--2023}): So sánh, lựa chọn đặc trưng, siêu tham số, phân phối.
+  \item \textbf{Test (holdout)} (\textit{2024--2025}): Đánh giá một lần, chỉ để báo cáo.
+\end{itemize}
+\textbf{Cửa sổ mở rộng} (\textit{expanding window}): Đầu cố định 2016, cuối lùi dần theo năm
+(\textit{train 16--21 → val 22, train 16--22 → val 23,...}).
 \end{enumerate}
-\vspace{0.2cm}
-\textbf{Phạm vi:}
+\end{frame}
+
+\subsection{Phạm vi}
+\begin{frame}
+\frametitle{Phạm vi}
 \begin{itemize}
   \item Phương thức \textbf{xét điểm thi THPT}, trường loại hình \textbf{Đại học}, điểm chuẩn thang 30, không có môn nhân hệ số.
-  \item \textbf{Dữ liệu:} năm 2016--2025. Năm 2016--2017 chỉ dùng \textbf{làm đặc trưng trễ} (lag); do mô hình cần \textbf{ít nhất 2 năm lịch sử}, năm huấn luyện bắt đầu từ \textbf{2018}.
+  \item \textbf{Dữ liệu:} Năm 2016--2025. Năm 2016--2017 chỉ dùng \textbf{làm đặc trưng trễ} (lag); do mô hình cần \textbf{ít nhất 2 năm lịch sử}, năm huấn luyện bắt đầu từ \textbf{2018}.
   \item Tám tổ hợp: A00, A01, A02, B00, C00, C01, D01, D07.
   \item Chỉ dự báo chương trình có điểm chuẩn năm trước và ít nhất 2 năm lịch sử.
 \end{itemize}
 \end{frame}
 
 %=========================================================
-\section{Định nghĩa bài toán}
+\section{Phát biểu bài toán}
 %=========================================================
 
 \begin{frame}
@@ -180,18 +207,14 @@ Thí sinh đỗ khi điểm của mình không thấp hơn điểm chuẩn:
 \text{probability}_{\text{student},\text{program},\text{year}} =
 \mathbb{P}\left(\text{score}_{\text{student},\text{block},\text{year}} \ge \text{cutoff}_{\text{program},\text{year}}\right)
 \]
-\begin{itemize}\small
-  \item Điểm thí sinh \textbf{đã biết}; điểm chuẩn \textbf{chưa biết}. Xác suất đến hoàn toàn từ độ bất định của điểm chuẩn.
-  \item Bài toán được giải trên \textbf{rank}: “điểm chuẩn ở mức top bao nhiêu phần trăm thí sinh của tổ hợp”.
-  \item Một chương trình thường lấy “top bao nhiêu phần trăm” khá ổn định qua các năm.
-\end{itemize}
-\vspace{-0.1cm}
-\begin{block}{Chỉ dùng thông tin có trong tay vào tháng 7}
+\small{Trong đó, $\text{score}_{\text{student},\text{block},\text{year}}$ đã biết.}
+\vspace{0.5cm}
+\begin{block}{Chỉ dùng thông tin có được vào tháng 7}
 \small
 \begin{tabular}{ll}
-Điểm chuẩn & mọi năm $\le \text{year}-1$\\
-Phổ điểm & năm $\text{year}$ nếu đã công bố; nếu chưa, phổ điểm mới nhất\\
-Google Trends & tháng 1--6 năm $\text{year}$ và các năm trước\\
+Điểm chuẩn & Mọi năm $\le \text{year}-1$\\
+Phổ điểm thi & Năm $\text{year}$ nếu đã công bố; nếu chưa, dùng phổ điểm thi mới nhất\\
+Google Trends & Tháng 1--6 năm $\text{year}$ và các năm trước\\
 \end{tabular}
 
 \vspace{0.1cm}
@@ -200,7 +223,7 @@ Không dùng đề án tuyển sinh năm $\text{year}$ (tránh \textbf{rò rỉ 
 \end{frame}
 
 \begin{frame}
-\frametitle{Rank: từ phổ điểm đến nhãn}
+\frametitle{Định nghĩa của rank và biến mục tiêu}
 \small
 Trên $\text{total\_candidates}_{\text{block},\text{year}}$ thí sinh có đủ ba môn của tổ hợp:
 \[
@@ -210,20 +233,15 @@ Trên $\text{total\_candidates}_{\text{block},\text{year}}$ thí sinh có đủ 
 &= 1 - \widehat{\text{CDF}}_{\text{block},\text{year}}(\text{score\_value}^-)
 \end{aligned}
 \]
-\begin{itemize}
-  \item $\text{rank}(24) = 0{,}12$: mức 24 điểm là \textbf{top 12\%}.
-  \item Dùng \textbf{giới hạn trái}: thí sinh có đúng bằng điểm chuẩn vẫn đỗ. Điểm thi rời rạc nên sai khác này không nhỏ.
-\end{itemize}
 \textbf{Biến mục tiêu} là trung bình $\text{rank}$ trên mọi cặp (dòng điểm chuẩn, tổ hợp):
 \[
 \text{cutoff\_rank}_{\text{program},\text{year}} = \frac{1}{|\text{CutoffPairs}|}
 \sum_{(\text{cutoff\_row},\,\text{block})} \text{rank}_{\text{block},\text{year}}(\text{cutoff}_{\text{cutoff\_row}})
 \]
-{\small \textit{Minh họa:} 24 điểm, xét A00 (top 10\%) và A01 (top 14\%) $\Rightarrow \text{cutoff\_rank} = (0{,}10+0{,}14)/2 = 0{,}12$.}
 \end{frame}
 
 %=========================================================
-\section{Kiến trúc và dữ liệu}
+\section{Kiến trúc hệ thống}
 %=========================================================
 
 \begin{frame}
@@ -231,27 +249,54 @@ Trên $\text{total\_candidates}_{\text{block},\text{year}}$ thí sinh có đủ 
 \centering
 \begin{tikzpicture}[
   mod/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.8pt,
-              minimum height=1.05cm, text width=2.2cm, align=center, font=\scriptsize},
+              minimum height=0.95cm, align=center, font=\footnotesize, inner sep=3pt},
   store/.style={draw=TextSoft, fill=white, cylinder, shape border rotate=90, aspect=0.18,
-                minimum height=0.95cm, text width=1.75cm, align=center, font=\scriptsize},
+                minimum height=0.9cm, align=center, font=\footnotesize, inner sep=3pt},
   arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, draw=TextSoft},
-  node distance=0.32cm]
+  lbl/.style={font=\scriptsize, text=TextSoft},
+  node distance=0.3cm]
 \node[mod]   (F) {\textbf{Fetcher}\\thu thập};
 \node[store, right=of F] (R) {\code{data-raw/}};
-\node[mod,   right=of R] (C) {\textbf{Cleaner}\\Spark: làm sạch};
+\node[mod,   right=of R] (C) {\textbf{Cleaner}\\Spark};
 \node[store, right=of C] (S) {Silver};
 \node[mod,   right=of S] (M) {\textbf{Modeler}\\Spark + LightGBM};
+\node[store, right=of M] (REL) {Release};
+\node[mod,   right=of REL] (BE) {\textbf{Web} $\cdot$ NodeJS};
 \node[store, below=0.6cm of M] (G) {Gold};
-\node[store, right=of M] (REL) {Bản phát hành};
-\node[mod,   below=0.6cm of REL] (BE) {\textbf{BE}: API\\\textbf{FE}: web};
 \draw[arr] (F) -- (R); \draw[arr] (R) -- (C); \draw[arr] (C) -- (S);
-\draw[arr] (S) -- (M); \draw[arr] (M) -- (G); \draw[arr] (M) -- (REL);
-\draw[arr] (REL) -- (BE);
+\draw[arr] (S) -- (M); \draw[arr] (M) -- (REL); \draw[arr] (REL) -- (BE);
+\draw[arr] ([xshift=-2.5mm]M.south) -- node[lbl, left] {ghi} ([xshift=-2.5mm]G.north);
+\draw[arr] ([xshift=2.5mm]G.north) -- node[lbl, right] {huấn luyện} ([xshift=2.5mm]M.south);
 \end{tikzpicture}
+
+\vspace{0.15cm}
+\scriptsize
+\begin{tabular}{p{2.3cm}p{6.2cm}p{3.6cm}}
+\toprule
+Tầng & Ý nghĩa, vai trò & Ghi bởi $\to$ đọc bởi\\
+\midrule
+\code{data-raw/} & Đúng như lúc thu thập, kể cả lỗi; nguồn gốc để lần ngược mọi con số & Fetcher $\to$ Cleaner\\
+Silver & Đã sửa lỗi, đánh dấu dòng không hợp lệ; vẫn chi tiết từng dòng & Cleaner $\to$ Modeler\\
+Gold & Mỗi dòng là một chương trình-năm, đủ nhãn và đặc trưng; ghi đè mỗi lần chạy & Modeler $\to$ huấn luyện\\
+Release\newline(\textit{Bản phát hành}) & Mô hình, dự báo năm 2026, lịch sử dự báo, metadata, checksum; bất biến, có phiên bản & Modeler $\to$ BE\\
+\bottomrule
+\end{tabular}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Nguồn dữ liệu và trách nhiệm của các module}
+\textbf{Nguồn dữ liệu:}
+\begin{itemize}
+  \item \textbf{Phổ điểm}: Điểm từng thí sinh 2016--2025 (chương trình 2006 và 2018).
+  \item \textbf{Điểm chuẩn}: Dòng điểm chuẩn mọi phương thức, 2010--2026.
+  \item \textbf{Google Trends}: 879 truy vấn, vùng VN, chuỗi tháng 2004-01 đến 2026-10.
+  \item Danh mục 506 ngành và 279 tổ hợp (\textit{theo định nghĩa của kênh Tuyensinh247}).
+\end{itemize}
 
 \vspace{0.3cm}
 \footnotesize
-\begin{tabular}{p{1.6cm}p{6.2cm}p{4.6cm}}
+\begin{tabular}{p{1.9cm}p{6.6cm}p{3.6cm}}
 \toprule
 Module & Trách nhiệm & Không làm\\
 \midrule
@@ -266,31 +311,7 @@ BE, FE & Nạp bản phát hành; tra phân vị; tính xác suất; giao diện
 \end{frame}
 
 \begin{frame}
-\frametitle{Nguồn dữ liệu và các tầng dữ liệu}
-\begin{columns}[T]
-\begin{column}{0.5\textwidth}
-\textbf{Ba nguồn công khai}
-\begin{itemize}
-  \item \textbf{Phổ điểm}: điểm từng thí sinh 2016--2025 (chương trình 2006 và 2018).
-  \item \textbf{Điểm chuẩn}: dòng điểm chuẩn mọi phương thức, 2010--2026.
-  \item \textbf{Google Trends}: 879 truy vấn, vùng VN, chuỗi tháng 2004-01 đến 2026-10.
-\end{itemize}
-Kèm danh mục 506 ngành và 279 tổ hợp.
-\end{column}
-\begin{column}{0.46\textwidth}
-\textbf{Ba tầng}
-\begin{itemize}
-  \item \textbf{Thô} (\code{data-raw/}): đúng như lúc thu thập, kể cả lỗi.
-  \item \textbf{Silver}: đã sửa lỗi và đánh dấu dòng không hợp lệ, vẫn chi tiết từng dòng.
-  \item \textbf{Gold}: mỗi dòng là một chương trình-năm, đủ nhãn và đặc trưng.
-\end{itemize}
-Tách tầng giúp lần ngược một con số ở Gold về Silver rồi về dữ liệu thô.
-\end{column}
-\end{columns}
-\end{frame}
-
-\begin{frame}
-\frametitle{Cleaner: giữ mọi dòng, đánh dấu dòng không hợp lệ}
+\frametitle{Cleaner -- Bộ làm sạch dữ liệu}
 \begin{columns}[T]
 \begin{column}{0.47\textwidth}
 \textbf{Điểm thi từng thí sinh}
@@ -332,7 +353,7 @@ hợp lệ & \textbf{131.716}\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Modeler: áp phạm vi bài toán}
+\frametitle{Modeler -- Lọc trước dữ liệu để sẵn sàng training}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
 \textbf{Lọc dòng điểm chuẩn} (\code{scope\_reason})
@@ -356,7 +377,7 @@ Có môn nhân hệ số & 608\\
 \end{tabular}
 \end{column}
 \begin{column}{0.46\textwidth}
-\textbf{Lọc chương trình-năm} (\code{history\_scope})
+\textbf{Lọc chương~trình~--~năm} (\code{history\_scope})
 \begin{itemize}\small
   \item Phải có nhãn năm $\text{year}-1$.
   \item Phải có ít nhất \textbf{2 năm} nhãn trước $\text{year}$: một năm chỉ cho biết một mức, chưa cho biết chương trình dao động thế nào.
@@ -372,120 +393,738 @@ Có môn nhân hệ số & 608\\
 \end{frame}
 
 %=========================================================
-\section{Đặc trưng và kiểm nghiệm}
+\section{Phân tích đặc trưng}
 %=========================================================
 
 \begin{frame}
-\frametitle{Đặc điểm dữ liệu dẫn tới thiết kế đặc trưng}
+\frametitle{Phương pháp kiểm nghiệm (1/8)}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.8pt,
+             minimum height=1.25cm, text width=2.2cm, align=center, font=\small, inner sep=3pt},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, draw=TextSoft},
+  node distance=0.45cm]
+\node[st] (a) {Đặc điểm dữ liệu};
+\node[st, right=of a] (b) {Giả thuyết với 38 đặc trưng};
+\node[st, right=of b] (d) {Kiểm nghiệm từng đặc trưng};
+\node[st, right=of d] (e) {Kết luận mô tả (4 loại)};
+\node[st, right=of e, fill=GoodGreen!12, draw=GoodGreen] (f) {Cả 38 đặc trưng $\to$ chọn tiến dần};
+\foreach \x/\y in {a/b,b/d,d/e,e/f} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+
+\vspace{0.5cm}
+\justifying
+\begin{itemize}\small\setlength{\itemsep}{0.6em}
+  \item \textbf{Cửa sổ mở rộng theo năm}: Dự báo năm $\text{year}$ bằng mô hình chỉ học từ các năm trước; chấm trên năm phát triển 2019--2023 (14.000 chương trình-năm).
+  \item \textbf{Mục tiêu học}: Phần thay đổi $\text{cutoff\_rank}_\text{year} - \text{prog\_prior}$, với $\text{prog\_prior} = \text{cutoff\_rank}_{\text{year}-1}$ (lag-1).
+  \item \textbf{Kết quả dự báo = trung bình dự báo của 5 LightGBM} khác seed, tham số cố định, rồi mới tính sai số.
+\end{itemize}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm (2/8): Tổng quan}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.7pt,
+             minimum height=1.35cm, text width=2.05cm, align=center, font=\footnotesize, inner sep=3pt},
+  pr/.style={st, text width=3.3cm, minimum height=0.95cm},
+  arr/.style={-{Stealth[length=1.6mm]}, line width=0.7pt, draw=TextSoft},
+  node distance=0.35cm]
+\node[st] (train) {Huấn luyện \textbf{1 lần}\\ 5 năm $\times$ 5 seed};
+\node[pr, anchor=east] (add) at ([xshift=-0.55cm, yshift=0.62cm]train.west) {\textbf{Thêm một}\\ rỗng \& chỉ $f$};
+\node[pr, anchor=east] (drop) at ([xshift=-0.55cm, yshift=-0.62cm]train.west) {\textbf{Bỏ một}\\ toàn bể $- f$ \& toàn bể};
+\node[st, right=of train] (pred) {Dự báo};
+\node[st, right=of pred] (boot) {Bootstrap \textbf{cụm trường} $\times$ 500};
+\node[st, right=of boot, fill=GoodGreen!12, draw=GoodGreen] (res) {gain\\ $+$ CI 95\%};
+\draw[arr] (add.east) -- ++(0.25,0) |- (train.west);
+\draw[arr] (drop.east) -- ++(0.25,0) |- (train.west);
+\foreach \x/\y in {train/pred,pred/boot,boot/res} \draw[arr] (\x) -- (\y);
+\foreach \n/\l in {add/B1,train/B2,pred/B3,boot/B4} \node[font=\scriptsize\bfseries, text=MainColor, above=2pt of \n] {\l};
+\end{tikzpicture}
+
+\vspace{0.4cm}
+\raggedright
+\begin{itemize}\small\setlength{\itemsep}{0.45em}
+  \item \textbf{Thêm một}: gain $= \text{RMSE}(\text{rỗng}) - \text{RMSE}(\text{chỉ } f)$. Mô hình rỗng: lag-1 cộng mức thay đổi trung bình.\\ Dùng riêng $f$ có giúp không?
+  \item \textbf{Bỏ một}: gain $= \text{RMSE}(\text{toàn bể} - f) - \text{RMSE}(\text{toàn bể})$.\\ Đã có mọi đặc trưng khác, bỏ $f$ có tệ đi không?
+  \item \textbf{Gain $> 0$: có ích.} Bốn bước B1--B4 được giải thích ở các slide sau, với ví dụ $f$ = \code{block\_population\_ratio}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm (3/8): B1 -- Chọn cặp mô hình}
+\begin{columns}[T]
+\begin{column}{0.6\textwidth}
+\centering
+\begin{tikzpicture}[
+  chip/.style={draw=MainColor, fill=MainColor!15, rounded corners=1.5pt, font=\scriptsize\ttfamily, inner sep=2pt, minimum height=0.42cm},
+  fchip/.style={chip, draw=GoodGreen, fill=GoodGreen!25},
+  sq/.style={draw=MainColor, fill=MainColor!20, minimum size=0.12cm, inner sep=0pt, line width=0.4pt},
+  lab/.style={font=\scriptsize, anchor=east, text=TextSoft}]
+\node[font=\small\bfseries, anchor=west, text=MainColor] at (-2.2,0) {Thêm một};
+\node[lab] at (0,-0.55) {A = rỗng};
+\node[font=\scriptsize, text=TextSoft, anchor=west] at (0.1,-0.55) {(không đặc trưng)};
+\node[lab] at (0,-1.1) {B = chỉ $f$};
+\node[fchip, anchor=west] at (0.1,-1.1) {block\_population\_ratio};
+\node[font=\small\bfseries, anchor=west, text=MainColor] at (-2.2,-1.85) {Bỏ một};
+\node[lab] at (0,-2.4) {A = toàn bể $- f$};
+\foreach \i in {0,...,36} \node[sq] at (0.2+\i*0.145,-2.4) {};
+\node[sq, draw=GoodGreen, dashed, fill=white] at (0.2+37*0.145,-2.4) {};
+\node[lab] at (0,-2.95) {B = toàn bể};
+\foreach \i in {0,...,36} \node[sq] at (0.2+\i*0.145,-2.95) {};
+\node[sq, draw=GoodGreen, fill=GoodGreen!70] at (0.2+37*0.145,-2.95) {};
+\node[font=\tiny, text=TextSoft, anchor=north west] at (0.1,-3.15) {mỗi ô vuông là một đặc trưng (38 ô); ô xanh là $f$};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.38\textwidth}
+\raggedright
+\begin{itemize}\small\setlength{\itemsep}{0.45em}
+  \item Mỗi cặp A, B \textbf{chỉ khác nhau đúng một} đặc trưng $f$, nên chênh lệch sai số là tác dụng của $f$.
+  \item \textbf{Thêm một}: $f$ có thông tin mà lag-1 chưa có không?
+  \item \textbf{Bỏ một}: $f$ có thông tin mà 37 đặc trưng kia chưa có không?
+  \item Ví dụ $f$ = \code{block\_population\_ratio} (số thí sinh của tổ hợp tăng hay giảm so với năm trước), dùng xuyên suốt B1--B4.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm (4/8): B2 -- Cửa sổ mở rộng}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\centering
+\begin{tikzpicture}[cell/.style={minimum width=0.6cm, minimum height=0.36cm, inner sep=0pt, draw=white},
+  tr/.style={fill=MainColor!40}, pr/.style={fill=GoodGreen!70}, ho/.style={pattern=north east lines, pattern color=TextSoft!50, draw=TextSoft!30}, no/.style={fill=TextSoft!8}]
+\node[font=\tiny, text=TextSoft] at (0.330,0.3) {2018};
+\node[font=\tiny, text=TextSoft] at (0.990,0.3) {2019};
+\node[font=\tiny, text=TextSoft] at (1.650,0.3) {2020};
+\node[font=\tiny, text=TextSoft] at (2.310,0.3) {2021};
+\node[font=\tiny, text=TextSoft] at (2.970,0.3) {2022};
+\node[font=\tiny, text=TextSoft] at (3.630,0.3) {2023};
+\node[font=\tiny, text=TextSoft] at (4.290,0.3) {2024};
+\node[font=\tiny, text=TextSoft] at (4.950,0.3) {2025};
+\node[font=\scriptsize, anchor=east] at (-0.08,-0.210) {chấm 2019};
+\node[cell,tr] at (0.330,-0.210) {};
+\node[cell,pr] at (0.990,-0.210) {};
+\node[cell,no] at (1.650,-0.210) {};
+\node[cell,no] at (2.310,-0.210) {};
+\node[cell,no] at (2.970,-0.210) {};
+\node[cell,no] at (3.630,-0.210) {};
+\node[cell,ho] at (4.290,-0.210) {};
+\node[cell,ho] at (4.950,-0.210) {};
+\node[font=\scriptsize, anchor=east] at (-0.08,-0.630) {chấm 2020};
+\node[cell,tr] at (0.330,-0.630) {};
+\node[cell,tr] at (0.990,-0.630) {};
+\node[cell,pr] at (1.650,-0.630) {};
+\node[cell,no] at (2.310,-0.630) {};
+\node[cell,no] at (2.970,-0.630) {};
+\node[cell,no] at (3.630,-0.630) {};
+\node[cell,ho] at (4.290,-0.630) {};
+\node[cell,ho] at (4.950,-0.630) {};
+\node[font=\scriptsize, anchor=east] at (-0.08,-1.050) {chấm 2021};
+\node[cell,tr] at (0.330,-1.050) {};
+\node[cell,tr] at (0.990,-1.050) {};
+\node[cell,tr] at (1.650,-1.050) {};
+\node[cell,pr] at (2.310,-1.050) {};
+\node[cell,no] at (2.970,-1.050) {};
+\node[cell,no] at (3.630,-1.050) {};
+\node[cell,ho] at (4.290,-1.050) {};
+\node[cell,ho] at (4.950,-1.050) {};
+\node[font=\scriptsize, anchor=east] at (-0.08,-1.470) {chấm 2022};
+\node[cell,tr] at (0.330,-1.470) {};
+\node[cell,tr] at (0.990,-1.470) {};
+\node[cell,tr] at (1.650,-1.470) {};
+\node[cell,tr] at (2.310,-1.470) {};
+\node[cell,pr] at (2.970,-1.470) {};
+\node[cell,no] at (3.630,-1.470) {};
+\node[cell,ho] at (4.290,-1.470) {};
+\node[cell,ho] at (4.950,-1.470) {};
+\node[font=\scriptsize, anchor=east] at (-0.08,-1.890) {chấm 2023};
+\node[cell,tr] at (0.330,-1.890) {};
+\node[cell,tr] at (0.990,-1.890) {};
+\node[cell,tr] at (1.650,-1.890) {};
+\node[cell,tr] at (2.310,-1.890) {};
+\node[cell,tr] at (2.970,-1.890) {};
+\node[cell,pr] at (3.630,-1.890) {};
+\node[cell,ho] at (4.290,-1.890) {};
+\node[cell,ho] at (4.950,-1.890) {};
+\node[font=\tiny, text=TextSoft] at (4.620,-2.300) {holdout, không dùng};
+\node[cell,tr] at (0.3,-2.75) {}; \node[font=\tiny, anchor=west] at (0.65,-2.75) {học};
+\node[cell,pr] at (1.7,-2.75) {}; \node[font=\tiny, anchor=west] at (2.05,-2.75) {dự báo, chấm};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.42\textwidth}
+\centering
+{\footnotesize\textbf{Số chương trình-năm được chấm}}\\[0.15cm]
+\begin{tikzpicture}
+\fill[MainColor!55] (0.00,0) rectangle (0.45,1.642);
+\node[font=\tiny, above] at (0.225,1.642) {2.371};
+\node[font=\tiny, below] at (0.225,0) {2019};
+\fill[MainColor!55] (0.62,0) rectangle (1.07,1.764);
+\node[font=\tiny, above] at (0.845,1.764) {2.548};
+\node[font=\tiny, below] at (0.845,0) {2020};
+\fill[MainColor!55] (1.24,0) rectangle (1.69,1.950);
+\node[font=\tiny, above] at (1.465,1.950) {2.816};
+\node[font=\tiny, below] at (1.465,0) {2021};
+\fill[MainColor!55] (1.86,0) rectangle (2.31,2.138);
+\node[font=\tiny, above] at (2.085,2.138) {3.088};
+\node[font=\tiny, below] at (2.085,0) {2022};
+\fill[MainColor!55] (2.48,0) rectangle (2.93,2.200);
+\node[font=\tiny, above] at (2.705,2.200) {3.177};
+\node[font=\tiny, below] at (2.705,0) {2023};
+\end{tikzpicture}\\[0.05cm]
+{\footnotesize Tổng: \textbf{14.000} dòng}
+\end{column}
+\end{columns}
+
+\vspace{0.15cm}
+\raggedright
+\begin{itemize}\small\setlength{\itemsep}{0.3em}
+  \item Mỗi hàng là một lần huấn luyện, chỉ học từ các năm \textbf{trước} năm được chấm. Mỗi mô hình A, B ở B1 đi qua đủ 5 hàng.
+  \item Mỗi lần học: \textbf{5 seed}, lấy trung bình dự báo. Tham số cố định: 400 cây, \texttt{num\_leaves} 15, \texttt{learning\_rate} 0,03.
+\end{itemize}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm (5/8): B3 -- Tính gain}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
-\textbf{Điểm chuẩn: quán tính mạnh, một bậc}
-\begin{itemize}\small
-  \item PACF của nhãn: bậc 1 = \textbf{0,878}; bậc 2 = 0,111; bậc 3 = 0,116.
-  \item Năm ngoái gần như quyết định năm nay $\Rightarrow$ \textbf{lag-1} (“năm nay giống năm ngoái”) là mốc so sánh bắt buộc.
-  \item Điểm chuẩn tập trung ở ngưỡng sàn tròn: 15 điểm là mức phổ biến nhất (7.985 dòng).
-\end{itemize}
+{\footnotesize\textbf{Bảng dự báo} (\textit{minh họa} 4 trong 14.000 dòng)}\\[0.1cm]
+{\scriptsize
+\begin{tabular}{llccc}
+\toprule
+Dòng & Trường & Thật & Dự báo A & Dự báo B\\
+\midrule
+X-2019 & T1 & 0,30 & 0,36 & 0,31\\
+Y-2019 & T1 & 0,12 & 0,10 & 0,11\\
+Z-2021 & T2 & 0,55 & 0,49 & 0,53\\
+W-2023 & T3 & 0,08 & 0,09 & 0,10\\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.25cm}
+\small
+$\text{RMSE} = \sqrt{\text{trung bình}(\text{thật} - \text{dự báo})^2}$ trên mọi dòng.\\[0.1cm]
+$\text{gain} = \text{RMSE}(A) - \text{RMSE}(B)$.\\[0.1cm]
+Gain $> 0$: B sai ít hơn A, tức $f$ \good{có ích}.
 \end{column}
-\begin{column}{0.46\textwidth}
-\textbf{Phổ điểm: điểm gãy cấu trúc 2025}
-\begin{itemize}\small
-  \item Chương trình 2018: thí sinh tự chọn hai môn ngoài Toán và Văn.
-  \item Số thí sinh đủ ba môn 2025/2024: A02 \textbf{0,017}; D07 \textbf{0,077}; D01 0,396.
-  \item Phân vị 2025 được tính trên quần thể khác các năm trước.
-\end{itemize}
+\begin{column}{0.48\textwidth}
+\centering
+{\footnotesize\textbf{Kết quả thật}, $f$ = \code{block\_population\_ratio}}\\[0.2cm]
+\begin{tikzpicture}
+\node[font=\scriptsize\bfseries, anchor=west, text=MainColor] at (-2.3,0.35) {Thêm một: \textcolor{GoodGreen}{gain +0,0104}};
+\fill[MainColor!45] (0,0) rectangle (2.270,-0.32);
+\node[font=\scriptsize, anchor=east] at (-0.05,-0.16) {A = rỗng};
+\node[font=\scriptsize, anchor=west] at (2.320,-0.16) {0,1751};
+\fill[GoodGreen!65] (0,-0.42) rectangle (0.707,-0.74);
+\node[font=\scriptsize, anchor=east] at (-0.05,-0.58) {B = chỉ $f$};
+\node[font=\scriptsize, anchor=west] at (0.757,-0.58) {0,1647};
+
+\node[font=\scriptsize\bfseries, anchor=west, text=MainColor] at (-2.3,-1.05) {Bỏ một: \textcolor{TextSoft}{gain +0,0020}};
+\fill[MainColor!45] (0,-1.4) rectangle (1.483,-1.72);
+\node[font=\scriptsize, anchor=east] at (-0.05,-1.56) {A = toàn bể $-f$};
+\node[font=\scriptsize, anchor=west] at (1.533,-1.56) {0,1699};
+\fill[GoodGreen!65] (0,-1.82) rectangle (1.187,-2.14);
+\node[font=\scriptsize, anchor=east] at (-0.05,-1.98) {B = toàn bể};
+\node[font=\scriptsize, anchor=west] at (1.237,-1.98) {0,1679};
+
+\draw[TextSoft] (0,0.1) -- (0,-2.25); \node[font=\tiny, text=TextSoft, anchor=north] at (0,-2.25) {trục bắt đầu từ 0,16};
+\end{tikzpicture}
+
+\vspace{0.1cm}
+{\footnotesize Cùng một $f$: dùng riêng thì có ích rõ; bỏ khỏi toàn bể thì thay đổi ít (thông tin đã có một phần ở đặc trưng khác).}
 \end{column}
 \end{columns}
-\vspace{0.2cm}
-\begin{block}{Bể ứng viên: 38 đặc trưng}
-\small
-Lịch sử nhãn (\code{prog\_prior}, \code{prog\_lag2}, \ldots) · Dòng điểm chuẩn (\code{cutoff\_floor\_lag1}, \ldots) · Phổ điểm (\code{score\_prior\_delta}, \ldots) · Mặt bằng trường, ngành, nhóm ngành · Google Trends (\code{trend\_*\_yoy})
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm (6/8): B4 -- Bootstrap theo trường}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+{\footnotesize\textbf{Bốc lại theo trường} (\textit{minh họa}, 4 trường)}\\[0.1cm]
+\begin{tikzpicture}[sch/.style={draw=MainColor, rounded corners=2pt, minimum width=0.95cm, minimum height=0.5cm, font=\tiny\bfseries, inner sep=1pt},
+  dot/.style={circle, fill=MainColor!60, minimum size=3pt, inner sep=0pt}]
+\foreach \n/\k [count=\i] in {T1/3,T2/2,T3/4,T4/1} {
+  \node[sch] (s\i) at (\i*1.12,0) {};
+  \node[font=\tiny\bfseries, anchor=south] at (s\i.north) {\n};
+  \foreach \j in {1,...,\k} \node[dot] at ([xshift={(\j-(\k+1)/2)*0.19cm}]s\i.center) {};
+}
+\node[font=\tiny, text=TextSoft, anchor=west] at (0.5,-0.55) {mỗi chấm là một chương trình-năm};
+\foreach \lab/\pick/\gv [count=\r] in {Lần 1/{T1, T1, T3, T4}/0{,}0098, Lần 2/{T2, T3, T3, T3}/0{,}0112, Lần 3/{T1, T2, T2, T4}/0{,}0091} {
+  \node[font=\scriptsize, anchor=west] at (0.4,-0.6-\r*0.42) {\lab: \pick};
+  \node[font=\scriptsize, anchor=east, text=GoodGreen] at (4.95,-0.6-\r*0.42) {gain \gv};
+}
+\node[font=\scriptsize, anchor=west] at (0.4,-2.3) {$\cdots$ lặp 500 lần $\to$ 500 giá trị gain};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.52\textwidth}
+\centering
+{\footnotesize\textbf{Phân bố 500 gain} của \code{block\_population\_ratio}}\\[0.15cm]
+\begin{tikzpicture}
+\draw[->, TextSoft] (0,0) -- (6.4,0) node[right, font=\tiny] {gain};
+\fill[GoodGreen!25] (3.032,0) -- plot[domain=3.032:5.996, samples=40, smooth] (\x,{1.3*exp(-((\x-4.552)^2)/(2*0.756^2))}) -- (5.996,0) -- cycle;
+\draw[GoodGreen, line width=0.8pt] plot[domain=2.889:6.215, samples=60, smooth] (\x,{1.3*exp(-((\x-4.552)^2)/(2*0.756^2))});
+\draw[GoodGreen, line width=1.2pt] (3.032,-0.12) -- (5.996,-0.12);
+\fill[TextSoft!25] (0.448,0) -- plot[domain=0.448:2.234, samples=40, smooth] (\x,{1.3*exp(-((\x-1.349)^2)/(2*0.456^2))}) -- (2.234,0) -- cycle;
+\draw[TextSoft, line width=0.8pt] plot[domain=0.346:2.352, samples=60, smooth] (\x,{1.3*exp(-((\x-1.349)^2)/(2*0.456^2))});
+\draw[TextSoft, line width=1.2pt] (0.448,-0.12) -- (2.234,-0.12);
+\draw[BadRed, dashed, line width=0.8pt] (0.600,-0.25) -- (0.600,1.6) node[above, font=\tiny] {0};
+\node[font=\tiny, text=GoodGreen, align=center] at (4.552,1.6) {thêm một\\ CI [0,0064; 0,0142]};
+\node[font=\tiny, text=TextSoft, align=center] at (1.75,1.75) {bỏ một\\ CI [$-$0,0004; +0,0043]\\ chứa 0};
+\end{tikzpicture}\\
+{\tiny\color{TextSoft} Đường cong phác họa từ CI thật; vùng tô = CI 95\% (500 lần).}
+\end{column}
+\end{columns}
+
+\vspace{0.25cm}
+\raggedright
+\begin{itemize}\small\setlength{\itemsep}{0.25em}
+  \item \textbf{Có hoàn lại}: một trường có thể bị bốc nhiều lần hoặc vắng mặt, nên mỗi lần ra một bộ dữ liệu hơi khác. \textbf{Không huấn luyện lại}, chỉ tính lại gain trên bảng B3.
+  \item \textbf{Theo trường}: các ngành cùng trường lên xuống cùng nhau; bốc lẻ từng dòng sẽ cho CI hẹp giả.
+  \item CI nằm hẳn trên 0 thì $f$ \textbf{chắc chắn} có ích; CI chứa 0 thì chưa đủ chứng cứ.
+\end{itemize}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm (7/8): Kết luận}
+\textbf{Kết luận, xét theo thứ tự}
+\begin{enumerate}\small\setlength{\itemsep}{0.15em}
+  \item \klR: Cận dưới CI của \textit{bỏ một} $> 0$.
+  \item \klH: Cận trên CI của \textit{bỏ một} $< 0$, hoặc cận trên CI của \textit{thêm một} $< 0$.
+  \item \klT: Cận dưới CI của \textit{thêm một} $> 0$ (có ích riêng lẻ, thông tin đã có ở đặc trưng khác).
+  \item \klK: Còn lại.
+\end{enumerate}
+
+\vspace{0.05cm}
+\centering
+{\footnotesize\textbf{VD}: gain (chấm) và CI 95\% (vạch)}\\[0.1cm]
+\begin{tikzpicture}[yscale=0.8]
+\node[font=\scriptsize\bfseries] at (1.30,0.35) {Thêm một};
+\draw[TextSoft!40] (0.00,0) rectangle (2.60,-1.90);
+\draw[BadRed, dashed] (0.885,0) -- (0.885,-1.90) node[below, font=\tiny] {0};
+\draw[GoodGreen, line width=1.3pt] (0.136,-0.27) -- (0.573,-0.27);
+\fill[GoodGreen] (0.345,-0.27) circle (1.6pt);
+\draw[BadRed, line width=1.3pt] (0.110,-0.72) -- (0.392,-0.72);
+\fill[BadRed] (0.253,-0.72) circle (1.6pt);
+\draw[MainColor, line width=1.3pt] (1.640,-1.17) -- (2.567,-1.17);
+\fill[MainColor] (2.115,-1.17) circle (1.6pt);
+\draw[TextSoft, line width=1.3pt] (0.853,-1.62) -- (1.080,-1.62);
+\fill[TextSoft] (0.969,-1.62) circle (1.6pt);
+\node[font=\scriptsize\bfseries] at (4.30,0.35) {Bỏ một};
+\draw[TextSoft!40] (3.00,0) rectangle (5.60,-1.90);
+\draw[BadRed, dashed] (3.743,0) -- (3.743,-1.90) node[below, font=\tiny] {0};
+\draw[GoodGreen, line width=1.3pt] (4.667,-0.27) -- (5.571,-0.27);
+\fill[GoodGreen] (5.083,-0.27) circle (1.6pt);
+\draw[BadRed, line width=1.3pt] (3.402,-0.72) -- (3.719,-0.72);
+\fill[BadRed] (3.561,-0.72) circle (1.6pt);
+\draw[MainColor, line width=1.3pt] (3.606,-1.17) -- (5.338,-1.17);
+\fill[MainColor] (4.474,-1.17) circle (1.6pt);
+\draw[TextSoft, line width=1.3pt] (3.669,-1.62) -- (3.954,-1.62);
+\fill[TextSoft] (3.810,-1.62) circle (1.6pt);
+\node[font=\tiny\ttfamily, anchor=east] at (-0.1,-0.27) {delta\_prog\_school};
+\node[font=\tiny, anchor=west] at (5.70,-0.27) {\klR};
+\node[font=\tiny\ttfamily, anchor=east] at (-0.1,-0.72) {trend\_group\_yoy};
+\node[font=\tiny, anchor=west] at (5.70,-0.72) {\klH};
+\node[font=\tiny\ttfamily, anchor=east] at (-0.1,-1.17) {block\_population\_ratio};
+\node[font=\tiny, anchor=west] at (5.70,-1.17) {\klT};
+\node[font=\tiny\ttfamily, anchor=east] at (-0.1,-1.62) {cutoff\_floor\_lag1};
+\node[font=\tiny, anchor=west] at (5.70,-1.62) {\klK};
+\end{tikzpicture}
+
+\vspace{0.15cm}
+\raggedright
+\begin{block}{Kết luận chỉ để mô tả}
+\small Kết luận không lọc đặc trưng: bước chọn tiến dần thử \textbf{cả 38} đặc trưng.
 \end{block}
 \end{frame}
 
 \begin{frame}
-\frametitle{Tín hiệu Google Trends}
+\frametitle{Phương pháp kiểm nghiệm (8/8): Chọn ứng viên tiến dần}
 \begin{columns}[T]
-\begin{column}{0.52\textwidth}
-\textbf{Đặc trưng}: log tăng trưởng cùng kỳ trong cửa sổ tháng 1--6:
-\[
-\text{yoy}_{\text{entity},\text{year}} =
-\ln\frac{\text{window\_sum}_{\text{year}} + 1}{\text{window\_sum}_{\text{year}-1} + 1}
-\]
-\begin{itemize}\small
-  \item Chỉ dùng tháng 1--6: tháng 7--8 chứa phản ứng sau khi đã biết điểm thi, điểm chuẩn.
-  \item So một thực thể với chính nó, vì Google chuẩn hóa mỗi chuỗi theo một hằng số chưa biết.
+\begin{column}{0.56\textwidth}
+\textbf{Chọn tiến dần}
+\begin{enumerate}\small\setlength{\itemsep}{0.3em}
+  \item Bắt đầu từ mô hình rỗng $S = \varnothing$; ứng viên là cả 38 đặc trưng.
+  \item Mỗi vòng, thử thêm \textbf{từng} ứng viên $f$ còn lại:\\ gain $= \text{RMSE}(S) - \text{RMSE}(S + f)$.
+  \item Lấy $f$ có gain lớn nhất. \textbf{Nhận} nếu cận dưới CI 95\% $> 0$, và vẫn $> 0$ khi huấn luyện lại với 2 bộ seed khác; rồi $S \leftarrow S + f$ và sang vòng sau.
+  \item Không ứng viên nào đạt thì \textbf{dừng}: $S$ là tập đặc trưng của mô hình.
+\end{enumerate}
+\vspace{0.1cm}
+{\footnotesize Mỗi RMSE vẫn đo bằng cửa sổ mở rộng 2019--2023, trung bình 5 seed.}
+\end{column}
+\begin{column}{0.42\textwidth}
+\textbf{Vì sao phải chọn tiến dần?}
+\begin{itemize}\small\setlength{\itemsep}{0.3em}
+  \item Kết luận chỉ đo từng đặc trưng trong \textbf{bối cảnh cố định} (rỗng hoặc toàn bể), chưa đo tổ hợp.
+  \item Bản trước lọc ứng viên bằng kết luận, đo so với nền \{\code{prog\_prior}\} vốn kém cả mô hình rỗng: bộ lọc đã loại nhầm \code{block\_population\_ratio}.
+  \item Mặc định là \textbf{không thêm}: mô hình gọn, ít học nhầm nhiễu.
 \end{itemize}
 \end{column}
-\begin{column}{0.44\textwidth}
-\textbf{Chất lượng dữ liệu}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Điểm chuẩn (1/2): Đặc điểm dữ liệu}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Quán tính mạnh, một bậc}
 \begin{itemize}\small
-  \item Gửi 5 truy vấn một yêu cầu, chuẩn hóa chung: \textbf{80,0\%} chuỗi có đỉnh dưới 100, đỉnh trung vị 4.
-  \item 19,1\% chuỗi bằng 0 toàn bộ.
-  \item Mùa vụ rõ: đỉnh tháng 7 (1,45 lần trung bình).
+  \item Năm ngoái gần như quyết định năm nay $\Rightarrow$ \textbf{lag-1} (“năm nay giống năm ngoái”) là mốc so sánh.
+  \item Bậc 2, 3 (\textit{\code{prog\_lag2}, \code{prog\_lag3}}) chỉ thêm ít thông tin.
 \end{itemize}
 \vspace{0.1cm}
-\begin{block}{Kết quả}
-\small Cả 4 đặc trưng Trends đều \bad{gây hại}; tương quan với nhãn không quá 0,03. Không đưa vào mô hình, giữ để mô tả.
-\end{block}
+{\scriptsize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc}
+\toprule
+PACF & Bậc 1 & Bậc 2 & Bậc 3\\
+\midrule
+Hệ số & \textbf{0,878} & 0,111 & 0,116\\
+CI 95\% & $\pm$0,016 & $\pm$0,016 & $\pm$0,019\\
+Số mẫu & 15.422 & 14.528 & 10.192\\
+\bottomrule
+\end{tabular*}}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Tập trung ở ngưỡng sàn tròn}
+\begin{itemize}\small
+  \item Tỷ lệ điểm chuẩn $\le 16$: 47,3\% (2016) $\to$ 28,7\% (2025) $\Rightarrow$ đặc trưng \code{cutoff\_floor\_lag1}.
+\end{itemize}
+\centering
+\begin{tikzpicture}[x=0.00055cm, y=0.3cm, font=\scriptsize]
+% tỷ trọng = số dòng / 42.852 dòng trong phạm vi
+\foreach \lab/\n/\txt/\pct [count=\i] in {15/7985/7.985/{18,6}, 16/2510/2.510/{5,9}, 14/2054/2.054/{4,8},
+    17/1665/1.665/{3,9}, {15,5}/1572/1.572/{3,7}, 18/1524/1.524/{3,6}, 19/1416/1.416/{3,3}, 20/963/963/{2,2}} {
+  \fill[MainColor!70] (0,-\i) rectangle (\n,-\i+0.75);
+  \node[left] at (0,-\i+0.37) {\lab};
+  \node[right, text=TextSoft] at (\n,-\i+0.37) {\txt{} (\pct\%)};
+}
+\node[anchor=south west, text=TextSoft] at (-700,-0.1) {Top 8 (/42.852) mức điểm chuẩn có nhiều dòng nhất};
+\end{tikzpicture}
 \end{column}
 \end{columns}
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm từng đặc trưng}
-\begin{itemize}
-  \item \textbf{Cửa sổ mở rộng theo năm}: dự báo năm $\text{year}$ bằng mô hình chỉ học từ các năm trước đó (năm phát triển 2019--2023).
-  \item \textbf{Mục tiêu học}: phần thay đổi so với lag-1, $\text{cutoff\_rank} - \text{prog\_prior}$. Mô hình rỗng chính là lag-1.
-  \item \textbf{Hai góc nhìn}:
-  \begin{itemize}
-    \item \textit{Thêm một}: thêm đặc trưng vào nền \{\code{prog\_prior}\} có giảm RMSE không?
-    \item \textit{Bỏ một}: bỏ đặc trưng khỏi toàn bể có làm RMSE tăng không?
-  \end{itemize}
-  \item \textbf{CI 95\%}: bootstrap theo \textbf{cụm trường}, 500 lần (các chương trình cùng trường không độc lập).
-  \item \textbf{Mỗi mô hình = trung bình 5 LightGBM} khác seed: độ lệch chuẩn giữa các seed (0,0003--0,0008) cùng cỡ tác dụng của nhiều đặc trưng.
-\end{itemize}
+\frametitle{Điểm chuẩn (2/2): Phân tích đặc trưng}
+\centering
+{\scriptsize
+\begin{tabular}{l>{\raggedright\arraybackslash}p{4.8cm}rrl}
+\toprule
+Đặc trưng & Giả thuyết & Thêm một & Bỏ một & Kết luận\\
+\midrule
+\multicolumn{5}{l}{\textit{Lịch sử nhãn}}\\
+\code{prog\_prior} & Quán tính bậc 1 & $\mathbf{-0{,}0083}$ & $-0{,}0003$ & \klH\\
+\code{prog\_lag2} & PACF bậc 2 khác 0 & $0{,}0000$ & $\mathbf{-0{,}0007}$ & \klH\\
+\code{prog\_lag3} & PACF bậc 3 khác 0 & $\mathbf{-0{,}0013}$ & $0{,}0003$ & \klH\\
+\code{prog\_mean\_lag13} & Mức nền dài hạn 3 năm & $\mathbf{-0{,}0021}$ & $-0{,}0005$ & \klH\\
+\code{prog\_change\_lag12} & Xu hướng gần nhất & $\mathbf{-0{,}0044}$ & $\mathbf{0{,}0010}$ & \klR\\
+\code{prog\_std\_lag13} & Biến động thì khó dự báo & $\mathbf{-0{,}0060}$ & $0{,}0003$ & \klH\\
+\code{prog\_history\_years} & Độ ``chín'' của chương trình & $\mathbf{-0{,}0025}$ & $\mathbf{0{,}0006}$ & \klR\\
+\midrule
+\multicolumn{5}{l}{\textit{Dòng điểm chuẩn}}\\
+\code{cutoff\_lag1} & Mức điểm thô năm trước & $\mathbf{-0{,}0052}$ & $0{,}0006$ & \klH\\
+\code{cutoff\_floor\_lag1} & Ở ngưỡng sàn ($\le 18$, tròn hoặc nửa) & $0{,}0007$ & $0{,}0002$ & \klK\\
+\code{cutoff\_rows\_lag1} & Nhiều mức điểm theo tổ hợp & $-0{,}0000$ & $0{,}0003$ & \klK\\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.15cm}
+\justifying
+{\small Quán tính đã nằm sẵn trong mục tiêu học (phần thay đổi so với lag-1): dùng riêng các trễ thì không giúp, \code{prog\_prior} còn gây hại. \code{cutoff\_floor\_lag1} dùng riêng chưa đo được tác dụng.}
+
+\vfill
+{\tiny\color{TextSoft} Gain $> 0$: RMSE giảm (có ích). Số đậm: CI 95\% không chứa 0.}
 \end{frame}
 
 \begin{frame}
-\frametitle{Kết quả kiểm nghiệm 38 đặc trưng}
-\small
-\begin{tabular}{lc>{\raggedright\arraybackslash}p{9.4cm}}
+\frametitle{Phổ điểm (1/2): đặc điểm dữ liệu}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Độ khó đề đổi mạnh giữa các năm}
+\begin{itemize}\small
+  \item Cùng 24 điểm, năm này là nhóm rất giỏi, năm khác là gần một phần tư thí sinh $\Rightarrow$ giải bài toán trên \textbf{thang phân vị}.
+\end{itemize}
+\vspace{0.1cm}
+{\scriptsize
+\begin{tabular}{llrr}
 \toprule
-Kết luận & Số & Ví dụ\\
+Tổ hợp & Năm & Thí sinh & Tỷ lệ $\ge 24$ điểm\\
 \midrule
-\good{Đóng góp riêng} & 6 & \code{score\_prior\_delta}, \code{delta\_prog\_school}, \code{school\_major\_city}, \code{prog\_change\_lag12}, \ldots\\
-Có tín hiệu, trùng lặp & 1 & \code{cutoff\_floor\_lag1}\\
-\bad{Gây hại} & 24 & \code{prog\_lag2}, \code{cutoff\_lag1}, \code{score\_prior}, 4 đặc trưng Trends, \ldots\\
-Không đo được tác dụng & 7 & \code{prog\_lag3}, \code{prog\_mean\_lag13}, \code{major\_mean\_lag1}, \ldots\\
+A00 & 2018 & 382.744 & 0,8\%\\
+A00 & 2019 & 333.194 & 3,2\%\\
+A00 & 2020 & 295.539 & \textbf{23,7\%}\\
+\midrule
+D01 & 2018 & 811.678 & 0,3\%\\
+D01 & 2021 & 875.676 & \textbf{14,2\%}\\
+D01 & 2025 & 360.248 & 3,8\%\\
+\bottomrule
+\end{tabular}}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Điểm gãy cấu trúc 2025}
+\begin{itemize}\small
+  \item Chương trình 2018: thí sinh tự chọn hai môn ngoài Toán và Văn $\Rightarrow$ số thí sinh đủ ba môn của tổ hợp giảm mạnh.
+  \item Phân vị 2025 tính trên quần thể khác các năm trước.
+\end{itemize}
+\centering
+\begin{tikzpicture}[x=3.6cm, y=0.3cm, font=\scriptsize]
+\foreach \b/\r/\txt [count=\i] in {A00/0.481/{0,481}, A01/0.452/{0,452}, A02/0.017/{0,017}, B00/0.136/{0,136},
+    C00/0.44/{0,440}, C01/1.024/{1,024}, D01/0.396/{0,396}, D07/0.077/{0,077}} {
+  \pgfmathsetmacro{\col}{\r<0.1 ? "BadRed" : "MainColor!70"}
+  \fill[\col] (0,-\i) rectangle (\r,-\i+0.75);
+  \node[left] at (0,-\i+0.37) {\b};
+  \node[right, text=TextSoft] at (\r,-\i+0.37) {\txt};
+}
+\draw[dashed, TextSoft] (1,-8.3) node[below, font=\tiny] {= 1: không đổi} -- (1,0);
+\node[anchor=south west, text=TextSoft] at (-0.12,0.5) {Số thí sinh đủ tổ hợp, 2025 / 2024};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phổ điểm (2/2): đặc trưng và kết quả}
+\centering
+{\scriptsize
+\begin{tabular}{l>{\raggedright\arraybackslash}p{4.8cm}rrl}
+\toprule
+Đặc trưng & Giả thuyết & Thêm một & Bỏ một & Kết luận\\
+\midrule
+\code{score\_prior} & Điểm thô năm trước tra phổ năm nay & $\mathbf{-0{,}0259}$ & $\mathbf{-0{,}0010}$ & \klH\\
+\code{score\_prior\_delta} & Thay đổi phân vị chỉ do độ khó đề & $-0{,}0006$ & $\mathbf{0{,}0105}$ & \klR\\
+\code{score\_density\_at\_prior} & Mật độ thí sinh quanh điểm chuẩn & $\mathbf{-0{,}0061}$ & $\mathbf{-0{,}0009}$ & \klH\\
+\code{block\_population\_ratio} & Số thí sinh của tổ hợp thay đổi & $\mathbf{0{,}0104}$ & $0{,}0020$ & \klT\\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.2cm}
+\justifying
+\begin{block}{Đặc trưng theo năm: có thông tin nhưng khó ngoại suy}
+\small Hai đặc trưng gần như hằng trong một năm (độ khó đề, số thí sinh). Cây quyết định chỉ trả về mức đã thấy, nên năm có mức mới bị dự báo sai. \code{score\_prior\_delta}: bỏ khỏi toàn bể thì tệ hơn ($+0{,}0105$), dùng riêng thì không giúp. \code{block\_population\_ratio}: dùng riêng giúp rõ ($+0{,}0104$) và được chọn vào mô hình, nhưng sai nặng ở điểm gãy 2025.
+\end{block}
+\vfill
+{\tiny\color{TextSoft} Gain $> 0$: RMSE giảm (có ích). Số đậm: CI 95\% không chứa 0.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Trường, ngành (1/2): đặc điểm dữ liệu}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Đặc trưng mặt bằng}
+\begin{itemize}\small
+  \item $\text{Peers}$: các chương trình cùng trường, ngành hay nhóm ngành có nhãn năm trước.
+  \item Lấy mean, median, min, max, std, số lượng của $\text{cutoff\_rank}$ trên $\text{Peers}$.
+  \item Mỗi trường-năm có trung vị \textbf{10} chương trình có nhãn (tối đa 99).
+\end{itemize}
+\textbf{Ngành khó xác định}
+\begin{itemize}\small
+  \item \textbf{11.252} chương trình-năm không xác định được ngành $\Rightarrow$ đặc trưng ngành khuyết khoảng 26\%.
+  \item 426/562 mã mơ hồ là cùng tên ngành, chỉ khác nhóm ngành.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\textbf{Phân giải ngành của 42.852 dòng}\\[0.15cm]
+\begin{tikzpicture}[x=0.000115cm, y=0.42cm, font=\scriptsize]
+\foreach \lab/\n/\txt/\c [count=\i] in {mã duy nhất/26607/26.607/MainColor!70, trùng tên/3645/3.645/MainColor!70,
+    cụm tên dài nhất/443/443/MainColor!70, mơ hồ/8108/8.108/BadRed, mã ngoài danh mục/4049/4.049/BadRed} {
+  \fill[\c] (0,-\i) rectangle (\n,-\i+0.75);
+  \node[left] at (0,-\i+0.37) {\lab};
+  \node[right, text=TextSoft] at (\n,-\i+0.37) {\txt};
+}
+\end{tikzpicture}
+
+\vspace{0.1cm}
+{\scriptsize \textcolor{MainColor}{\textbf{xanh}}: xác định được ngành; \textcolor{BadRed}{\textbf{đỏ}}: không.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Trường, ngành (2/2): đặc trưng và kết quả}
+{\small\raggedright Họ đặc trưng: thống kê trên $\text{Peers}$ (\code{\_mean}, \code{\_median}, \code{\_min}, \code{\_max}, \code{\_std}, \code{\_n}), xu hướng (\code{\_change\_lag12}), vị trí tương đối (\code{delta\_*}), tương tác (\code{inter\_*}), trường ở Hà Nội / TP.HCM (\code{school\_major\_city}).\par}
+
+\vspace{0.15cm}
+\begin{columns}[T]
+\begin{column}{0.485\textwidth}
+\centering
+\textbf{Trường}\\[0.05cm]
+{\tiny\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrl}
+\toprule
+Đặc trưng & Thêm một & Bỏ một & Kết luận\\
+\midrule
+\code{school\_mean\_lag1} & $\mathbf{-0{,}0078}$ & $-0{,}0001$ & \klH\\
+\code{school\_median\_lag1} & $\mathbf{-0{,}0050}$ & $\mathbf{-0{,}0006}$ & \klH\\
+\code{school\_min\_lag1} & $\mathbf{-0{,}0038}$ & $0{,}0004$ & \klH\\
+\code{school\_max\_lag1} & $\mathbf{-0{,}0091}$ & $0{,}0014$ & \klH\\
+\code{school\_std\_lag1} & $\mathbf{-0{,}0143}$ & $0{,}0002$ & \klH\\
+\code{school\_n\_lag1} & $\mathbf{-0{,}0050}$ & $0{,}0002$ & \klH\\
+\code{school\_change\_lag12} & $\mathbf{-0{,}0124}$ & $-0{,}0011$ & \klH\\
+\code{school\_major\_city} & $0{,}0002$ & $\mathbf{0{,}0018}$ & \klR\\
+\code{delta\_prog\_school} & $\mathbf{-0{,}0046}$ & $\mathbf{0{,}0036}$ & \klR\\
+\code{inter\_prior\_school} & $\mathbf{-0{,}0069}$ & $\mathbf{0{,}0009}$ & \klR\\
+\bottomrule
+\end{tabular}}
+\end{column}
+\begin{column}{0.485\textwidth}
+\centering
+\textbf{Ngành, nhóm ngành}\\[0.05cm]
+{\tiny\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrl}
+\toprule
+Đặc trưng & Thêm một & Bỏ một & Kết luận\\
+\midrule
+\code{major\_mean\_lag1} & $\mathbf{-0{,}0053}$ & $-0{,}0002$ & \klH\\
+\code{major\_median\_lag1} & $\mathbf{-0{,}0053}$ & $\mathbf{-0{,}0006}$ & \klH\\
+\code{major\_n\_lag1} & $\mathbf{-0{,}0034}$ & $\mathbf{-0{,}0005}$ & \klH\\
+\code{major\_std\_lag1} & $\mathbf{-0{,}0039}$ & $-0{,}0001$ & \klH\\
+\code{major\_change\_lag12} & $\mathbf{-0{,}0069}$ & $-0{,}0004$ & \klH\\
+\code{group\_mean\_lag1} & $\mathbf{-0{,}0060}$ & $-0{,}0001$ & \klH\\
+\code{group\_n\_lag1} & $\mathbf{-0{,}0118}$ & $0{,}0005$ & \klH\\
+\code{delta\_prog\_major} & $\mathbf{-0{,}0021}$ & $\mathbf{-0{,}0009}$ & \klH\\
+\code{delta\_major\_group} & $\mathbf{-0{,}0055}$ & $-0{,}0003$ & \klH\\
+\code{inter\_school\_major} & $\mathbf{-0{,}0023}$ & $\mathbf{-0{,}0007}$ & \klH\\
+\bottomrule
+\end{tabular}}
+\end{column}
+\end{columns}
+
+\vspace{0.1cm}
+\justifying
+{\small Ba đặc trưng cấp trường có \klR; mọi đặc trưng cấp ngành đều \klH.}
+\vfill
+{\tiny\color{TextSoft} Gain $> 0$: RMSE giảm (có ích). Số đậm: CI 95\% không chứa 0.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Google Trends (1/2): đặc điểm dữ liệu}
+\begin{columns}[T]
+\begin{column}{0.44\textwidth}
+\begin{enumerate}\small
+  \item \textbf{Chỉ số tương đối}: 0--100, tháng cao nhất là 100. Gửi 5 truy vấn một yêu cầu thì Google chuẩn hóa chung, mỗi yêu cầu đúng một chuỗi đạt 100.
+  \item \textbf{Thưa, làm tròn}: chuỗi nhỏ bị làm tròn về số nguyên, nhiều chuỗi bằng 0.
+  \item \textbf{Mùa vụ}: đỉnh tháng 7 (công bố điểm thi) và 8 (công bố điểm chuẩn).
+\end{enumerate}
+\vspace{0.1cm}
+{\scriptsize
+\begin{tabular}{lr}
+\toprule
+879 truy vấn, 176 yêu cầu & Giá trị\\
+\midrule
+Chuỗi có đỉnh dưới 100 & 80,0\%\\
+Đỉnh trung vị (chuỗi không dẫn đầu) & 4\\
+Chuỗi không dẫn đầu có đỉnh $\le 5$ & 54,3\%\\
+Chuỗi bằng 0 toàn bộ & 19,1\%\\
+\bottomrule
+\end{tabular}}
+\end{column}
+\begin{column}{0.52\textwidth}
+\centering
+\textbf{Mức quan tâm theo tháng} {\scriptsize (so với trung bình chuỗi)}\\[0.15cm]
+\begin{tikzpicture}[x=0.45cm, y=2cm, font=\scriptsize]
+\foreach \m/\v/\txt in {1/0.72/{0,72}, 2/0.66/{0,66}, 3/1.06/{1,06}, 4/0.94/{0,94}, 5/0.91/{0,91}, 6/0.92/{0,92},
+    7/1.45/{1,45}, 8/1.41/{1,41}, 9/1.08/{1,08}, 10/0.95/{0,95}, 11/0.90/{0,90}, 12/1.02/{1,02}} {
+  \pgfmathsetmacro{\col}{\m<7 ? "MainColor!70" : "TextSoft!40"}
+  \fill[\col] (\m-0.38,0) rectangle (\m+0.38,\v);
+  \node[below] at (\m,0) {\m};
+  \ifnum\m=1 \node[above, font=\tiny, text=TextSoft] at (\m,\v) {\txt};\fi
+  \ifnum\m=2 \node[above, font=\tiny, text=TextSoft] at (\m,\v) {\txt};\fi
+  \ifnum\m=7 \node[above, font=\tiny, text=TextSoft] at (\m,\v) {\txt};\fi
+  \ifnum\m=8 \node[above, font=\tiny, text=TextSoft] at (\m,\v) {\txt};\fi
+}
+\draw[dashed, TextSoft] (0.4,1) -- (12.6,1) node[right, font=\tiny] {TB};
+\draw[decorate, decoration={brace, mirror, amplitude=3pt}, MainColor] (0.6,-0.2) -- (6.4,-0.2)
+  node[midway, below=3pt, text=MainColor] {cửa sổ dùng làm đặc trưng};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Google Trends (2/2): đặc trưng và kết quả}
+\begin{columns}[T]
+\begin{column}{0.42\textwidth}
+\textbf{Đặc trưng}:
+\[
+\text{yoy}_{\text{year}} =
+\ln\frac{\text{window\_sum}_{\text{year}} + 1}{\text{window\_sum}_{\text{year}-1} + 1}
+\]
+{\scriptsize $\text{window\_sum}$: tổng chỉ số tháng 1--6.}
+\end{column}
+\begin{column}{0.54\textwidth}
+\textbf{Mỗi lựa chọn đáp lại một đặc điểm}
+\begin{itemize}\small
+  \item (1) Thang chưa biết $\Rightarrow$ so với \textbf{chính nó}.
+  \item (2) Nhiều chuỗi bằng 0 $\Rightarrow$ \textbf{cộng 1}.
+  \item (3) Đỉnh 7--8 sau sự kiện $\Rightarrow$ \textbf{tháng 1--6}.
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{0.1cm}
+\centering
+{\scriptsize
+\begin{tabular}{l>{\raggedright\arraybackslash}p{4.8cm}rrl}
+\toprule
+Đặc trưng & Giả thuyết & Thêm một & Bỏ một & Kết luận\\
+\midrule
+\code{trend\_school\_yoy} & Quan tâm tăng thì lấy top cao hơn & $\mathbf{-0{,}0096}$ & $\mathbf{-0{,}0007}$ & \klH\\
+\code{trend\_major\_yoy} & Như trên, cấp ngành & $\mathbf{-0{,}0035}$ & $\mathbf{-0{,}0005}$ & \klH\\
+\code{trend\_group\_yoy} & Như trên, cấp nhóm ngành & $\mathbf{-0{,}0054}$ & $\mathbf{-0{,}0005}$ & \klH\\
+\code{trend\_major\_yoy\_clean} & Bỏ từ khóa ghép nhầm chủ đề & $\mathbf{-0{,}0035}$ & $-0{,}0005$ & \klH\\
+\bottomrule
+\end{tabular}}
+
+\begin{block}{Kết luận: cả 4 đặc trưng \bad{gây hại}, tương quan với nhãn không quá 0,03}
+\small Nguyên nhân khả dĩ: đặc điểm (1), (2) làm mất độ phân giải $\Rightarrow$ đề xuất thu thập lại. Dữ liệu giữ để mô tả trên giao diện.
+\end{block}
+\end{frame}
+
+\begin{frame}
+\frametitle{Kết quả tổng hợp: 38 đặc trưng}
+\centering
+\footnotesize
+\begin{tabular}{lrcccc}
+\toprule
+Nguồn & Số & \klR & \klT & \klH & \klK\\
+\midrule
+Điểm chuẩn: lịch sử nhãn & 7 & 2 & 0 & 5 & 0\\
+Điểm chuẩn: dòng điểm chuẩn & 3 & 0 & 0 & 1 & 2\\
+Phổ điểm & 4 & 1 & 1 & 2 & 0\\
+Trường & 10 & 3 & 0 & 7 & 0\\
+Ngành, nhóm ngành & 10 & 0 & 0 & 10 & 0\\
+Google Trends & 4 & 0 & 0 & 4 & 0\\
+\midrule
+\textbf{Tổng} & \textbf{38} & \textbf{6} & \textbf{1} & \textbf{29} & \textbf{2}\\
 \bottomrule
 \end{tabular}
 
-\vspace{0.3cm}
+\vspace{0.2cm}
+\justifying
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\textbf{RMSE ngoài mẫu, năm phát triển}
-
-\vspace{0.1cm}
+\begin{column}{0.36\textwidth}
+\textbf{RMSE ngoài mẫu, năm phát triển}\\[0.05cm]
+\scriptsize
 \begin{tabular}{lr}
 lag-1 & 0,1693\\
 Mô hình rỗng & 0,1751\\
-Nền \{\code{prog\_prior}\} & 0,1834\\
 Toàn bể (38) & 0,1679\\
-\end{tabular}
+\end{tabular}\\[0.05cm]
+Toàn bể hơn lag-1 0,0014, CI 95\% $[-0{,}0024;\ 0{,}0056]$ chứa 0.
 \end{column}
-\begin{column}{0.48\textwidth}
-\textbf{Ngoại suy theo năm}
-
-\vspace{0.05cm}
-{\small Đặc trưng như \code{score\_prior\_delta} gần như hằng trong một năm. Cây quyết định chỉ trả về mức đã thấy, nên năm có mức mới bị dự báo sai: bỏ đi thì tệ hơn (+0,0105), nhưng thêm riêng vào nền lại gây hại (−0,0512).}
+\begin{column}{0.6\textwidth}
+\begin{block}{Cả 38 đặc trưng $\to$ chọn tiến dần (phần Xây dựng mô hình)}
+\scriptsize\raggedright Kết luận chỉ để mô tả, không lọc. \textbf{Bỏ một theo nhóm} (gom các cặp $|\rho| > 0{,}9$, 3 nhóm): bỏ cả nhóm cũng không làm mô hình tệ đi, nên \textit{bỏ một} gần 0 không phải do bị đặc trưng trùng che.
+\end{block}
 \end{column}
 \end{columns}
 \end{frame}
 
 %=========================================================
-\section{Mô hình phân phối và xác suất}
+\section{Xây dựng mô hình}
 %=========================================================
 
+\subsection{Mô hình phân phối và xác suất}
 \begin{frame}
 \frametitle{Dự báo một phân phối cho điểm chuẩn}
 \begin{itemize}
@@ -533,10 +1172,7 @@ top 16\% & $\Phi(-1) \approx 0{,}16$ & rủi ro cao\\
 \end{columns}
 \end{frame}
 
-%=========================================================
-\section{Thực nghiệm và kết quả}
-%=========================================================
-
+\subsection{Kết quả thực nghiệm}
 \begin{frame}
 \frametitle{Giao thức hiệu chỉnh và đánh giá}
 \begin{columns}[T]
@@ -568,30 +1204,30 @@ Bước & Nội dung & Dữ liệu\\
 
 \begin{frame}
 \frametitle{Chọn đặc trưng và siêu tham số}
-\textbf{Chọn tiến dần} từ nền \{\code{prog\_prior}\}: mỗi vòng thêm ứng viên giảm RMSE nhiều nhất, chỉ nhận khi cận dưới CI 95\% $> 0$.
+\textbf{Chọn tiến dần} từ mô hình rỗng, trên cả 38 đặc trưng: mỗi vòng thêm đặc trưng giảm RMSE nhiều nhất, chỉ nhận khi cận dưới CI 95\% $> 0$ với cả 3 bộ seed.
 
 \vspace{0.1cm}
 \centering
 \footnotesize
-\begin{tabular}{lll}
+\begin{tabular}{llll}
 \toprule
-Vòng & Gain [CI 95\%] & RMSE\\
+Vòng & Gain [CI 95\%] & RMSE & So với lag-1\\
 \midrule
-nền: \code{prog\_prior} & & 0,1834\\
-1: thêm \code{cutoff\_floor\_lag1} & \good{0,0060 [0,0042; 0,0076]} & 0,1774\\
-dừng: tốt nhất là \code{school\_major\_city} & 0,0000 [−0,0008; 0,0011] & \\
+nền: mô hình rỗng & & 0,1751 & \bad{−0,0058}\\
+1: thêm \code{block\_population\_ratio} & \good{0,0104 [0,0064; 0,0142]} & 0,1647 & \good{0,0046 [0,0012; 0,0079]}\\
+dừng: tốt nhất là \code{cutoff\_rows\_lag1} & −0,0004 [−0,0007; 0,0001] & & \\
 \bottomrule
 \end{tabular}
 
 \vspace{0.25cm}
-\raggedright
+\justifying
 \begin{columns}[T]
 \begin{column}{0.47\textwidth}
 \small
-\textbf{Tập phát hành}: \code{prog\_prior}, \code{cutoff\_floor\_lag1}.
+\textbf{Tập phát hành}: \code{block\_population\_ratio} (số thí sinh của tổ hợp tăng hay giảm so với năm trước).
 
 \vspace{0.1cm}
-\code{cutoff\_floor\_lag1}: chương trình đứng ở ngưỡng sàn (điểm thô đứng yên, phân vị chạy theo độ khó đề).
+Bản trước lọc ứng viên bằng kết luận (7/38) và đã loại đặc trưng này.
 \end{column}
 \begin{column}{0.49\textwidth}
 \textbf{Lưới 18 cấu hình}, 3 cấu hình tốt nhất
@@ -602,14 +1238,14 @@ dừng: tốt nhất là \code{school\_major\_city} & 0,0000 [−0,0008; 0,0011]
 \toprule
 Số lá & Lá tối thiểu & Số cây & RMSE\\
 \midrule
-\textbf{7} & \textbf{80} & \textbf{200} & \textbf{0,17387}\\
-7 & 80 & 400 & 0,17423\\
-15 & 80 & 200 & 0,17449\\
+\textbf{7} & \textbf{20} & \textbf{200} & \textbf{0,16415}\\
+7 & 20 & 400 & 0,16485\\
+15 & 20 & 200 & 0,16501\\
 \bottomrule
 \end{tabular}
 
 \vspace{0.05cm}
-{\scriptsize Tinh chỉnh giảm RMSE 0,0035 [0,0026; 0,0047]; cấu hình tệ nhất 0,1942.}
+{\scriptsize Tinh chỉnh chưa giúp chắc chắn: 0,0006 [−0,0005; 0,0015]; cấu hình tệ nhất 0,1700.}
 \end{column}
 \end{columns}
 \end{frame}
@@ -626,10 +1262,10 @@ Số lá & Lá tối thiểu & Số cây & RMSE\\
 \toprule
 Phương án & Brier & Log loss & ECE\\
 \midrule
-\textbf{logit / residual} & 0,0831 & \textbf{0,2776} & 0,0163\\
-logit / interval & 0,0826 & 0,2852 & 0,0140\\
-raw / residual & 0,0886 & 0,3069 & 0,0287\\
-raw / interval & 0,0853 & 0,3346 & 0,0183\\
+\textbf{logit / residual} & \textbf{0,0755} & \textbf{0,2568} & \textbf{0,0147}\\
+raw / residual & 0,0849 & 0,2945 & 0,0244\\
+raw / interval & 0,0892 & 0,4134 & 0,0346\\
+logit / interval & 0,0873 & 0,6370 & 0,0606\\
 \bottomrule
 \end{tabular}
 
@@ -645,17 +1281,17 @@ raw / interval & 0,0853 & 0,3346 & 0,0183\\
 \toprule
 Năm & Tập & Thô & Sau CQR & Độ rộng\\
 \midrule
-2020 & phát triển & 0,454 & \bad{0,643} & 0,428\\
-2021 & phát triển & 0,616 & 0,799 & 0,392\\
-2022 & phát triển & 0,791 & 0,894 & 0,398\\
-2023 & phát triển & 0,788 & 0,799 & 0,297\\
-2024 & holdout & 0,799 & 0,827 & 0,282\\
-2025 & holdout & 0,702 & \bad{0,704} & 0,264\\
+2020 & phát triển & 0,491 & \bad{0,713} & 0,279\\
+2021 & phát triển & 0,958 & 0,976 & 0,623\\
+2022 & phát triển & 0,581 & \bad{0,004} & −0,005\\
+2023 & phát triển & 0,751 & 0,875 & 0,355\\
+2024 & holdout & 0,858 & 0,884 & 0,297\\
+2025 & holdout & 0,416 & \bad{0,326} & 0,142\\
 \bottomrule
 \end{tabular}
 
 \vspace{0.15cm}
-{\scriptsize Năm có cú sốc (2020: đề dễ; 2025: điểm gãy chương trình 2018) thiếu bao phủ: sai số hai năm liền kề không hoán đổi được.}
+{\scriptsize Năm có cú sốc (2020: đề dễ; 2025: điểm gãy chương trình 2018) thiếu bao phủ. Năm 2022 lỗi: khoảng 2021 quá rộng nên CQR thu hẹp khoảng 2022 tới độ rộng âm.}
 \end{column}
 \end{columns}
 \end{frame}
@@ -670,17 +1306,18 @@ Năm & Tập & Thô & Sau CQR & Độ rộng\\
 Phần & n & \multicolumn{2}{c}{RMSE} & \multicolumn{2}{c}{MAE}\\
  & & LightGBM & lag-1 & LightGBM & lag-1\\
 \midrule
-Tổng & 6.954 & \textbf{0,1534} & 0,1617 & 0,0980 & \textbf{0,0972}\\
-2024 & 3.428 & \textbf{0,1405} & 0,1416 & 0,0882 & \textbf{0,0747}\\
-2025 & 3.526 & \textbf{0,1651} & 0,1791 & \textbf{0,1075} & 0,1192\\
+Tổng & 6.954 & 0,1886 & \textbf{0,1617} & 0,1268 & \textbf{0,0972}\\
+2024 & 3.428 & \textbf{0,1412} & 0,1416 & 0,0759 & \textbf{0,0747}\\
+2025 & 3.526 & 0,2253 & \textbf{0,1791} & 0,1763 & \textbf{0,1192}\\
 \bottomrule
 \end{tabular}
 
 \vspace{0.2cm}
 \small
 \begin{itemize}
-  \item RMSE tốt hơn lag-1 \good{0,0082 [0,0059; 0,0104]}, khoảng 5\%.
-  \item Phần lớn cải thiện đến từ 2025; MAE tổng vẫn hơi kém lag-1: mô hình giảm sai số lớn, không giảm sai số nhỏ.
+  \item RMSE \bad{kém} lag-1: \bad{−0,0269 [−0,0307; −0,0225]}.
+  \item 2024 gần ngang; phần kém đến từ 2025: số thí sinh nhiều tổ hợp đổi đột ngột, \code{block\_population\_ratio} nhận giá trị chưa từng thấy.
+  \item Năm phát triển: hơn lag-1 nhưng đổi dấu theo năm (2020 +0,036; 2022 −0,029).
 \end{itemize}
 \end{column}
 \begin{column}{0.4\textwidth}
@@ -692,10 +1329,10 @@ Tổng & 6.954 & \textbf{0,1534} & 0,1617 & 0,0980 & \textbf{0,0972}\\
 \toprule
  & LightGBM & lag-1\\
 \midrule
-Brier & \textbf{0,0720} & 0,0795\\
-Log loss & \textbf{0,2512} & 0,4058\\
-ECE & \textbf{0,0224} & 0,0550\\
-Bao phủ 80\% & \textbf{0,765} & 0,727\\
+Brier & 0,0861 & \textbf{0,0795}\\
+Log loss & \textbf{0,3107} & 0,4058\\
+ECE & 0,0564 & \textbf{0,0550}\\
+Bao phủ 80\% & 0,601 & \textbf{0,727}\\
 \bottomrule
 \end{tabular}
 
@@ -717,31 +1354,31 @@ Bao phủ 80\% & \textbf{0,765} & 0,727\\
 \toprule
 Dự báo & MAE (điểm) & Sai $\le$ 1 điểm & Độ lệch TB\\
 \midrule
-LightGBM (phân vị $\to$ điểm qua phổ 2025) & 1,46 & 36,6\% & −0,49\\
+LightGBM (phân vị $\to$ điểm qua phổ 2025) & 2,18 & 29,4\% & 1,68\\
 Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \bottomrule
 \end{tabular}
 
 \vspace{0.3cm}
-\raggedright
+\justifying
 \begin{block}{Cách hiểu}
-\small Trên thang điểm, mô hình \bad{kém} mốc giữ nguyên điểm chuẩn và dự báo thấp hơn thực tế. Phép đối chiếu lẫn hai nguồn sai số: mô hình phân vị, và giả định phổ điểm 2026 giống 2025. Chỉ tách được khi có phổ điểm 2026.
+\small Trên thang điểm, mô hình \bad{kém} mốc giữ nguyên điểm chuẩn và dự báo cao hơn thực tế. Phép đối chiếu lẫn hai nguồn sai số: mô hình phân vị, và giả định phổ điểm 2026 giống 2025. Chỉ tách được khi có phổ điểm 2026.
 \end{block}
 \end{frame}
 
 %=========================================================
-\section{Hệ thống triển khai}
+\section{Triển khai hệ thống}
 %=========================================================
 
 \begin{frame}
 \frametitle{Bản phát hành, API và giao diện}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
-\textbf{Bản phát hành} \code{20261211-122640-21a7e2}
+\textbf{Bản phát hành} \code{20261215-002537-d2148d}
 \begin{itemize}\small
-  \item LightGBM \{\code{prog\_prior}, \code{cutoff\_floor\_lag1}\}, 7 / 80 / 200, logit / residual.
+  \item LightGBM \{\code{block\_population\_ratio}\}, 7 / 20 / 200, logit / residual. Phát hành dù kém lag-1 trên holdout (không có cổng chất lượng).
   \item Kèm dự báo ngoài mẫu 2020--2025 (18.583 chương trình-năm) làm \textbf{lịch sử dự báo}.
-  \item Pipeline và notebook cho cùng kết quả holdout (RMSE 0,1534; bao phủ 0,765).
+  \item Pipeline và notebook cho cùng kết quả holdout (RMSE 0,1886; bao phủ 0,601).
 \end{itemize}
 \end{column}
 \begin{column}{0.48\textwidth}
@@ -761,6 +1398,7 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \section{Kết luận}
 %=========================================================
 
+\subsection{Hạn chế}
 \begin{frame}
 \frametitle{Hạn chế}
 \begin{columns}[T]
@@ -776,7 +1414,9 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \begin{column}{0.48\textwidth}
 \textbf{Phương pháp và đánh giá}
 \begin{itemize}\small
-  \item Trên năm phát triển, mô hình vẫn kém lag-1 (RMSE 0,1728 so với 0,1694).
+  \item Không đặc trưng nào hơn lag-1 ổn định qua mọi năm; holdout kém lag-1 (0,1886 so với 0,1617).
+  \item CI khi chọn đặc trưng chỉ bốc lại theo trường, không tính dao động giữa các năm.
+  \item CQR có thể cho khoảng ngược (2022).
   \item Holdout đã được xem ở các phiên bản trước, không còn độc lập hoàn toàn.
   \item Xác suất chỉ hậu kiểm bằng nhãn thay thế (không có dữ liệu đỗ, trượt thật).
   \item Ngưỡng phân tầng 0,8 / 0,5 chưa có căn cứ dữ liệu.
@@ -785,18 +1425,22 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \end{columns}
 \end{frame}
 
+\subsection{Đóng góp}
 \begin{frame}
-\frametitle{Tổng kết và hướng phát triển}
-\textbf{Đóng góp}
+\frametitle{Đóng góp}
 \begin{itemize}\small
   \item Chỉ dùng \textbf{dữ liệu công khai bên ngoài nhà trường} (điểm chuẩn, phổ điểm, mức quan tâm xã hội): người dùng bên ngoài áp dụng được, không cần chỉ tiêu hay số hồ sơ.
   \item Framework đầu-cuối trên Spark: thu thập, làm sạch có kiểm toán, dựng nhãn trên thang phân vị, huấn luyện, phát hành, API và web.
   \item Đổi bài toán điểm chuẩn sang \textbf{thang phân vị} và dự báo \textbf{phân phối} hiệu chỉnh bằng CQR, cho ra xác suất trúng tuyển.
   \item Mọi quyết định dựa trên kiểm định ngoài mẫu theo thời gian; mỗi dự báo kèm lịch sử dự báo để người dùng tự đánh giá.
 \end{itemize}
-\vspace{0.15cm}
-\textbf{Hướng phát triển}
+\end{frame}
+
+\subsection{Hướng phát triển}
+\begin{frame}
+\frametitle{Hướng phát triển}
 \begin{itemize}\small
+  \item Điều kiện ổn định theo năm khi chọn đặc trưng (không chỉ bốc lại theo trường).
   \item Mô hình tuyến tính cho đặc trưng mức năm (độ khó đề, số thí sinh) để tránh lỗi ngoại suy của cây.
   \item Thu thập lại Google Trends theo cách giữ độ phân giải; bổ sung tín hiệu thị trường lao động.
   \item Phương án dự báo cho chương trình mới; căn cứ dữ liệu cho ngưỡng phân tầng.
@@ -804,10 +1448,16 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \end{itemize}
 \end{frame}
 
+%=========================================================
+\AtBeginSection[]{} % không chèn khung mục lục trước phần tài liệu tham khảo
+\section{Tài liệu tham khảo}
+%=========================================================
+
 \begin{frame}
 \frametitle{Tài liệu tham khảo}
 \scriptsize
-% Dùng chung tệp docs/report/references.bib với báo cáo.
+% Slide không trích dẫn trong nội dung: liệt kê toàn bộ docs/report/references.bib (dùng chung với báo cáo).
+\nocite{*}
 \setbeamertemplate{bibliography item}[text]
 \bibliographystyle{IEEEtran}
 \bibliography{../references}
@@ -816,12 +1466,7 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \setbeamertemplate{footline}{}
 \begin{frame}
     \centering
-    \vspace{1cm}
-    \textcolor{MainColor}{\textbf{\Huge{CẢM ƠN}}}\\
-    \vspace{0.3cm}
-    \textit{\Large{Cảm ơn thầy và các bạn đã lắng nghe}}\\
-    \vspace{0.8cm}
-    \large Hỏi \& đáp
+    \textcolor{MainColor}{\textblack{\Huge{CẢM ƠN THẦY VÀ CÁC BẠN\\ĐÃ LẮNG NGHE}}}\\
 \end{frame}
 
 \end{document}

@@ -62,6 +62,20 @@ class SeedEnsemble:
         """
         return np.mean([model.predict(X) for model in self.models], axis=0)
 
+class ConstantChange:
+    """Mô hình rỗng: phần thay đổi so với lag-1 là một hằng số học từ dữ liệu huấn luyện (trung bình, hoặc phân vị alpha).
+
+    Dự báo của nó là g(prog_prior) + hằng số; đây là điểm xuất phát của bước chọn tiến dần (đặc tả mục 6.2, D20).
+    """
+
+    def __init__(self, value: float):
+        self.value = float(value)
+
+    def predict(self, X) -> np.ndarray:
+        """Trả hằng số cho mọi dòng của X."""
+        return np.full(len(X), self.value)
+
+
 # Không gian mô hình hóa phân phối của cutoff_rank. "logit": ln(cutoff_rank/(1-cutoff_rank)) ~ N(mu, sigma^2), tức cutoff_rank logit-normal
 # trên (0, 1); "raw": cutoff_rank ~ N(mu, sigma^2) cắt về [0, 1]. Không gian được chọn bằng log loss trên năm phát triển.
 SPACES = ("raw", "logit")
@@ -166,13 +180,16 @@ def fit_model(train: pd.DataFrame, features, params, objective="regression", alp
 
     Returns:
         
-        SeedEnsemble đã huấn luyện. Đầu ra của nó là phần thay đổi; dùng predict_model để có dự báo trong không gian `space`.
+        SeedEnsemble đã huấn luyện, hoặc ConstantChange khi `features` rỗng (mô hình rỗng). Đầu ra là phần thay đổi; dùng
+        predict_model để có dự báo trong không gian `space`.
     """
     settings = {**BASE_PARAMS, **params, "objective": objective}
     seeds = settings.pop("seeds", DEFAULT_SEEDS)
     if alpha is not None:
         settings["alpha"] = alpha
     target = to_space(train[TARGET], space) - lag1_offset(train, space)
+    if not list(features):
+        return ConstantChange(np.mean(target) if alpha is None else np.quantile(target, alpha))
     return SeedEnsemble(seeds, **settings).fit(train[features], target)
 
 
@@ -394,46 +411,54 @@ def bootstrap_rmse_gain(frame: pd.DataFrame, reps: int, seed: int, a="prog_prior
             "ci_high": float(np.quantile(gains, 0.975)), "reps": reps, "clusters": int(len(counts))}
 
 
-def forward_feature_selection(data: pd.DataFrame, candidates, base, params, dev_years, reps, seed) -> dict:
-    """Chọn đặc trưng tiến dần trên các năm phát triển (đặc tả mục 6.2).
+def forward_feature_selection(data: pd.DataFrame, candidates, params, dev_years, reps, seed, check_seeds=()) -> dict:
+    """Chọn đặc trưng tiến dần trên các năm phát triển, bắt đầu từ mô hình rỗng (đặc tả mục 6.2, D20).
 
-    Bắt đầu từ `base` (tương đương mốc lag-1). Mỗi vòng thử thêm từng ứng viên còn lại, chọn ứng viên giảm RMSE
-    ngoài mẫu nhiều nhất và chỉ nhận khi cận dưới khoảng tin cậy bootstrap 95% của mức giảm > 0.
+    Mô hình rỗng dự báo lag-1 cộng mức thay đổi trung bình của các năm học. Mỗi vòng thử thêm từng ứng viên còn lại, chọn
+    ứng viên giảm RMSE ngoài mẫu nhiều nhất và chỉ nhận khi cận dưới khoảng tin cậy bootstrap 95% của mức giảm > 0, và
+    điều kiện đó vẫn đúng khi huấn luyện lại với từng bộ seed trong `check_seeds`.
 
     Args:
         data: bảng Gold có nhãn.
-        candidates: danh sách đặc trưng ứng viên (kết luận của feature-analysis.ipynb, mục 5.5).
-        base: đặc trưng nền, ví dụ ["prog_prior"].
-        params: siêu tham số LightGBM dùng khi chọn.
+        candidates: danh sách đặc trưng ứng viên (cả bể, đặc tả mục 5.5).
+        params: siêu tham số LightGBM dùng khi chọn (khóa "seeds" là bộ seed chính).
         dev_years: các năm phát triển.
         reps: số lần bootstrap.
-        seed: hạt giống ngẫu nhiên.
+        seed: hạt giống ngẫu nhiên của bootstrap.
+        check_seeds: các bộ seed khác để kiểm tra lại ứng viên được nhận (độ dao động do huấn luyện lại).
 
     Returns:
-        dict features (đặc trưng đã chọn, theo thứ tự thêm vào) và steps (kết quả từng vòng, gồm mọi ứng viên).
+        dict features (đặc trưng đã chọn, theo thứ tự thêm vào) và steps (kết quả từng vòng, gồm mọi ứng viên và mức
+        cải thiện so với lag-1).
     """
-    features = list(base)
+    def gain(features, name, run_params, previous=None):
+        if previous is None:
+            previous = expanding_predictions(data, features, run_params, dev_years, quantiles=False).mu.to_numpy()
+        trial = expanding_predictions(data, features + [name], run_params, dev_years, quantiles=False)
+        return trial, bootstrap_rmse_gain(trial.assign(previous=previous), reps, seed, a="previous", b="mu")
+
+    features = []
     current = expanding_predictions(data, features, params, dev_years, quantiles=False)
-    steps = [{"added": "base", "features": list(features), "rmse": rmse(current[TARGET], current.mu)}]
-    remaining = [name for name in candidates if name not in features]
+    steps = [{"added": "base", "features": [], "rmse": rmse(current[TARGET], current.mu),
+              "vs_lag1": bootstrap_rmse_gain(current, reps, seed)}]
+    remaining = list(candidates)
     while remaining:
-        trials = []
-        for name in remaining:
-            trial = expanding_predictions(data, features + [name], params, dev_years, quantiles=False)
-            trial = trial.assign(previous=current.mu.to_numpy())
-            trials.append((name, trial, bootstrap_rmse_gain(trial, reps, seed, a="previous", b="mu")))
+        trials = [(name, *gain(features, name, params, current.mu.to_numpy())) for name in remaining]
         trials.sort(key=lambda item: item[2]["gain"], reverse=True)
         name, trial, stats = trials[0]
         step = {"best": name, "gain": stats["gain"], "ci_low": stats["ci_low"], "ci_high": stats["ci_high"],
                 "candidates": {n: s["gain"] for n, _, s in trials}}
-        if stats["ci_low"] <= 0:
+        step["seed_check"] = [] if stats["ci_low"] <= 0 else [
+            {"seeds": list(seeds), **gain(features, name, {**params, "seeds": list(seeds)})[1]} for seeds in check_seeds]
+        if stats["ci_low"] <= 0 or any(check["ci_low"] <= 0 for check in step["seed_check"]):
             step["added"] = None
             steps.append(step)
             break
         features.append(name)
         remaining.remove(name)
-        current = trial.drop(columns="previous")
-        step.update({"added": name, "features": list(features), "rmse": rmse(current[TARGET], current.mu)})
+        current = trial
+        step.update({"added": name, "features": list(features), "rmse": rmse(current[TARGET], current.mu),
+                     "vs_lag1": bootstrap_rmse_gain(current, reps, seed)})
         steps.append(step)
     return {"features": features, "steps": steps}
 

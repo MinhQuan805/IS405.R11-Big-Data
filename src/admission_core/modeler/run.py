@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from admission_core.contracts import QUANTILES, SCHEMA_VERSION, TARGET
-from admission_core.modeler.features import validate_gold
+from admission_core.modeler.features import CANDIDATE_FEATURES, validate_gold
 from admission_core.modeler.training import (SPACES, bootstrap_rmse_gain, calibrate, conformal_quantile, evaluate,
                                              expanding_predictions, fit_model, forward_feature_selection, from_space,
                                              interval_metrics, labelled, predict_model, tune)
@@ -207,9 +207,11 @@ def run_training(config) -> dict:
     # 1. Đặc trưng và siêu tham số: chỉ dùng năm phát triển, tiêu chí RMSE ngoài mẫu của mô hình điểm.
     model_cfg = config["model"]
     base_params = {**model_cfg["params"], "seeds": list(model_cfg["seeds"])}
-    selection = forward_feature_selection(data, model_cfg["candidate_features"], model_cfg["base_features"],
-                                          base_params, dev, reps, seed)
+    selection = forward_feature_selection(data, CANDIDATE_FEATURES, base_params, dev, reps, seed,
+                                          [list(seeds) for seeds in model_cfg["selection_check_seeds"]])
     features = selection["features"]
+    if not features:
+        raise ValueError("Chọn tiến dần không nhận đặc trưng nào: không có mô hình LightGBM để phát hành")
     tuning = tune(data, features, base_params, model_cfg["search_space"], dev)
     params = tuning["params"]
 

@@ -375,7 +375,7 @@ def expanding_oof(data: pd.DataFrame, features, params, years, objective="regres
     """Dự báo ngoài mẫu theo cửa sổ mở rộng: năm y dùng mô hình học từ các năm < y.
 
     Mỗi năm dùng một SeedEnsemble (trung bình các seed của model.seeds), học phần thay đổi `target` − prog_prior trên
-    thang thô; dự báo = prog_prior + đầu ra mô hình.
+    thang thô; dự báo = prog_prior + đầu ra mô hình. `features` rỗng là mô hình rỗng (phần thay đổi bằng hằng số).
 
     Returns:
         Series dự báo (chỉ số theo `data`) cho các dòng thuộc `years`; dự báo điểm được cắt về [0, 1].
@@ -386,8 +386,12 @@ def expanding_oof(data: pd.DataFrame, features, params, years, objective="regres
         settings["alpha"] = alpha
     for year in years:
         train, test = data[data.score_year < year], data[data.score_year == year]
-        model = SeedEnsemble(**settings).fit(train[list(features)], train[target] - train[OFFSET])
-        pred = test[OFFSET].to_numpy(dtype=float) + model.predict(test[list(features)])
+        change = train[target] - train[OFFSET]
+        if features:
+            shift = SeedEnsemble(**settings).fit(train[list(features)], change).predict(test[list(features)])
+        else:  # mô hình rỗng: phần thay đổi là hằng số (trung bình, hoặc phân vị alpha) của các năm học
+            shift = change.mean() if alpha is None else change.quantile(alpha)
+        pred = test[OFFSET].to_numpy(dtype=float) + shift
         out.loc[test.index] = np.clip(pred, 0, 1) if objective == "regression" else pred
     return out
 

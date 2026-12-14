@@ -1,9 +1,13 @@
 # Kế hoạch xử lý các vấn đề phụ
 
-Tài liệu đề xuất giải pháp cho các điểm nghi vấn được giao ở mục 9.2 của `docs/problem-specification.md`. Mỗi mục gồm
+Tài liệu đề xuất giải pháp cho các điểm nghi vấn được giao ở mục 9.2 của [đặc tả](problem-specification.md). Mỗi mục gồm
 **thực trạng** (số liệu lấy từ kết quả chạy thật, có ghi nguồn), **đề xuất** và **cách kiểm chứng** trước khi áp dụng.
-Khi cài đặt, quyết định và kết quả được ghi vào mục 9.1 của đặc tả. Đã cài đặt ở bản 5.2: mục 6, phương án 1 (D19). #22
+Khi cài đặt, quyết định và kết quả được ghi vào mục 9.1 của đặc tả. Đã cài đặt ở bản 5.2: mục 6, phương án 1 (D19). Đã cài đặt ở bản 5.3: mục 8, đề xuất 1–4 (D20). #22
 (cổng chất lượng) đã xử lý bằng cách bỏ cổng (D18), không cần mục riêng.
+
+Các mục 1, 3, 7, 8, 9 có đoạn **Căn cứ từ tài liệu tham khảo**, lấy từ bốn bài trong
+[docs/references](../references/CLAUDE.md) (tóm tắt và ánh xạ ở tệp đó). Các bài chỉ gợi ý phương pháp; chúng không kiểm
+chứng phương pháp trên dữ liệu của đề tài.
 
 | # (mục 9.2) | Vấn đề | Mục |
 | --- | --- | --- |
@@ -13,6 +17,9 @@ Khi cài đặt, quyết định và kết quả được ghi vào mục 9.1 c�
 | 17 | Mã hóa `school_major_city` | 4 |
 | 7, 19, 20 | Thu thập Google Trends | 5 |
 | 21 | Mô hình nền kém lag-1; ngoại suy theo năm (phương án 1 đã cài đặt) | 6 |
+| 11, 18 | Chương trình mới, chương trình thiếu lịch sử | 7 |
+| 2, 3, 23 | Phương pháp kiểm nghiệm đặc trưng phụ thuộc bối cảnh (đã cài đặt, D20; phát sinh #24) | 8 |
+| 4, 13 | Năm có cú sốc | 9 |
 
 ## 1. Ngưỡng phân tầng (#16)
 
@@ -37,6 +44,15 @@ nhân là hiệu chỉnh xác suất, cần sửa ở đó chứ không phải �
 **Phương án bổ sung.** Kết quả đã có `scenario` dựa trên khoảng 80%: phân vị thí sinh tốt hơn cận dưới
 (`passes_even_competitive`) hay kém hơn cận trên (`fails_even_relaxed`). Có thể yêu cầu tầng an toàn thỏa **cả** ngưỡng
 xác suất **và** `passes_even_competitive`, để nhãn "an toàn" không phụ thuộc hoàn toàn vào giả định phân phối chuẩn.
+
+**Căn cứ từ tài liệu tham khảo.**
+- `sharma2026` dùng đúng các mức ≥ 80%, 50–79%, < 50% để xếp ứng viên mà không kiểm định. Ngưỡng tròn phổ biến, nhưng đó
+  không phải căn cứ; cách làm ở trên thay chúng bằng mức rủi ro mục tiêu.
+- `civan2026` (Shin và cộng sự 2024, trong tổng quan): thí sinh chấp nhận hệ thống hơn khi được nói nó chỉ **tư vấn**. Tên tầng
+  "an toàn" là một lời hứa về rủi ro, nên giao diện nên nêu mức rủi ro đã kiểm định (ví dụ "trong các năm trước, khoảng 1/10
+  nguyện vọng ở tầng này trượt") và ghi rõ đây là tư vấn.
+- `dasgupta2026`: báo cáo **độ tin cậy** (reliability) của phân rã Brier riêng trong từng tầng, để biết lệch nằm ở hiệu chỉnh
+  hay ở ngưỡng.
 
 **Giới hạn.** Nhãn thay thế giả định thí sinh đỗ khi phân vị của mình không lớn hơn phân vị điểm chuẩn. Giả định này bỏ
 qua thứ tự nguyện vọng và chỉ tiêu, nên "tỷ lệ đỗ" ở đây là cận trên của tỷ lệ đỗ thật.
@@ -104,6 +120,14 @@ lập luận là đúng.
    nằm giữa khoảng 0,02 và 0,98. Chỉ số này đo đúng vùng thí sinh phải cân nhắc. Lưới phụ thuộc dự báo nên cũng phải tính
    lại cho mốc lag-1 khi so sánh.
 3. Bỏ `LOG_RANK_GRID` khỏi báo cáo chính; nếu giữ thì chỉ để phân tích độ nhạy cho nhóm điểm cao.
+
+**Căn cứ từ tài liệu tham khảo** (`dasgupta2026`).
+- Bài chỉ ra rằng khi dự báo gần như hằng (ở đó là trường ít hồ sơ), AUC và độ chính xác gộp **không còn phân biệt được mô
+  hình**, nên phải đánh giá riêng vùng đó. Đây đúng là lý do các điểm lưới xa điểm chuẩn làm chỉ số "trông tốt" ở trên, và là
+  căn cứ cho chỉ số vùng quyết định.
+- **Phân rã Brier** (Murphy 1973, bài trích dẫn): Brier = độ bất định − độ phân giải + độ tin cậy. Báo cáo ba thành phần cho
+  cả hai lưới và cho lag-1. Nếu chênh lệch Brier giữa hai lưới nằm ở độ bất định và độ phân giải (do thành phần thí sinh khác
+  nhau) chứ không ở độ tin cậy, thì hiệu chỉnh xác suất không phụ thuộc lưới; chỉ cách đặt trọng số là khác.
 
 **Kiểm chứng.** Chạy lại bước chọn phân phối (model-training mục 3) với chỉ số chính. Nếu không gian và cách tính
 $\sigma$ được chọn không đổi, chỉ cần đổi báo cáo; nếu đổi, ghi thành quyết định mới ở mục 9.1.
@@ -248,3 +272,115 @@ e 0$ ngay cả khi không có tín hiệu: nó học mức thay đổi
 - Còn lại: phương án 2 (thành phần tuyến tính cho đặc trưng mức năm, vì `score_prior_delta` vẫn gây hại mạnh nhất khi thêm
   vào nền: −0,0512) và phương án 3 (năm phát triển từ 2020). Một hướng khác đáng thử: tắt `boost_from_average` và dùng
   shrinkage mạnh để $\hat f$ thật sự bắt đầu từ 0.
+
+## 7. Chương trình mới và chương trình thiếu lịch sử (#11, #18)
+
+**Thực trạng.** Phạm vi mô hình (D13) chỉ dự báo chương trình có nhãn năm trước và ít nhất hai năm có nhãn. Ở năm holdout,
+29–32% chương trình-năm có nhãn nằm ngoài phạm vi (2024: 1.426/4.854; 2025: 1.642/5.168) *(minh chứng:
+[modeler_audit.json](../../reports/modeler_audit.json), `model_scope_by_year`; đặc tả mục 5.0)*. Năm 2026 có 1.177 chương trình
+có điểm chuẩn thật, chỉ 596 ghép được với dòng dự báo *(minh chứng: [model_training.json](../../reports/model_training.json),
+`forecast_year_check`)*. Thí sinh vẫn cần một con số cho các chương trình này.
+
+**Căn cứ từ tài liệu tham khảo.**
+- `phung2026` cũng bỏ chương trình mở sau 2021 hoặc tuyển không liên tục, và tự nêu đó là hạn chế (chưa thử cold start). D13
+  là cách làm phổ biến, không phải lời giải.
+- `dasgupta2026` gặp cùng vấn đề ở dạng khác: trường có ít hồ sơ làm mô hình chính sụp về dự báo gần hằng. Lời giải là một
+  **mô hình dự phòng** dùng ít đặc trưng bền (không cần lịch sử riêng), **trộn** với mô hình chính bằng trọng số logistic theo
+  lượng lịch sử: $\alpha(n) = 1/(1 + e^{-k(n - x_0)})$, cắt trong $[\alpha_{\min};\ \alpha_{\max}]$, rồi kiểm tra độ nhạy của
+  $x_0$, $k$.
+
+**Đề xuất.**
+1. **Mô hình dự phòng** cho chương trình thiếu lịch sử: dự báo `cutoff_rank` từ mặt bằng năm trước của trường, ngành, nhóm
+   ngành (các đặc trưng `school_*_lag1`, `major_*_lag1`, `group_*_lag1` đã có trong Gold), cùng thuộc tính chương trình năm
+   trước. Mục tiêu học là mức (không có `prog_prior` để làm mốc).
+2. **Trộn theo số năm có nhãn** $n \in \{0, 1, 2, \dots\}$: $\hat\mu = \alpha(n)\,\hat\mu_{\text{chính}} + (1 - \alpha(n))\,
+   \hat\mu_{\text{dự phòng}}$; $n = 0$ chỉ dùng dự phòng. Vì $n$ chỉ có vài giá trị, thay hàm logistic bằng một trọng số cho mỗi
+   $n$, chọn trên năm phát triển.
+3. **Độ bất định riêng.** $\sigma$ của nhóm dự phòng ước lượng riêng (CQR trên phần dư của chính nhóm đó), vì sai số lớn hơn
+   nhiều so với chương trình có lịch sử.
+
+**Kiểm chứng.**
+- **Cold start giả lập** trên năm phát triển: lấy chương trình đang trong phạm vi, che lịch sử riêng của nó, dự báo bằng mô
+  hình dự phòng; so với mốc đơn giản (trung vị `cutoff_rank` năm trước của trường) bằng RMSE và gain có CI bootstrap theo trường.
+- Theo `dasgupta2026`, không chỉ xem chỉ số gộp: kiểm tra độ phân tán của dự báo trong nhóm để chắc mô hình không trả cùng một
+  giá trị cho mọi chương trình mới.
+- Báo cáo riêng cho nhóm ngoài phạm vi ở holdout: RMSE, độ bao phủ khoảng 80%.
+- Nếu áp dụng: quyết định mới ở mục 9.1, cập nhật phạm vi (đặc tả 5.0), API (cờ "dự báo dự phòng") và giao diện.
+
+## 8. Phương pháp kiểm nghiệm đặc trưng phụ thuộc bối cảnh (#2, #3, #23)
+
+*Phần thực trạng và đề xuất dưới đây viết trước khi cài đặt (số của bản 5.2, lịch sử). Kết quả cài đặt ở cuối mục.*
+
+**Thực trạng** (đặc tả mục 5.5, 6.2; [feature_analysis.json](../../reports/feature_analysis.json),
+[model_training.json](../../reports/model_training.json)).
+- *Thêm một* đo so với nền {`prog_prior`} có RMSE 0,1834, **kém mô hình rỗng** (0,1751) vì `prog_prior` dùng làm đặc trưng gây
+  hại (−0,0083). Gain của mọi đặc trưng vì vậy được đo so với một mô hình đã học theo nhiễu.
+- *Bỏ một* đo trong toàn bể 38 đặc trưng, gồm 24 đặc trưng gây hại và nhiều cặp trùng thông tin (Spearman > 0,9, ví dụ
+  `school_mean_lag1`–`school_median_lag1` 0,978). Bỏ một đặc trưng thì đặc trưng trùng với nó bù lại, nên gain ≈ 0; còn gain
+  dương có thể là thông tin riêng, hoặc chỉ là bù nhiễu của các đặc trưng gây hại khác.
+- Cả 6 đặc trưng "đóng góp riêng" có *thêm một* âm (#3), và bước chọn tiến dần không nhận đặc trưng nào trong số đó: nhãn
+  không mang sang được bối cảnh của mô hình thật.
+- Danh sách ứng viên (7/38) quyết định bước chọn tiến dần được thử những gì. Nếu nhãn sai, đặc trưng tốt bị loại mà không bao
+  giờ được thử lại.
+- CI bootstrap chỉ bốc lại trường trên dự báo đã có, không gồm độ dao động khi huấn luyện lại (seed). 38 × 2 khoảng 95% không
+  hiệu chỉnh cho nhiều phép so sánh.
+
+**Căn cứ từ tài liệu tham khảo.** `dasgupta2026` dùng **độ quan trọng có điều kiện** (hoán vị trong nhóm theo biến điều kiện;
+Strobl và cộng sự 2008, bài trích dẫn) chính vì độ quan trọng thông thường sai lệch khi các biến tương quan: độ quan trọng của
+`qs_rank` giảm mạnh khi điều kiện theo `guardian_rank`. Đây cùng hiện tượng với *bỏ một* bị che trong bể của đề tài. Bốn bài
+không đề xuất *thêm một / bỏ một*; khung lý thuyết (liên quan mạnh, yếu; wrapper) nằm ở tài liệu ngoài thư mục (xem
+[docs/references/CLAUDE.md](../references/CLAUDE.md), mục 5.1). Hai nguồn gần nhất: Beck và cộng sự (2025, Applied
+Intelligence) yêu cầu so với dự báo ngây thơ, căn cứ cho việc bắt đầu từ mô hình rỗng và báo cáo so với lag-1; Bosschieter và
+cộng sự (2026, Scientific Reports) cho thấy đặc trưng tương quan che nhau khi đo riêng, căn cứ cho *bỏ một theo nhóm*.
+
+**Đề xuất** (theo thứ tự ưu tiên):
+1. **Chọn tiến dần trên toàn bể, bắt đầu từ mô hình rỗng** ($\hat f$ = hằng, tức lag-1 + mức thay đổi trung bình), và cho cả 38
+   đặc trưng kể cả `prog_prior` làm ứng viên. Bốn nhãn chỉ còn vai trò mô tả, không lọc ứng viên. Đây là phép thử dứt khoát:
+   nếu tập chọn được trùng tập hiện tại, bộ lọc không gây hại. Mục 6 đã thử một biến thể (bắt đầu từ lag-1 thuần,
+   $\hat f = 0$) và không nhận đặc trưng nào; cần ghi rõ biến thể đó thử trên những ứng viên nào.
+2. ***Bỏ một* theo nhóm**: gom các đặc trưng có |Spearman| > 0,9 thành nhóm, bỏ cả nhóm một lần. Gain của nhóm không bị che
+   bởi đặc trưng trùng, tương tự ý của độ quan trọng có điều kiện.
+3. ***Thêm một* so với mô hình rỗng** thay cho nền {`prog_prior`}, để gain đo đúng phần cải thiện so với mốc có ý nghĩa.
+4. **Độ bất định có cả huấn luyện lại**: với vòng cuối của chọn tiến dần (gain sát 0), lặp lại với các bộ seed khác và chỉ nhận
+   khi cận dưới CI dương ở mọi lần lặp.
+
+**Chi phí.** Mỗi vòng của đề xuất 1 cần 38 mô hình × 5 năm × 5 seed. Lần kiểm nghiệm hiện tại chạy 1.925 lần huấn luyện trong
+779 giây (đặc tả 5.5), nên mỗi vòng khoảng 6–7 phút.
+
+**Kiểm chứng.** Chạy trên năm phát triển, không chạm holdout. So tập chọn được và RMSE với tập của bản 5.2 {`prog_prior`,
+`cutoff_floor_lag1`}. Nếu khác, ghi quyết định mới ở mục 9.1, chạy lại `model-training.ipynb` và đồng bộ đặc tả, báo cáo, slide.
+
+**Kết quả cài đặt (bản 5.3, D20).** Cả bốn đề xuất đã cài đặt (`ConstantChange`, `forward_feature_selection`,
+`model.selection_check_seeds`, `group_drop` trong `feature-analysis.ipynb`). *Minh chứng:*
+[model_training.json](../../reports/model_training.json) (`selection_steps`), [feature_analysis.json](../../reports/feature_analysis.json)
+(`group_drop`), [evaluation.json](../../reports/evaluation.json).
+- Tập chọn được **khác** tập của bản 5.2: {`block_population_ratio`}, đặc trưng mà bộ lọc cũ đã loại. Trên năm phát triển:
+  0,1647, hơn mô hình rỗng 0,0104 [0,0064; 0,0142] và hơn lag-1 0,0046 [0,0012; 0,0079]; hai bộ seed kiểm tra cho cùng kết quả.
+  Vậy bộ lọc cũ **có** loại nhầm (#23 được xác nhận).
+- *Bỏ một theo nhóm*: không nhóm nào có ích khi bỏ cả nhóm, nên *bỏ một* gần 0 không phải do bị che.
+- Nhưng trên holdout, mô hình kém lag-1: 0,1886 so với 0,1617, −0,0269 [−0,0307; −0,0225], gần hết do năm 2025. Mức lợi trên
+  năm phát triển cũng đổi dấu giữa các năm (2020 +0,0363, 2022 −0,0291). Nguyên nhân: `block_population_ratio` là đặc trưng
+  theo năm, còn CI bootstrap chỉ lấy mẫu theo trường (#24). Đề xuất 4 (kiểm tra lại với seed khác) không phát hiện được vấn đề
+  này vì nó đo dao động khi huấn luyện, không đo dao động giữa các năm.
+- **Việc còn lại (chưa làm, ghi là hạn chế):** thêm điều kiện ổn định theo năm khi nhận đặc trưng (ví dụ mức lợi không âm ở đa
+  số năm phát triển, hoặc bootstrap theo năm × trường). Điều kiện này được đề xuất sau khi đã thấy holdout bản 5.3, nên nếu
+  áp dụng phải ghi rõ holdout không còn độc lập.
+
+## 9. Năm có cú sốc (#4, #13)
+
+**Thực trạng.** Năm 2025 có điểm gãy (tỷ lệ thí sinh A02 2025/2024 là 0,017, D07 là 0,077) và là năm cuối có nhãn, nằm trong
+holdout (#4). Khoảng 80% thiếu bao phủ ở năm có cú sốc: 2020 là 0,643, 2025 là 0,704 (#13) *(minh chứng:
+[feature_analysis.json](../../reports/feature_analysis.json), [model_training.json](../../reports/model_training.json))*.
+
+**Căn cứ từ tài liệu tham khảo.** `phung2026` đánh giá độ bền bằng **kịch bản sốc**: giảm 15% số hồ sơ, dịch chuyển phổ điểm,
+và cả hai; báo cáo mức suy giảm của từng chỉ số. Bài cũng nêu hạn chế "chỉ một năm kiểm tra", giống holdout hai năm của đề tài.
+
+**Đề xuất.**
+1. **Báo cáo tách năm sốc** (2020, 2025) khỏi năm thường trong mọi bảng đánh giá: RMSE, gain so với lag-1, độ bao phủ.
+2. **Kịch bản dịch chuyển phổ điểm**: trên năm phát triển, cộng một độ lệch vào các đặc trưng phổ điểm (`score_prior`,
+   `score_prior_delta`) bằng mức thay đổi lớn nhất đã thấy giữa hai năm, rồi đo độ bao phủ và RMSE. Kết quả cho biết khoảng 80%
+   cần nới bao nhiêu khi có dấu hiệu đổi chương trình thi.
+3. Nếu độ bao phủ năm sốc vẫn thấp: thử CQR có trọng số theo năm (năm gần nặng hơn) hoặc nới $\sigma$ khi phổ điểm năm nay lệch
+   xa năm trước; ghi quyết định ở mục 9.1.
+
+**Kiểm chứng.** Chỉ dùng năm phát triển để chọn cách nới; holdout chỉ báo cáo.

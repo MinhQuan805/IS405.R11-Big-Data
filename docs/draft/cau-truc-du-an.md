@@ -103,8 +103,8 @@ graph LR
 
 - BE (`inference`, `api`) **không** import Spark. API chạy được trên máy không có Java, miễn là đã có bản phát hành.
 - Thêm đặc trưng ứng viên: thêm cột trong `modeler/features.py`, khai báo trong `FEATURE_SOURCES` và trong
-  `prototype.py`, chạy lại `feature-analysis.ipynb`; nếu kết luận là "đóng góp riêng" hoặc "có tín hiệu, trùng lặp" thì thêm
-  vào `model.candidate_features` của `pipeline.yaml`. Bước chọn tiến dần quyết định có giữ hay không.
+  `prototype.py`, chạy lại `feature-analysis.ipynb`. Đặc trưng mới tự vào bể ứng viên; bước chọn tiến dần quyết định có
+  giữ hay không (D20).
 
 ### 3.3 Luồng một lần chạy `python -m admission_core run`
 
@@ -166,8 +166,9 @@ Giao diện không chứa dữ liệu tĩnh. Mọi số liệu đến từ API (
 | [side-problem-plan.md](side-problem-plan.md) | chủ dự án | Đề xuất xử lý các điểm nghi vấn ở mục 9.2 của đặc tả |
 | [statistics-cheatsheet.md](statistics-cheatsheet.md) | người mới | Thuật ngữ và công thức thống kê |
 | [../report/main-report/main.tex](../report/main-report/main.tex) | giảng viên, người đọc ngoài | Báo cáo dạng bài báo (IEEEtran, tiếng Anh, 6–8 trang), tóm tắt đặc tả; biên dịch bằng XeLaTeX |
-| [../report/slide/main.tex](../report/slide/main.tex) | hội đồng | Slide thuyết trình (Beamer, tiếng Việt), cùng cấu trúc và tài liệu tham khảo với báo cáo |
+| [../report/slide/main.tex](../report/slide/main.tex) | hội đồng | Slide thuyết trình (Beamer, tiếng Việt), 8 phần: Giới thiệu, Phát biểu bài toán, Kiến trúc hệ thống, Phân tích đặc trưng, Xây dựng mô hình, Triển khai hệ thống, Kết luận, Tài liệu tham khảo; không trích dẫn trong nội dung, liệt kê toàn bộ `references.bib` ở cuối |
 | [../report/references.bib](../report/references.bib) | (báo cáo, slide) | Tệp BibTeX dùng chung; cả hai gọi `\bibliography{../references}` với kiểu `IEEEtran` |
+| [../references/CLAUDE.md](../references/CLAUDE.md) | người viết báo cáo, agent | Tóm tắt bốn tài liệu tham khảo (bản văn bản UTF-16 nằm cùng thư mục) và ánh xạ sang nội dung đề tài |
 | decuong-KLTN.md | giảng viên | Đề cương khóa luận gốc (hiện không có trong repo) |
 
 ## 7. Tệp chưa đồng bộ

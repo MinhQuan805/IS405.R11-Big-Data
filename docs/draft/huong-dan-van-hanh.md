@@ -30,7 +30,7 @@ toàn cục khác phiên bản không gây xung đột.
 
 Tham số khác: `--config <đường dẫn yaml>`.
 
-Muốn đổi năm phát triển/holdout, cửa sổ Trends, hay đặc trưng ứng viên (`model.candidate_features`), sửa
+Muốn đổi năm phát triển/holdout, cửa sổ Trends, hay bộ seed kiểm tra khi chọn đặc trưng (`model.selection_check_seeds`), sửa
 `config/pipeline.yaml` rồi chạy lại. Đổi năm holdout sau
 khi đã xem kết quả holdout sẽ làm mất tính độc lập của đánh giá, nên không đổi.
 

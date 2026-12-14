@@ -26,16 +26,16 @@ sửa).
 
 | Loại thay đổi | Tài liệu phải cập nhật |
 | --- | --- |
-| Định nghĩa bài toán, phạm vi, nhãn `cutoff_rank`, công thức xác suất | Đặc tả mục 1, 5.0, 5.2, 5.6; báo cáo mục Problem Definition, Distribution Model; slide phần "Định nghĩa bài toán", "Mô hình phân phối"; `docs/draft/statistics-cheatsheet.md` nếu đổi ký hiệu, công thức |
+| Định nghĩa bài toán, phạm vi, nhãn `cutoff_rank`, công thức xác suất | Đặc tả mục 1, 5.0, 5.2, 5.6; báo cáo mục Problem Definition, Distribution Model; slide phần "Giới thiệu" (Phạm vi), "Phát biểu bài toán", "Xây dựng mô hình" (Mô hình phân phối và xác suất); `docs/draft/statistics-cheatsheet.md` nếu đổi ký hiệu, công thức |
 | Fetcher (`scripts-fetching/`), dữ liệu thô `data-raw/` | Đặc tả mục 3; `docs/draft/data-contract.md` mục 1; `docs/draft/side-problem-plan.md` mục 5 nếu liên quan Trends |
-| Cleaner (`src/admission_core/cleaner/`), bảng `lakehouse/silver/` | Đặc tả mục 4; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 3; số làm sạch trong báo cáo (Cleaning) và slide "Cleaner" |
-| Modeler dữ liệu (`modeler/`, Gold, đặc trưng) | Đặc tả mục 5; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 4; báo cáo mục Feature Testing; slide "Đặc trưng và kiểm nghiệm" |
-| Huấn luyện, hiệu chỉnh, đánh giá, bản phát hành | Đặc tả mục 6, 8, 9; `docs/draft/big-data-pipeline-specification.md` mục 5; `docs/draft/data-contract.md` mục 3, 4; báo cáo mục Experiments, Deployed System, Limitations; slide "Thực nghiệm và kết quả" |
-| BE (`api.py`, `inference.py`, `probability.py`), FE (`frontend/`) | Đặc tả mục 7; `docs/draft/data-contract.md` mục 5 (API); `docs/draft/huong-dan-van-hanh.md` mục 5; báo cáo mục Deployed System; slide "Hệ thống triển khai" |
+| Cleaner (`src/admission_core/cleaner/`), bảng `lakehouse/silver/` | Đặc tả mục 4; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 3; số làm sạch trong báo cáo (Cleaning) và slide "Kiến trúc hệ thống" (khung Cleaner) |
+| Modeler dữ liệu (`modeler/`, Gold, đặc trưng) | Đặc tả mục 5; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 4; báo cáo mục Feature Testing; slide "Phân tích đặc trưng" |
+| Huấn luyện, hiệu chỉnh, đánh giá, bản phát hành | Đặc tả mục 6, 8, 9; `docs/draft/big-data-pipeline-specification.md` mục 5; `docs/draft/data-contract.md` mục 3, 4; báo cáo mục Experiments, Deployed System, Limitations; slide "Xây dựng mô hình" (Kết quả thực nghiệm) |
+| BE (`api.py`, `inference.py`, `probability.py`), FE (`frontend/`) | Đặc tả mục 7; `docs/draft/data-contract.md` mục 5 (API); `docs/draft/huong-dan-van-hanh.md` mục 5; báo cáo mục Deployed System; slide "Triển khai hệ thống" |
 | Cấu hình `config/pipeline.yaml` | Mọi mục của đặc tả nhắc khóa đó; `docs/draft/huong-dan-van-hanh.md` |
 | Lệnh chạy, cài đặt, phụ thuộc (`requirements.txt`, `pyproject.toml`) | `docs/draft/huong-dan-van-hanh.md`; `README.md` mục "Chạy nhanh" |
 | Thêm, xóa, đổi tên tệp hay thư mục | `docs/draft/cau-truc-du-an.md`; bảng tài liệu trong `README.md`; mọi liên kết tới tệp đó |
-| Hạn chế mới, điểm nghi vấn mới | Đặc tả mục 8, 9.2; báo cáo mục Limitations; slide "Hạn chế"; `docs/draft/side-problem-plan.md` nếu có đề xuất xử lý |
+| Hạn chế mới, điểm nghi vấn mới | Đặc tả mục 8, 9.2; báo cáo mục Limitations; slide "Kết luận" (Hạn chế); `docs/draft/side-problem-plan.md` nếu có đề xuất xử lý |
 
 ## 3. Quy tắc về số liệu
 
@@ -56,8 +56,9 @@ sửa).
 - **Báo cáo** (`docs/report/main-report/main.tex`): mẫu IEEEtran journal theo `docs/report/sample-report/`; tiếng Anh mức B1–B2
   (câu ngắn, từ thông dụng); dài 6–8 trang; tài liệu tham khảo nằm trong tệp BibTeX dùng chung `docs/report/references.bib` (chủ dự án chọn nguồn; không tự thêm). Biên dịch:
   `latexmk -xelatex main.tex` (cần XeLaTeX cho tên tiếng Việt). Kiểm tra số trang và cảnh báo `Overfull` sau mỗi lần sửa.
-- **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. Thứ tự phần giống báo cáo; tài liệu
-  tham khảo lấy từ cùng tệp `docs/report/references.bib` nên chỉ sửa ở một nơi.
+- **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. 8 phần: Giới thiệu, Phát biểu bài toán,
+  Kiến trúc hệ thống, Phân tích đặc trưng, Xây dựng mô hình, Triển khai hệ thống, Kết luận, Tài liệu tham khảo. Slide không
+  `\cite` trong nội dung; phần cuối liệt kê toàn bộ `docs/report/references.bib` (`\nocite{*}`), tệp dùng chung với báo cáo.
 - Nút Build của LaTeX Workshop dùng recipe `latexmk (xelatex)` khai báo trong `.vscode/settings.json`; không đổi về
   pdflatex vì `fontspec` cần XeLaTeX.
 - Tệp sinh ra khi biên dịch (`*.aux`, `*.log`, `*.pdf` tạm…) không phải tài liệu; nên biên dịch ra thư mục tạm

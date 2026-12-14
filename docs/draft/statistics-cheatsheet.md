@@ -707,8 +707,9 @@ Mô hình gồm tất cả 38 đặc trưng ứng viên (bản 5.0: 43)
 Tập đặc trưng được chọn bằng bước chọn tiến dần
 
 **RMSE**: bản 5.0 chọn 8 đặc trưng, RMSE 0,1900. Bản 5.1 không chọn thêm đặc trưng nào ngoài `prog_prior` (RMSE 0,1830).
-Bản 5.2 chọn {`prog_prior`, `cutoff_floor_lag1`} (RMSE 0,1774 với tham số chọn đặc trưng). Từ bản 5.2 không có cổng chất
-lượng: LightGBM luôn được phát hành.
+Bản 5.2 chọn {`prog_prior`, `cutoff_floor_lag1`} (RMSE 0,1774 với tham số chọn đặc trưng). Bản 5.3 bắt đầu từ mô hình rỗng
+(lag-1 cộng mức thay đổi trung bình) và thử cả 38 đặc trưng; chọn {`block_population_ratio`} (RMSE 0,1647, hơn lag-1 trên năm
+phát triển nhưng kém trên holdout). Từ bản 5.2 không có cổng chất lượng: LightGBM luôn được phát hành.
 
 ---
 

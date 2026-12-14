@@ -20,11 +20,11 @@ Kết quả được ghi vào mục "Kết quả hiệu chỉnh" của `docs/pro
 | 5 | Đánh giá cuối | so với mốc lag-1 và độ bao phủ (chỉ báo cáo, không có cổng chất lượng) | holdout (một lần) |
 | 6 | Kiểm chứng năm dự báo | sai số điểm chuẩn thô so với điểm chuẩn thật đã công bố | năm dự báo |
 
-Tập ứng viên của bước 1 được đọc từ kết quả kiểm nghiệm `reports/feature_analysis.json` (notebook `feature-analysis.ipynb`).
+Tập ứng viên của bước 1 là cả bể 38 đặc trưng; kết luận của `feature-analysis.ipynb` chỉ để mô tả, không lọc (đặc tả D20).
 
 **Mục tiêu học** (đặc tả D19): mọi mô hình học phần thay đổi so với lag-1, $g(	ext{cutoff\_rank}) - g(	ext{prog\_prior})$, trong
 không gian $g$ của chính nó (thang thô cho mô hình điểm; thô hoặc logit cho mô hình phân phối), và dự báo
-$g^{-1}(g(	ext{prog\_prior}) + \hat f)$. Mô hình rỗng ($\hat f = 0$) chính là mốc lag-1.
+$g^{-1}(g(	ext{prog\_prior}) + \hat f)$. Mô hình rỗng có $\hat f$ là hằng số: mức thay đổi trung bình của các năm học.
 """)
 
 code(r"""
@@ -62,7 +62,6 @@ học từ chính chương trình đó ở năm sau, nên sai số bị đánh g
 code(r"""
 from sklearn.model_selection import KFold
 import lightgbm as lgb
-BASE = ["prog_prior"]
 pool = [f["feature"] for f in analysis["features"]]
 dev_part = data[data.score_year <= max(DEV)].reset_index(drop=True)
 mask = dev_part.score_year.isin(DEV)
@@ -78,38 +77,55 @@ print(f"RMSE trên năm phát triển, toàn bộ bể: K-fold ngẫu nhiên {P.
 
 md(r"""
 ## 1. Chọn đặc trưng
-Ứng viên là các đặc trưng mà `feature-analysis.ipynb` kết luận "đóng góp riêng" hoặc "có tín hiệu, trùng lặp".
-Bắt đầu từ nền {`prog_prior`} (lag-1 cộng phần thay đổi học theo `prog_prior`). Mỗi vòng thử thêm từng ứng viên còn lại, chọn
-ứng viên giảm RMSE ngoài mẫu nhiều nhất, và chỉ nhận khi cận dưới CI bootstrap 95% của mức giảm > 0.
+Ứng viên là **cả 38 đặc trưng** (đặc tả D20). Bắt đầu từ **mô hình rỗng**: lag-1 cộng mức thay đổi trung bình của các năm
+học. Mỗi vòng thử thêm từng ứng viên còn lại và chọn ứng viên giảm RMSE ngoài mẫu nhiều nhất. Ứng viên chỉ được nhận khi cận
+dưới CI bootstrap 95% của mức giảm > 0, và điều này vẫn đúng khi huấn luyện lại với từng bộ seed trong
+`model.selection_check_seeds` (kiểm tra độ dao động do huấn luyện lại). Mỗi bước ghi thêm mức cải thiện so với lag-1.
 """)
 code(r"""
-verdicts = {f["feature"]: f["kết luận"] for f in analysis["features"]}
-candidates = [f for f, v in verdicts.items() if v in ("đóng góp riêng", "có tín hiệu, trùng lặp") and f not in BASE]
-print("Ứng viên:", candidates)
+candidates = list(P.ALL_FEATURES)
+CHECK_SEEDS = [tuple(int(x) for x in seeds) for seeds in config["model"]["selection_check_seeds"]]
 dev_mask = dev_part.score_year.isin(DEV)
 y, clusters = dev_part.cutoff_rank[dev_mask], dev_part.school_id[dev_mask]
+lag1 = dev_part.prog_prior[dev_mask]
 started = time.perf_counter()
 
+def oof_with_seeds(features, params, seeds=None):
+    if seeds is None:
+        return P.expanding_oof(dev_part, features, params, DEV)[dev_mask]
+    saved, P.SEEDS = P.SEEDS, seeds
+    try:
+        return P.expanding_oof(dev_part, features, params, DEV)[dev_mask]
+    finally:
+        P.SEEDS = saved
+
 def forward_select(params):
-    # Chọn tiến dần từ BASE trên năm phát triển; trả về (đặc trưng đã chọn, các bước).
-    selected = list(BASE)
-    current = P.expanding_oof(dev_part, selected, params, DEV)[dev_mask]
-    steps = [{"added": "base", "features": list(selected), "rmse": P.rmse(y, current)}]
+    # Chọn tiến dần từ mô hình rỗng trên năm phát triển; trả về (đặc trưng đã chọn, các bước). Cùng quy trình với
+    # admission_core.modeler.training.forward_feature_selection.
+    selected = []
+    current = oof_with_seeds(selected, params)
+    steps = [{"added": "base", "features": [], "rmse": P.rmse(y, current),
+              "vs_lag1": P.cluster_bootstrap_gain(y, lag1, current, clusters, REPS, SEED)}]
     remaining = list(candidates)
     while remaining:
         trials = {}
         for name in remaining:
-            pred = P.expanding_oof(dev_part, selected + [name], params, DEV)[dev_mask]
+            pred = oof_with_seeds(selected + [name], params)
             trials[name] = (P.cluster_bootstrap_gain(y, current, pred, clusters, REPS, SEED), pred)
         best = max(trials, key=lambda n: trials[n][0]["gain"])
         stats_best, pred_best = trials[best]
         step = {"best": best, **stats_best, "candidates": {n: round(t[0]["gain"], 6) for n, t in trials.items()}}
-        if stats_best["ci_low"] <= 0:
+        step["seed_check"] = [] if stats_best["ci_low"] <= 0 else [
+            {"seeds": list(seeds), **P.cluster_bootstrap_gain(y, oof_with_seeds(selected, params, seeds),
+                                                              oof_with_seeds(selected + [best], params, seeds),
+                                                              clusters, REPS, SEED)} for seeds in CHECK_SEEDS]
+        if stats_best["ci_low"] <= 0 or any(c["ci_low"] <= 0 for c in step["seed_check"]):
             step["added"] = None
             steps.append(step)
             break
         selected.append(best); remaining.remove(best); current = pred_best
-        step.update({"added": best, "rmse": P.rmse(y, current)})
+        step.update({"added": best, "rmse": P.rmse(y, current),
+                     "vs_lag1": P.cluster_bootstrap_gain(y, lag1, current, clusters, REPS, SEED)})
         steps.append(step)
     return selected, steps
 
@@ -117,7 +133,9 @@ selected, steps = forward_select(BASE_PARAMS)
 FEATURES = selected
 for s in steps:
     print(s.get("added"), "| RMSE", round(s.get("rmse", float("nan")), 5), "| gain", round(s.get("gain", 0), 5),
-          "CI", (round(s.get("ci_low", 0), 5), round(s.get("ci_high", 0), 5)), "| best:", s.get("best"))
+          "CI", (round(s.get("ci_low", 0), 5), round(s.get("ci_high", 0), 5)), "| best:", s.get("best"),
+          "| so với lag-1:", {k: round(v, 5) for k, v in s.get("vs_lag1", {}).items()},
+          "| kiểm tra seed (cận dưới):", [round(c["ci_low"], 5) for c in s.get("seed_check", [])])
 print("Đặc trưng được chọn:", FEATURES, f"| {time.perf_counter() - started:.0f} s")
 """)
 
