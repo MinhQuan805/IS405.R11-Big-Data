@@ -375,7 +375,7 @@ def expanding_oof(data: pd.DataFrame, features, params, years, objective="regres
     """Dự báo ngoài mẫu theo cửa sổ mở rộng: năm y dùng mô hình học từ các năm < y.
 
     Mỗi năm dùng một SeedEnsemble (trung bình các seed của model.seeds), học phần thay đổi `target` − prog_prior trên
-    thang thô; dự báo = prog_prior + đầu ra mô hình. `features` rỗng là mô hình rỗng (phần thay đổi bằng hằng số).
+    thang thô; dự báo = prog_prior + đầu ra mô hình. `features` rỗng là mốc lag-1 (phần thay đổi bằng 0, đặc tả D21).
 
     Returns:
         Series dự báo (chỉ số theo `data`) cho các dòng thuộc `years`; dự báo điểm được cắt về [0, 1].
@@ -389,25 +389,40 @@ def expanding_oof(data: pd.DataFrame, features, params, years, objective="regres
         change = train[target] - train[OFFSET]
         if features:
             shift = SeedEnsemble(**settings).fit(train[list(features)], change).predict(test[list(features)])
-        else:  # mô hình rỗng: phần thay đổi là hằng số (trung bình, hoặc phân vị alpha) của các năm học
-            shift = change.mean() if alpha is None else change.quantile(alpha)
+        elif objective == "regression":  # không đặc trưng: mốc lag-1, trạng thái xuất phát của mọi quyết định (D21)
+            shift = 0.0
+        else:  # phân vị không đặc trưng: phân vị thực nghiệm của phần thay đổi (D23)
+            shift = float(np.quantile(change, alpha))
         pred = test[OFFSET].to_numpy(dtype=float) + shift
         out.loc[test.index] = np.clip(pred, 0, 1) if objective == "regression" else pred
     return out
 
 
-def cluster_bootstrap_gain(y, pred_a, pred_b, clusters, reps=500, seed=42) -> dict:
-    """RMSE(a) − RMSE(b) và khoảng tin cậy 95% bằng bootstrap theo cụm (trường). gain > 0 nghĩa là b tốt hơn a."""
-    frame = pd.DataFrame({"c": np.asarray(clusters), "a": (np.asarray(y) - np.asarray(pred_a)) ** 2,
-                          "b": (np.asarray(y) - np.asarray(pred_b)) ** 2})
-    agg = frame.groupby("c").agg(a=("a", "sum"), b=("b", "sum"), n=("a", "size"))
-    a, b, n = agg.a.to_numpy(), agg.b.to_numpy(), agg.n.to_numpy()
+def cluster_bootstrap_gain_loss(clusters, years, loss_a, loss_b, reps=500, seed=42, root=False) -> dict:
+    """Mức lợi mean(loss_a) − mean(loss_b) (căn trước khi trừ nếu root) và CI 95% bằng bootstrap hai chiều (trường, năm).
+
+    Mỗi lần lấy mẫu lại chọn có hoàn lại các trường và, độc lập, các năm; ô (trường, năm) có trọng số bằng tích số lần
+    được chọn (D23). gain > 0 nghĩa là b tốt hơn a. Cùng phép tính với admission_core.modeler.training.cluster_bootstrap.
+    """
+    frame = pd.DataFrame({"c": np.asarray(clusters), "y": np.asarray(years), "a": np.asarray(loss_a, float),
+                          "b": np.asarray(loss_b, float), "n": 1.0})
+    cells = frame.groupby(["c", "y"])[["a", "b", "n"]].sum()
+    a, b, n = (cells[k].unstack(fill_value=0.0).to_numpy() for k in ("a", "b", "n"))
     rng = np.random.default_rng(seed)
-    picks = rng.integers(0, len(n), size=(reps, len(n)))
-    total = n[picks].sum(axis=1)
-    gains = np.sqrt(a[picks].sum(axis=1) / total) - np.sqrt(b[picks].sum(axis=1) / total)
-    point = np.sqrt(a.sum() / n.sum()) - np.sqrt(b.sum() / n.sum())
+    ws = np.stack([np.bincount(r, minlength=n.shape[0]) for r in rng.integers(0, n.shape[0], (reps, n.shape[0]))])
+    wy = np.stack([np.bincount(r, minlength=n.shape[1]) for r in rng.integers(0, n.shape[1], (reps, n.shape[1]))])
+    finish = np.sqrt if root else (lambda v: v)
+    total = np.einsum("rs,sy,ry->r", ws, n, wy)
+    gains = finish(np.einsum("rs,sy,ry->r", ws, a, wy) / total) - finish(np.einsum("rs,sy,ry->r", ws, b, wy) / total)
+    point = finish(a.sum() / n.sum()) - finish(b.sum() / n.sum())
     return {"gain": float(point), "ci_low": float(np.quantile(gains, 0.025)), "ci_high": float(np.quantile(gains, 0.975))}
+
+
+def cluster_bootstrap_gain(y, pred_a, pred_b, clusters, years, reps=500, seed=42) -> dict:
+    """RMSE(a) − RMSE(b) và khoảng tin cậy 95% bằng bootstrap hai chiều (trường, năm). gain > 0 nghĩa là b tốt hơn a."""
+    y = np.asarray(y, float)
+    return cluster_bootstrap_gain_loss(clusters, years, (y - np.asarray(pred_a, float)) ** 2,
+                                       (y - np.asarray(pred_b, float)) ** 2, reps, seed, root=True)
 
 
 # ---------------------------------------------------------------- mô hình phân phối
@@ -444,11 +459,15 @@ def distribution_oof(data: pd.DataFrame, features, params, years, space: str) ->
         train, test = data[data.score_year < year], data[data.score_year == year]
         target = to_space(train.cutoff_rank, space) - to_space(train[OFFSET], space)
         offset = to_space(test[OFFSET], space)
-        point = SeedEnsemble(**BASE_PARAMS, **params, objective="regression").fit(train[list(features)], target)
-        raw = np.column_stack([offset + SeedEnsemble(**BASE_PARAMS, **params, objective="quantile", alpha=q)
-                               .fit(train[list(features)], target).predict(test[list(features)]) for q in QUANTILES])
+        if features:
+            point = SeedEnsemble(**BASE_PARAMS, **params, objective="regression").fit(train[list(features)], target)
+            raw = np.column_stack([offset + SeedEnsemble(**BASE_PARAMS, **params, objective="quantile", alpha=q)
+                                   .fit(train[list(features)], target).predict(test[list(features)]) for q in QUANTILES])
+            mu = offset + point.predict(test[list(features)])
+        else:  # mốc lag-1 (D23): phần thay đổi 0, phân vị thực nghiệm của phần thay đổi trên năm huấn luyện
+            raw = np.column_stack([offset + float(np.quantile(target, q)) for q in QUANTILES])
+            mu = offset
         out = pd.DataFrame(index=test.index)
-        mu = offset + point.predict(test[list(features)])
         out["mu_space"] = np.clip(mu, 0, 1) if space == "raw" else mu
         out["mu"] = from_space(mu, space)
         out["y_space"] = to_space(test.cutoff_rank, space)
@@ -487,9 +506,12 @@ def calibrate_cqr(oof: pd.DataFrame, years: pd.Series, level: float, space: str)
         prev = frame[frame.score_year == year - 1]
         if prev.empty:
             continue
-        q_hat = conformal_quantile(np.maximum(prev.q10 - prev.y_space, prev.y_space - prev.q90), level)
+        # CQR chuẩn hóa theo độ rộng (D22): điểm >= -0,5 nên khoảng không bao giờ bị lật (#25).
+        q_hat = conformal_quantile(np.maximum(prev.q10 - prev.y_space, prev.y_space - prev.q90)
+                                   / np.maximum(prev.q90 - prev.q10, 1e-6), level)
         cur = frame[frame.score_year == year].copy()
-        lo, hi = cur.q10 - q_hat, cur.q90 + q_hat
+        width = np.maximum(cur.q90 - cur.q10, 1e-6)
+        lo, hi = cur.q10 - q_hat * width, cur.q90 + q_hat * width
         if space == "raw":
             lo, hi = lo.clip(0, 1), hi.clip(0, 1)
         cur["conformal_q"], cur["lo_space"], cur["hi_space"] = q_hat, lo, hi

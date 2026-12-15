@@ -103,8 +103,8 @@ graph LR
 
 - BE (`inference`, `api`) **không** import Spark. API chạy được trên máy không có Java, miễn là đã có bản phát hành.
 - Thêm đặc trưng ứng viên: thêm cột trong `modeler/features.py`, khai báo trong `FEATURE_SOURCES` và trong
-  `prototype.py`, chạy lại `feature-analysis.ipynb`. Đặc trưng mới tự vào bể ứng viên; bước chọn tiến dần quyết định có
-  giữ hay không (D20).
+  `prototype.py`, chạy lại `feature-analysis.ipynb`. Đặc trưng mới tự vào bể ứng viên; bước chọn đặc trưng (quy tắc nhận chung,
+  D21) quyết định có giữ hay không.
 
 ### 3.3 Luồng một lần chạy `python -m admission_core run`
 
@@ -119,9 +119,9 @@ run_modeler_data (Spark)
   build_gold                   → gold/program_features
                                → reports/modeler_audit.json
 run_training (driver)
-  forward_feature_selection, tune         năm phát triển
+  forward_feature_selection, tune         năm phát triển, quy tắc nhận chung (accept), ablation
   expanding_predictions × {raw, logit} + calibrate (CQR)
-  chọn {raw, logit} × {interval, residual} theo log loss năm phát triển
+  chọn {raw, logit} × {interval, residual} theo log loss, nhận khi hơn phân phối lag-1
   đánh giá holdout (chỉ báo cáo)
   → reports/evaluation.json, reports/out_of_time_predictions.parquet
   publish_release → models/releases/<version>/, models/current.json
@@ -134,7 +134,7 @@ run_training (driver)
 | `conftest.py` | — | Thêm `src` vào đường dẫn; fixture `spark`; `FakeConfig` |
 | `test_cleaner.py` | một phần | Sửa lỗi mã hóa, chuẩn hóa môn, phân giải ngành, quy tắc điểm thi, quy tắc điểm chuẩn, tách Trends |
 | `test_spark.py` | có | `rank_ge` khớp numpy (kể cả sai số dấu phẩy động); yoy bất biến với hệ số chuẩn hóa; phạm vi và nhãn trên cặp (dòng, tổ hợp); Gold chỉ dùng năm trước, khởi đầu lạnh, đặc trưng phổ điểm |
-| `test_math.py` | không | Xác suất (raw, logit), phân tầng, conformal, bootstrap, giao thức theo năm không học từ năm kiểm tra |
+| `test_math.py` | không | Xác suất (raw, logit), phân tầng, CQR chuẩn hóa (không lật khoảng), bootstrap hai chiều trường × năm, mô hình không đặc trưng (lag-1), quy tắc nhận chung, khối đặc trưng tương quan, log loss từng chương trình, giao thức theo năm không học từ năm kiểm tra |
 | `test_api.py` | không | Bản phát hành tổng hợp: tra phân vị, backtest, từ chối tổ hợp sai, phát hiện artifact bị sửa, endpoint HTTP |
 
 ## 5. Giao diện `frontend/`

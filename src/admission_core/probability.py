@@ -88,7 +88,7 @@ def decision_tier(probability: float) -> dict:
 
     Returns:
         
-        dict {"code", "label"}: safe/"An toàn" (>= 0.8), competitive/"Cạnh tranh" (>= 0.5), risky/"Rủi ro cao".
+        dict {"code", "label"}: safe/"An toàn" (>= 0.91), competitive/"Cạnh tranh" (>= 0.31), risky/"Rủi ro cao" (D24).
 
     Lỗi:
         ValueError nếu probability < 0.
@@ -103,6 +103,40 @@ def decision_tier(probability: float) -> dict:
 RANK_GRID = np.round(np.arange(0.01, 1.0, 0.01), 2)
 # Lưới log: trọng số bằng nhau cho mỗi bậc độ lớn, nhấn vào vùng thí sinh điểm cao.
 LOG_RANK_GRID = np.logspace(-4, np.log10(0.99), 60)
+
+
+def _grid_probabilities(mu, sigma, actual, grid, space):
+    """Ma trận xác suất dự báo (kẹp vào [1e-6, 1 - 1e-6]) và nhãn thay thế, mỗi dòng một chương trình, mỗi cột một điểm lưới.
+
+    Args:
+        mu, sigma, actual: mảng theo chương trình (mu, sigma trong không gian `space`).
+        grid: lưới student_rank.
+        space: "raw" hoặc "logit".
+
+    Returns:
+        (p, y): hai mảng kích thước (số chương trình, số điểm lưới).
+    """
+    mu, sigma, actual = (np.asarray(x, dtype=float)[:, None] for x in (mu, sigma, actual))
+    r = np.asarray(grid, dtype=float)[None, :]
+    p = np.clip(norm.cdf((mu - transform_rank(r, space)) / sigma), 1e-6, 1 - 1e-6)
+    return p, (r <= actual).astype(float)
+
+
+def row_log_loss(mu, sigma, actual, grid=RANK_GRID, space="raw") -> np.ndarray:
+    """Log loss của từng chương trình, trung bình trên lưới; trung bình của mảng này là log_loss của calibration_table.
+
+    Dùng để bootstrap theo trường khi so hai phân phối (đặc tả D21).
+
+    Args:
+        mu, sigma, actual: như calibration_table.
+        grid: lưới student_rank.
+        space: "raw" hoặc "logit".
+
+    Returns:
+        numpy array log loss theo chương trình.
+    """
+    p, y = _grid_probabilities(mu, sigma, actual, grid, space)
+    return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p), axis=1)
 
 
 def calibration_table(mu, sigma, actual, grid=RANK_GRID, bins=10, space="raw") -> dict:
@@ -125,11 +159,7 @@ def calibration_table(mu, sigma, actual, grid=RANK_GRID, bins=10, space="raw") -
         dict brier, log_loss, ece, pairs (số cặp chương trình × điểm lưới) và reliability (danh sách bin với
         bin_low, bin_high, count, mean_predicted, observed_rate).
     """
-    mu, sigma, actual = (np.asarray(x, dtype=float)[:, None] for x in (mu, sigma, actual))
-    r = np.asarray(grid, dtype=float)[None, :]
-    p = np.clip(norm.cdf((mu - transform_rank(r, space)) / sigma), 1e-6, 1 - 1e-6)
-    y = (r <= actual).astype(float)
-    p, y = p.ravel(), y.ravel()
+    p, y = (values.ravel() for values in _grid_probabilities(mu, sigma, actual, grid, space))
     edges = np.linspace(0, 1, bins + 1)
     index = np.clip(np.digitize(p, edges) - 1, 0, bins - 1)
     table = []

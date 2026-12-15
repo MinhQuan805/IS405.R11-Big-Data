@@ -1,9 +1,9 @@
 """Modeler (huấn luyện): LightGBM điểm và phân vị, kiểm định theo năm, chọn đặc trưng, hiệu chỉnh conformal.
 
 Giao thức kiểm định (expanding window): dự báo năm y chỉ dùng mô hình học từ các năm < y.
-Khoảng 80% được hiệu chỉnh theo Conformalized Quantile Regression (Romano và cộng sự, 2019):
-điểm phù hợp E_i = max(q10_i - y_i, y_i - q90_i) tính trên năm y-1 (dự báo ngoài mẫu),
-Q = lượng tử mức ceil((n+1)(1-alpha))/n của E, khoảng năm y là [q10 - Q, q90 + Q].
+Khoảng 80% được hiệu chỉnh theo Conformalized Quantile Regression (Romano và cộng sự, 2019), chuẩn hóa theo độ rộng:
+điểm phù hợp E_i = max(q10_i - y_i, y_i - q90_i) / (q90_i - q10_i) tính trên năm y-1 (dự báo ngoài mẫu),
+Q = lượng tử mức ceil((n+1)(1-alpha))/n của E, khoảng năm y là [q10 - Q·w, q90 + Q·w] với w = q90 - q10 (D22).
 Giả định: sai số các năm liền kề có thể hoán đổi (exchangeable); giả định này được kiểm tra bằng độ bao phủ thực nghiệm.
 """
 import math
@@ -18,6 +18,8 @@ from admission_core.contracts import QUANTILES, TARGET
 BASE_PARAMS = {"n_jobs": 4, "verbosity": -1, "deterministic": True, "force_row_wise": True}
 # Seed mặc định khi params không có khóa "seeds" (pipeline truyền model.seeds của cấu hình).
 DEFAULT_SEEDS = (42,)
+# Độ rộng tối thiểu khi chuẩn hóa điểm CQR, tránh chia cho 0 khi hai phân vị trùng nhau.
+WIDTH_FLOOR = 1e-6
 
 
 class SeedEnsemble:
@@ -62,17 +64,21 @@ class SeedEnsemble:
         """
         return np.mean([model.predict(X) for model in self.models], axis=0)
 
-class ConstantChange:
-    """Mô hình rỗng: phần thay đổi so với lag-1 là một hằng số học từ dữ liệu huấn luyện (trung bình, hoặc phân vị alpha).
+class NoChange:
+    """Mô hình không có đặc trưng: phần thay đổi so với lag-1 là một hằng số.
 
-    Dự báo của nó là g(prog_prior) + hằng số; đây là điểm xuất phát của bước chọn tiến dần (đặc tả mục 6.2, D20).
+    Mô hình điểm: hằng số 0, tức dự báo chính là mốc lag-1, trạng thái xuất phát của mọi quyết định (đặc tả mục 6.1, D21).
+    Mô hình phân vị: phân vị thực nghiệm của phần thay đổi trên năm huấn luyện, đúng giá trị LightGBM không đặc trưng học
+    được; nhờ đó mốc lag-1 có khoảng CQR và phát hành được như mọi mô hình khác (D23).
     """
 
-    def __init__(self, value: float):
+    seeds, models = (), ()
+
+    def __init__(self, value: float = 0.0):
         self.value = float(value)
 
     def predict(self, X) -> np.ndarray:
-        """Trả hằng số cho mọi dòng của X."""
+        """Trả hằng số `value` cho mọi dòng của X."""
         return np.full(len(X), self.value)
 
 
@@ -180,16 +186,17 @@ def fit_model(train: pd.DataFrame, features, params, objective="regression", alp
 
     Returns:
         
-        SeedEnsemble đã huấn luyện, hoặc ConstantChange khi `features` rỗng (mô hình rỗng). Đầu ra là phần thay đổi; dùng
-        predict_model để có dự báo trong không gian `space`.
+        SeedEnsemble đã huấn luyện, hoặc NoChange khi `features` rỗng (mốc lag-1: 0 cho mô hình điểm, phân vị thực
+        nghiệm `alpha` của phần thay đổi cho mô hình phân vị). Đầu ra là phần thay đổi; dùng predict_model để có dự báo
+        trong không gian `space`.
     """
+    target = to_space(train[TARGET], space) - lag1_offset(train, space)
+    if not list(features):
+        return NoChange(0.0 if objective == "regression" else np.quantile(target, alpha))
     settings = {**BASE_PARAMS, **params, "objective": objective}
     seeds = settings.pop("seeds", DEFAULT_SEEDS)
     if alpha is not None:
         settings["alpha"] = alpha
-    target = to_space(train[TARGET], space) - lag1_offset(train, space)
-    if not list(features):
-        return ConstantChange(np.mean(target) if alpha is None else np.quantile(target, alpha))
     return SeedEnsemble(seeds, **settings).fit(train[features], target)
 
 
@@ -260,6 +267,45 @@ def conformal_quantile(scores: np.ndarray, level: float) -> float:
     return float(np.sort(scores)[rank - 1])
 
 
+def cqr_scores(q_lo, q_hi, y) -> np.ndarray:
+    """Điểm phù hợp CQR chuẩn hóa: max(q_lo - y, y - q_hi) / (q_hi - q_lo).
+
+    Chia cho độ rộng để Q không phụ thuộc độ rộng khoảng của năm hiệu chỉnh (D22, #25): năm 2021 có khoảng thô rộng gấp
+    khoảng 3 lần năm 2022, Q cộng thêm (không chuẩn hóa) âm tới mức làm khoảng 2022 bị lật. Điểm luôn >= -0,5.
+
+    Args:
+        q_lo: phân vị dưới (Series hoặc mảng).
+        q_hi: phân vị trên, cùng kích thước, q_hi >= q_lo.
+        y: nhãn trong cùng không gian.
+
+    Returns:
+        numpy array điểm phù hợp.
+    """
+    q_lo, q_hi, y = (np.asarray(v, dtype=float) for v in (q_lo, q_hi, y))
+    return np.maximum(q_lo - y, y - q_hi) / np.maximum(q_hi - q_lo, WIDTH_FLOOR)
+
+
+def conformal_bounds(q_lo, q_hi, q_hat: float):
+    """Khoảng CQR chuẩn hóa [q_lo - Q·w, q_hi + Q·w], w = q_hi - q_lo.
+
+    Q lấy từ cqr_scores nên Q >= -0,5, do đó lo <= hi luôn đúng (không cần chặn).
+
+    Args:
+        q_lo: phân vị dưới (Series hoặc mảng).
+        q_hi: phân vị trên, cùng kích thước.
+        q_hat: giá trị hiệu chỉnh conformal.
+
+    Returns:
+        (lo, hi) dạng numpy array.
+    """
+    q_lo, q_hi = np.asarray(q_lo, dtype=float), np.asarray(q_hi, dtype=float)
+    width = np.maximum(q_hi - q_lo, WIDTH_FLOOR)
+    lo, hi = q_lo - q_hat * width, q_hi + q_hat * width
+    # Bảo đảm của D22 (#25): khoảng không lật khi phân vị không cắt nhau (cắt nhau được đếm riêng ở crossing_rate).
+    assert np.all((lo <= hi + 1e-12) | (q_lo > q_hi)), "CQR cho khoảng lật: q_hat < -0,5?"
+    return lo, hi
+
+
 def calibrate(predictions: pd.DataFrame, level: float) -> pd.DataFrame:
     """Gắn khoảng đã hiệu chỉnh cho năm year bằng dự báo ngoài mẫu năm year-1 (trong không gian mô hình).
 
@@ -285,11 +331,11 @@ def calibrate(predictions: pd.DataFrame, level: float) -> pd.DataFrame:
         previous = predictions.loc[predictions.score_year == year - 1]
         if previous.empty:
             continue
-        scores = np.maximum(previous.q10 - previous.y_space, previous.y_space - previous.q90).to_numpy()
+        scores = cqr_scores(previous.q10, previous.q90, previous.y_space)
         q_hat = conformal_quantile(scores, level)
         current = predictions.loc[predictions.score_year == year].copy()
         current["conformal_q"] = q_hat
-        lo, hi = current.q10 - q_hat, current.q90 + q_hat
+        lo, hi = conformal_bounds(current.q10, current.q90, q_hat)
         if space == "raw":
             lo, hi = lo.clip(0, 1), hi.clip(0, 1)
         current["lo_space"], current["hi_space"] = lo, hi
@@ -383,11 +429,96 @@ def evaluate(frame: pd.DataFrame) -> dict:
     return result
 
 
-def bootstrap_rmse_gain(frame: pd.DataFrame, reps: int, seed: int, a="prog_prior", b="mu") -> dict:
-    """Khoảng tin cậy 95% của RMSE(a) - RMSE(b) bằng bootstrap theo trường (cụm), giữ tương quan trong trường.
+def cluster_bootstrap(schools, years, loss_a, loss_b, reps: int, seed: int, root=False) -> dict:
+    """Khoảng tin cậy 95% của mức lợi loss(a) - loss(b) bằng bootstrap hai chiều: theo trường và theo năm.
+
+    Mỗi lần lấy mẫu lại chọn có hoàn lại các trường và, độc lập, các năm; ô (trường, năm) có trọng số bằng tích số lần
+    được chọn. Lấy theo trường giữ tương quan trong trường; lấy theo năm đưa dao động giữa các năm vào CI (D23, #24).
+    Dùng chung cho mọi quyết định (đặc tả D21): RMSE (root=True, lấy căn của trung bình bình phương sai số) và log loss
+    (root=False, trung bình log loss từng dòng).
 
     Args:
-        frame: DataFrame có cutoff_rank, school_id và hai cột dự báo.
+        schools: mã trường của từng dòng.
+        years: năm của từng dòng.
+        loss_a: mất mát từng dòng của phương án đối chứng (trạng thái hiện tại).
+        loss_b: mất mát từng dòng của ứng viên.
+        reps: số lần lấy mẫu lại.
+        seed: hạt giống ngẫu nhiên.
+        root: True thì so căn bậc hai của trung bình (RMSE từ bình phương sai số).
+
+    Returns:
+        dict gain (giá trị điểm), ci_low, ci_high, reps, clusters (số trường), years (số năm). gain > 0 nghĩa là ứng
+        viên tốt hơn.
+    """
+    frame = pd.DataFrame({"school": np.asarray(schools), "year": np.asarray(years), "a": np.asarray(loss_a, dtype=float),
+                          "b": np.asarray(loss_b, dtype=float), "n": 1.0})
+    cells = frame.groupby(["school", "year"])[["a", "b", "n"]].sum()
+    sums_a, sums_b, counts = (cells[c].unstack(fill_value=0.0).to_numpy() for c in ("a", "b", "n"))
+    n_school, n_year = counts.shape
+    rng = np.random.default_rng(seed)
+    w_school = np.stack([np.bincount(row, minlength=n_school) for row in rng.integers(0, n_school, (reps, n_school))])
+    w_year = np.stack([np.bincount(row, minlength=n_year) for row in rng.integers(0, n_year, (reps, n_year))])
+
+    def weighted(matrix):
+        return np.einsum("rs,sy,ry->r", w_school, matrix, w_year)
+
+    finish = np.sqrt if root else (lambda value: value)
+    n = weighted(counts)
+    gains = finish(weighted(sums_a) / n) - finish(weighted(sums_b) / n)
+    point = finish(sums_a.sum() / counts.sum()) - finish(sums_b.sum() / counts.sum())
+    return {"gain": float(point), "ci_low": float(np.quantile(gains, 0.025)),
+            "ci_high": float(np.quantile(gains, 0.975)), "reps": reps, "clusters": int(n_school), "years": int(n_year)}
+
+
+def accept(stats: dict, seed_checks=()) -> bool:
+    """Quy tắc nhận chung của mọi quyết định (đặc tả D21): cận dưới CI 95% của mức lợi > 0, và vẫn > 0 với mọi bộ seed kiểm tra.
+
+    Args:
+        stats: kết quả cluster_bootstrap của ứng viên so với trạng thái hiện tại.
+        seed_checks: kết quả cluster_bootstrap của cùng phép so khi huấn luyện lại với các bộ seed khác.
+
+    Returns:
+        True nếu ứng viên được nhận.
+    """
+    return stats["ci_low"] > 0 and all(check["ci_low"] > 0 for check in seed_checks)
+
+
+def correlated_groups(frame: pd.DataFrame, features, threshold: float) -> list:
+    """Nhóm đặc trưng tương quan mạnh: thành phần liên thông của đồ thị nối hai đặc trưng có |Spearman| > threshold.
+
+    Mỗi nhóm được thử như một ứng viên khối trong bước chọn tiến dần, để không bỏ sót đặc trưng chỉ có ích khi đi cùng nhau
+    (đặc tả D21).
+
+    Args:
+        frame: dữ liệu để tính tương quan (chỉ năm phát triển và trước đó).
+        features: danh sách đặc trưng.
+        threshold: ngưỡng |Spearman|, ví dụ 0.9.
+
+    Returns:
+        Danh sách nhóm (mỗi nhóm là list đặc trưng theo thứ tự `features`), chỉ gồm nhóm có từ 2 đặc trưng.
+    """
+    corr = frame[list(features)].corr(method="spearman").abs()
+    parent = {name: name for name in features}
+
+    def root(name):
+        while parent[name] != name:
+            name = parent[name]
+        return name
+    for i, a in enumerate(features):
+        for b in features[i + 1:]:
+            if corr.loc[a, b] > threshold:
+                parent[root(a)] = root(b)
+    groups = {}
+    for name in features:
+        groups.setdefault(root(name), []).append(name)
+    return [members for members in groups.values() if len(members) > 1]
+
+
+def bootstrap_rmse_gain(frame: pd.DataFrame, reps: int, seed: int, a="prog_prior", b="mu") -> dict:
+    """Khoảng tin cậy 95% của RMSE(a) - RMSE(b) bằng bootstrap hai chiều theo trường và năm (cluster_bootstrap).
+
+    Args:
+        frame: DataFrame có cutoff_rank, school_id, score_year và hai cột dự báo.
         reps: số lần lấy mẫu lại.
         seed: hạt giống ngẫu nhiên.
         a: cột dự báo đối chứng.
@@ -397,85 +528,107 @@ def bootstrap_rmse_gain(frame: pd.DataFrame, reps: int, seed: int, a="prog_prior
         
         dict gain (giá trị điểm), ci_low, ci_high, reps, clusters (số trường). gain > 0 nghĩa là b tốt hơn a.
     """
-    rng = np.random.default_rng(seed)
-    se_a = (frame[TARGET] - frame[a]) ** 2
-    se_b = (frame[TARGET] - frame[b]) ** 2
-    by_school = pd.DataFrame({"school": frame.school_id, "a": se_a, "b": se_b}).groupby("school").agg(["sum", "count"])
-    sums_a, sums_b = by_school[("a", "sum")].to_numpy(), by_school[("b", "sum")].to_numpy()
-    counts = by_school[("a", "count")].to_numpy()
-    picks = rng.integers(0, len(counts), size=(reps, len(counts)))
-    n = counts[picks].sum(axis=1)
-    gains = np.sqrt(sums_a[picks].sum(axis=1) / n) - np.sqrt(sums_b[picks].sum(axis=1) / n)
-    point = rmse(frame[TARGET], frame[a]) - rmse(frame[TARGET], frame[b])
-    return {"gain": float(point), "ci_low": float(np.quantile(gains, 0.025)),
-            "ci_high": float(np.quantile(gains, 0.975)), "reps": reps, "clusters": int(len(counts))}
+    return cluster_bootstrap(frame.school_id, frame.score_year, (frame[TARGET] - frame[a]) ** 2,
+                             (frame[TARGET] - frame[b]) ** 2, reps, seed, root=True)
 
 
-def forward_feature_selection(data: pd.DataFrame, candidates, params, dev_years, reps, seed, check_seeds=()) -> dict:
-    """Chọn đặc trưng tiến dần trên các năm phát triển, bắt đầu từ mô hình rỗng (đặc tả mục 6.2, D20).
-
-    Mô hình rỗng dự báo lag-1 cộng mức thay đổi trung bình của các năm học. Mỗi vòng thử thêm từng ứng viên còn lại, chọn
-    ứng viên giảm RMSE ngoài mẫu nhiều nhất và chỉ nhận khi cận dưới khoảng tin cậy bootstrap 95% của mức giảm > 0, và
-    điều kiện đó vẫn đúng khi huấn luyện lại với từng bộ seed trong `check_seeds`.
+def _compare(data, features, previous_features, params, dev_years, reps, seed, check_seeds, previous=None):
+    """So mô hình có `features` với mô hình có `previous_features` trên năm phát triển, theo quy tắc chung (D21).
 
     Args:
         data: bảng Gold có nhãn.
-        candidates: danh sách đặc trưng ứng viên (cả bể, đặc tả mục 5.5).
+        features: đặc trưng của ứng viên.
+        previous_features: đặc trưng của trạng thái hiện tại.
+        params: siêu tham số (dict, hoặc cặp (của trạng thái hiện tại, của ứng viên) khi so siêu tham số).
+        dev_years: các năm phát triển.
+        reps, seed: cấu hình bootstrap.
+        check_seeds: các bộ seed kiểm tra; chỉ chạy khi bộ seed chính đã đạt.
+        previous: dự báo của trạng thái hiện tại với bộ seed chính (bỏ qua để tính lại).
+
+    Returns:
+        (trial, stats, seed_check): dự báo ngoài mẫu của ứng viên, kết quả cluster_bootstrap, và danh sách kết quả với
+        từng bộ seed kiểm tra.
+    """
+    old_params, new_params = params if isinstance(params, tuple) else (params, params)
+
+    def run(feats, run_params, seeds=None):
+        run_params = run_params if seeds is None else {**run_params, "seeds": list(seeds)}
+        return expanding_predictions(data, feats, run_params, dev_years, quantiles=False)
+
+    if previous is None:
+        previous = run(previous_features, old_params).mu.to_numpy()
+    trial = run(features, new_params)
+    stats = bootstrap_rmse_gain(trial.assign(previous=previous), reps, seed, a="previous", b="mu")
+    seed_check = [] if stats["ci_low"] <= 0 else [
+        {"seeds": list(seeds), **bootstrap_rmse_gain(
+            run(features, new_params, seeds).assign(previous=run(previous_features, old_params, seeds).mu.to_numpy()),
+            reps, seed, a="previous", b="mu")} for seeds in check_seeds]
+    return trial, stats, seed_check
+
+
+def forward_feature_selection(data: pd.DataFrame, candidates: dict, params, dev_years, reps, seed,
+                              check_seeds=()) -> dict:
+    """Bước 1 của chuỗi quyết định (đặc tả mục 6.1, D21): chọn đặc trưng tiến dần, xuất phát từ mốc lag-1.
+
+    Mỗi vòng thử thêm từng ứng viên còn lại (đặc trưng lẻ hoặc khối đặc trưng tương quan), lấy ứng viên giảm RMSE ngoài
+    mẫu nhiều nhất và nhận nó theo quy tắc chung `accept`. Vòng đầu so với lag-1, nên mức lợi vòng đầu của mỗi đặc trưng
+    chính là "hơn lag-1 bao nhiêu khi dùng một mình".
+
+    Args:
+        data: bảng Gold có nhãn.
+        candidates: dict tên ứng viên -> danh sách đặc trưng (một đặc trưng, hoặc cả khối).
         params: siêu tham số LightGBM dùng khi chọn (khóa "seeds" là bộ seed chính).
         dev_years: các năm phát triển.
         reps: số lần bootstrap.
         seed: hạt giống ngẫu nhiên của bootstrap.
-        check_seeds: các bộ seed khác để kiểm tra lại ứng viên được nhận (độ dao động do huấn luyện lại).
+        check_seeds: các bộ seed kiểm tra lại ứng viên tốt nhất.
 
     Returns:
-        dict features (đặc trưng đã chọn, theo thứ tự thêm vào) và steps (kết quả từng vòng, gồm mọi ứng viên và mức
-        cải thiện so với lag-1).
+        dict features (đặc trưng đã chọn, theo thứ tự thêm vào) và steps (mỗi vòng: ứng viên tốt nhất, mức lợi, CI,
+        kiểm tra seed, có nhận không, và mức lợi kèm CI của mọi ứng viên).
     """
-    def gain(features, name, run_params, previous=None):
-        if previous is None:
-            previous = expanding_predictions(data, features, run_params, dev_years, quantiles=False).mu.to_numpy()
-        trial = expanding_predictions(data, features + [name], run_params, dev_years, quantiles=False)
-        return trial, bootstrap_rmse_gain(trial.assign(previous=previous), reps, seed, a="previous", b="mu")
-
     features = []
     current = expanding_predictions(data, features, params, dev_years, quantiles=False)
-    steps = [{"added": "base", "features": [], "rmse": rmse(current[TARGET], current.mu),
-              "vs_lag1": bootstrap_rmse_gain(current, reps, seed)}]
-    remaining = list(candidates)
+    steps = [{"added": "lag1", "features": [], "rmse": rmse(current[TARGET], current.mu)}]
+    remaining = dict(candidates)
     while remaining:
-        trials = [(name, *gain(features, name, params, current.mu.to_numpy())) for name in remaining]
+        trials = []
+        for name, members in remaining.items():
+            trial, stats, _ = _compare(data, features + [f for f in members if f not in features], features, params,
+                                       dev_years, reps, seed, (), current.mu.to_numpy())
+            trials.append((name, trial, stats))
         trials.sort(key=lambda item: item[2]["gain"], reverse=True)
         name, trial, stats = trials[0]
-        step = {"best": name, "gain": stats["gain"], "ci_low": stats["ci_low"], "ci_high": stats["ci_high"],
-                "candidates": {n: s["gain"] for n, _, s in trials}}
-        step["seed_check"] = [] if stats["ci_low"] <= 0 else [
-            {"seeds": list(seeds), **gain(features, name, {**params, "seeds": list(seeds)})[1]} for seeds in check_seeds]
-        if stats["ci_low"] <= 0 or any(check["ci_low"] <= 0 for check in step["seed_check"]):
-            step["added"] = None
-            steps.append(step)
+        added = features + [f for f in remaining[name] if f not in features]
+        seed_check = [] if stats["ci_low"] <= 0 else _compare(data, added, features, params, dev_years, reps, seed,
+                                                                check_seeds, current.mu.to_numpy())[2]
+        step = {"best": name, "members": remaining[name], "gain": stats["gain"], "ci_low": stats["ci_low"],
+                "ci_high": stats["ci_high"], "seed_check": seed_check,
+                "candidates": {n: {k: s[k] for k in ("gain", "ci_low", "ci_high")} for n, _, s in trials}}
+        if not accept(stats, seed_check):
+            steps.append({**step, "added": None})
             break
-        features.append(name)
-        remaining.remove(name)
-        current = trial
-        step.update({"added": name, "features": list(features), "rmse": rmse(current[TARGET], current.mu),
-                     "vs_lag1": bootstrap_rmse_gain(current, reps, seed)})
-        steps.append(step)
+        features, current = added, trial
+        remaining = {n: m for n, m in remaining.items() if not set(m) <= set(features)}
+        steps.append({**step, "added": name, "features": list(features), "rmse": rmse(current[TARGET], current.mu)})
     return {"features": features, "steps": steps}
 
 
-def tune(data: pd.DataFrame, features, base_params, space, dev_years) -> dict:
-    """Chọn siêu tham số LightGBM bằng lưới đầy đủ, tiêu chí RMSE ngoài mẫu trên các năm phát triển.
+def tune(data: pd.DataFrame, features, base_params, space, dev_years, reps, seed, check_seeds=()) -> dict:
+    """Bước 2 của chuỗi quyết định (D21): lưới siêu tham số, nhận bộ tốt nhất chỉ khi nó hơn bộ mặc định theo `accept`.
 
     Args:
         data: bảng Gold có nhãn.
         features: đặc trưng đã chọn.
-        base_params: siêu tham số nền.
+        base_params: siêu tham số mặc định (trạng thái hiện tại).
         space: lưới tìm kiếm (dict num_leaves, min_child_samples, n_estimators). Không phải không gian raw/logit.
         dev_years: các năm phát triển.
+        reps, seed: cấu hình bootstrap.
+        check_seeds: các bộ seed kiểm tra.
 
     Returns:
-        
-        dict params (base_params ghép với bộ tốt nhất) và trials (RMSE của mọi bộ).
+        dict params (bộ được dùng: bộ tốt nhất nếu được nhận, ngược lại bộ mặc định), best (bộ tốt nhất của lưới),
+        accepted, gain, ci_low, ci_high, seed_check và trials (RMSE của mọi bộ).
     """
     trials = []
     for leaves in space["num_leaves"]:
@@ -486,5 +639,9 @@ def tune(data: pd.DataFrame, features, base_params, space, dev_years) -> dict:
                 trials.append({"num_leaves": leaves, "min_child_samples": child, "n_estimators": trees,
                                "rmse": rmse(pred[TARGET], pred.mu)})
     best = min(trials, key=lambda item: item["rmse"])
-    params = {**base_params, **{k: best[k] for k in ("num_leaves", "min_child_samples", "n_estimators")}}
-    return {"params": params, "trials": trials}
+    best_params = {**base_params, **{k: best[k] for k in ("num_leaves", "min_child_samples", "n_estimators")}}
+    _, stats, seed_check = _compare(data, features, features, (base_params, best_params), dev_years, reps, seed,
+                                    check_seeds)
+    accepted = accept(stats, seed_check)
+    return {"params": best_params if accepted else base_params, "best": best, "accepted": accepted,
+            **{k: stats[k] for k in ("gain", "ci_low", "ci_high")}, "seed_check": seed_check, "trials": trials}

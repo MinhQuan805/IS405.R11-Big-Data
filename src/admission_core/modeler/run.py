@@ -1,5 +1,5 @@
-"""Giai đoạn huấn luyện của Modeler: chọn đặc trưng, tinh chỉnh, kiểm định theo năm, chọn phân phối, cổng chất
-lượng, phát hành (đặc tả mục 6)."""
+"""Giai đoạn huấn luyện của Modeler: chuỗi quyết định theo một quy tắc chung (chọn đặc trưng, tinh chỉnh, chọn phân
+phối), kiểm định theo năm, phát hành (đặc tả mục 6, D21)."""
 import json
 import time
 from datetime import datetime
@@ -10,10 +10,11 @@ import pandas as pd
 
 from admission_core.contracts import QUANTILES, SCHEMA_VERSION, TARGET
 from admission_core.modeler.features import CANDIDATE_FEATURES, validate_gold
-from admission_core.modeler.training import (SPACES, bootstrap_rmse_gain, calibrate, conformal_quantile, evaluate,
-                                             expanding_predictions, fit_model, forward_feature_selection, from_space,
+from admission_core.modeler.training import (SPACES, accept, bootstrap_rmse_gain, calibrate, cluster_bootstrap,
+                                             conformal_bounds, conformal_quantile, correlated_groups, cqr_scores,
+                                             evaluate, expanding_predictions, fit_model, forward_feature_selection, from_space,
                                              interval_metrics, labelled, predict_model, tune)
-from admission_core.probability import LOG_RANK_GRID, calibration_table, sigma_from_interval
+from admission_core.probability import LOG_RANK_GRID, calibration_table, row_log_loss, sigma_from_interval
 from admission_core.release import publish_release
 
 
@@ -72,31 +73,6 @@ def load_gold(config) -> pd.DataFrame:
     # Thứ tự dòng ảnh hưởng tới lấy mẫu con của LightGBM (subsample); giữ thứ tự của Gold (PROGRAM_KEYS), giống bản
     # tham chiếu prototype.py, để kết quả tái lập được giữa pipeline và notebook.
     return gold.sort_values(["school_id", "score_code", "score_year"]).reset_index(drop=True)
-
-
-def _baseline_frame(frame: pd.DataFrame, level: float) -> pd.DataFrame:
-    """Mốc so sánh lag-1 với khoảng conformal đối xứng từ |sai số| năm trước.
-
-    Args:
-        frame: bảng Gold có nhãn (cần cutoff_rank, prog_prior, score_year).
-        level: mức bao phủ, ví dụ 0.8.
-
-    Returns:
-        
-        `frame` (bỏ năm đầu không có năm trước) thêm cột lo, hi (prog_prior ± q_hat, kẹp về [0, 1]) và conformal_q.
-    """
-    rows = []
-    for year in sorted(frame.score_year.unique()):
-        previous = frame.loc[frame.score_year == year - 1]
-        if previous.empty:
-            continue
-        q_hat = conformal_quantile(np.abs(previous[TARGET] - previous.prog_prior).to_numpy(), level)
-        current = frame.loc[frame.score_year == year].copy()
-        current["lo"] = np.clip(current.prog_prior - q_hat, 0, 1)
-        current["hi"] = np.clip(current.prog_prior + q_hat, 0, 1)
-        current["conformal_q"] = q_hat
-        rows.append(current)
-    return pd.concat(rows, ignore_index=True)
 
 
 def _probability_scores(frame, mu_column, sigma, space="raw") -> dict:
@@ -161,15 +137,14 @@ def _fit_distribution(data, forecast, features, params, space, sigma_method, las
             models: dict tên -> SeedEnsemble (mô hình điểm và ba mô hình phân vị).
             q_hat: giá trị hiệu chỉnh conformal.
     """
-    q_hat = conformal_quantile(np.maximum(last_oof.q10 - last_oof.y_space,
-                                          last_oof.y_space - last_oof.q90).to_numpy(), level)
+    q_hat = conformal_quantile(cqr_scores(last_oof.q10, last_oof.q90, last_oof.y_space), level)
     models = {"point_" + space: fit_model(data, features, params, space=space)}
     for q in QUANTILES:
         models[f"q{int(q * 100)}_{space}"] = fit_model(data, features, params, "quantile", q, space)
     point = predict_model(models["point_" + space], forecast, features, space)
     raw = np.sort(np.column_stack([predict_model(models[f"q{int(q * 100)}_{space}"], forecast, features, space)
                                    for q in QUANTILES]), axis=1)
-    lo, hi = raw[:, 0] - q_hat, raw[:, 2] + q_hat
+    lo, hi = conformal_bounds(raw[:, 0], raw[:, 2], q_hat)
     if space == "raw":
         point, raw, lo, hi = np.clip(point, 0, 1), np.clip(raw, 0, 1), np.clip(lo, 0, 1), np.clip(hi, 0, 1)
     out = pd.DataFrame(index=forecast.index)
@@ -185,10 +160,11 @@ def _fit_distribution(data, forecast, features, params, space, sigma_method, las
 
 
 def run_training(config) -> dict:
-    """Chạy tầng huấn luyện: chọn đặc trưng, tinh chỉnh, kiểm định theo năm, chọn phân phối, phát hành.
+    """Chạy tầng huấn luyện: chuỗi quyết định (đặc trưng, siêu tham số, phân phối), kiểm định theo năm, phát hành.
 
-    Ghi reports/evaluation.json và reports/out_of_time_predictions.parquet, rồi luôn phát hành LightGBM (không có cổng
-    chất lượng, quyết định D18). So sánh với mốc lag-1 trên holdout chỉ để báo cáo.
+    Mọi quyết định xuất phát từ mốc lag-1 và theo một quy tắc (đặc tả D21): ứng viên được nhận chỉ khi cận dưới CI 95% của
+    mức lợi so với trạng thái hiện tại > 0 trên năm phát triển. Bản phát hành là kết quả của chuỗi quyết định. Ghi
+    reports/evaluation.json và reports/out_of_time_predictions.parquet. Holdout chỉ để báo cáo.
 
     Args:
         config: Config. Dùng các mục evaluation, model, scope.
@@ -204,36 +180,63 @@ def run_training(config) -> dict:
     gold = load_gold(config)
     data = labelled(gold)
 
-    # 1. Đặc trưng và siêu tham số: chỉ dùng năm phát triển, tiêu chí RMSE ngoài mẫu của mô hình điểm.
+    # Bước 1, 2: đặc trưng và siêu tham số, tiêu chí RMSE ngoài mẫu của mô hình điểm trên năm phát triển.
     model_cfg = config["model"]
     base_params = {**model_cfg["params"], "seeds": list(model_cfg["seeds"])}
-    selection = forward_feature_selection(data, CANDIDATE_FEATURES, base_params, dev, reps, seed,
-                                          [list(seeds) for seeds in model_cfg["selection_check_seeds"]])
+    check_seeds = [list(seeds) for seeds in model_cfg["check_seeds"]]
+    groups = correlated_groups(data.loc[data.score_year <= max(dev)], CANDIDATE_FEATURES, model_cfg["group_threshold"])
+    candidates = {name: [name] for name in CANDIDATE_FEATURES}
+    candidates.update({"group:" + "+".join(members): members for members in groups})
+    selection = forward_feature_selection(data, candidates, base_params, dev, reps, seed, check_seeds)
+    # Bước 1 không nhận đặc trưng nào thì mô hình điểm là mốc lag-1 (NoChange); các bước sau chạy như thường (D23).
     features = selection["features"]
-    if not features:
-        raise ValueError("Chọn tiến dần không nhận đặc trưng nào: không có mô hình LightGBM để phát hành")
-    tuning = tune(data, features, base_params, model_cfg["search_space"], dev)
+    predictor = "lightgbm" if features else "lag1"
+    tuning = tune(data, features, base_params, model_cfg["search_space"], dev, reps, seed, check_seeds)
     params = tuning["params"]
+    # Ablation: bỏ từng thay đổi đã nhận khỏi mô hình cuối, đo mức mất trên năm phát triển (cùng quy tắc so sánh).
+    final_dev = expanding_predictions(data, features, params, dev, quantiles=False)
+    ablation = {name: bootstrap_rmse_gain(final_dev.assign(previous=expanding_predictions(
+        data, [f for f in features if f != name], params, dev, quantiles=False).mu.to_numpy()),
+        reps, seed, a="previous", b="mu") for name in features}
+    if tuning["accepted"]:
+        ablation["params"] = bootstrap_rmse_gain(final_dev.assign(previous=expanding_predictions(
+            data, features, base_params, dev, quantiles=False).mu.to_numpy()), reps, seed, a="previous", b="mu")
 
     # 2. Dự báo ngoài mẫu mọi năm (năm đầu chỉ để hiệu chỉnh năm kế tiếp) trong hai không gian.
     first_test = int(data.score_year.min()) + 1
     years = list(range(first_test, int(data.score_year.max()) + 1))
     oofs = {space: _distribution_oof(data, features, params, years, level, space) for space in SPACES}
     point_oof = oofs["raw"]
-    base = _baseline_frame(data.loc[data.score_year >= first_test - 1], level)
-    base = base.loc[base.score_year.isin(years)]
-    base["sigma_interval"] = sigma_from_interval(base.lo, base.hi)
+    # Phân phối của mốc lag-1: mô hình không đặc trưng, raw / interval (khoảng CQR quanh prog_prior từ phân vị thực
+    # nghiệm của phần thay đổi). Cùng định nghĩa với bản phát hành khi không nhận gì (D23).
+    lag1_oof = oofs["raw"] if not features else _distribution_oof(data, [], base_params, years, level, "raw")
+    base = lag1_oof
 
-    # 3. Chọn không gian phân phối và cách tính sigma bằng log loss (lưới đều = trọng số dân số thí sinh) trên năm phát triển.
-    candidates = {}
+    # Bước 3: phân phối. Phương án có log loss thấp nhất (lưới đều = trọng số dân số thí sinh) phải hơn phân phối của mốc
+    # lag-1 theo cùng quy tắc, bootstrap hai chiều trên log loss từng chương trình.
+    keys = ["school_id", "score_code", "score_year"]
+    dist_candidates = {}
     for space, oof in oofs.items():
         part = oof.loc[oof.score_year.isin(dev)]
         for method in ("interval", "residual"):
-            candidates[f"{space}/{method}"] = _probability_scores(part, "mu_space", part[f"sigma_{method}"].to_numpy(),
-                                                                  space)
-    chosen = min(candidates, key=lambda name: candidates[name]["log_loss"])
+            dist_candidates[f"{space}/{method}"] = _probability_scores(part, "mu_space",
+                                                                       part[f"sigma_{method}"].to_numpy(), space)
+    chosen = min(dist_candidates, key=lambda name: dist_candidates[name]["log_loss"])
     space, sigma_method = chosen.split("/")
     dist_oof = oofs[space]
+    # Cùng các dòng với phương án được chọn (năm đầu của backtest không có khoảng CQR nên không có trong dist_oof).
+    dev_base = base.merge(dist_oof.loc[dist_oof.score_year.isin(dev), keys], on=keys, validate="one_to_one")
+    part = dev_base[keys].merge(dist_oof, on=keys, validate="one_to_one")
+    distribution_test = cluster_bootstrap(
+        dev_base.school_id, dev_base.score_year,
+        row_log_loss(dev_base.prog_prior, dev_base.sigma_interval, dev_base[TARGET]),
+        row_log_loss(part.mu_space, part[f"sigma_{sigma_method}"], part[TARGET], space=space), reps, seed)
+    distribution_accepted = accept(distribution_test)
+    if not distribution_accepted:
+        # Giữ trạng thái hiện tại: phân phối của mốc lag-1 (mô hình không đặc trưng, raw / interval) (D21, D23).
+        features, params, predictor = [], base_params, "lag1"
+        chosen, space, sigma_method = "raw/interval", "raw", "interval"
+        point_oof = dist_oof = lag1_oof
 
     dev_point, hold_point = (point_oof.loc[point_oof.score_year.isin(y)] for y in (dev, holdout))
     dev_dist, hold_dist = (dist_oof.loc[dist_oof.score_year.isin(y)] for y in (dev, holdout))
@@ -249,17 +252,27 @@ def run_training(config) -> dict:
                                                         hold_dist[f"sigma_{sigma_method}"].to_numpy(), space),
                         "baseline": _probability_scores(hold_base, "prog_prior", hold_base.sigma_interval.to_numpy())},
     }
-    # Không có cổng chất lượng (quyết định D18, đặc tả mục 6.5): LightGBM luôn được phát hành. Phần so sánh với lag-1 trên
-    # holdout ở trên chỉ để báo cáo; người dùng tự đánh giá qua lịch sử dự báo ngoài mẫu đi kèm mỗi dự báo.
+    # Holdout chỉ để báo cáo: bản phát hành là kết quả của chuỗi quyết định trên năm phát triển (D21), không xem holdout.
     report = {
         "schema_version": SCHEMA_VERSION,
         "created_at": datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).isoformat(timespec="seconds"),
         "protocol": {"development_years": dev, "holdout_years": holdout, "interval_level": level,
                      "backtest_years": sorted(int(y) for y in dist_oof.score_year.unique()),
-                     "bootstrap": f"cluster bootstrap theo trường, {reps} lần", "seed": seed},
-        "feature_selection": selection, "tuning": tuning, "features": features, "params": params,
+                     "bootstrap": f"bootstrap hai chiều theo trường và năm, {reps} lần", "seed": seed},
+        "predictor": predictor,
+        "feature_selection": {**selection, "groups": groups}, "tuning": tuning, "features": features, "params": params,
         "distribution": {"chosen": chosen, "space": space, "sigma_method": sigma_method,
-                         "development": candidates},
+                         "development": dist_candidates, "vs_lag1": distribution_test,
+                         "accepted": distribution_accepted},
+        "decisions": [
+            {"step": "features", "accepted": selection["features"],
+             "rounds": [{k: st[k] for k in ("best", "gain", "ci_low", "ci_high", "added")}
+                        for st in selection["steps"][1:]]},
+            {"step": "params", "accepted": tuning["accepted"],
+             **{k: tuning[k] for k in ("gain", "ci_low", "ci_high")}},
+            {"step": "distribution", "accepted": distribution_accepted, "chosen": chosen,
+             **{k: distribution_test[k] for k in ("gain", "ci_low", "ci_high")}}],
+        "ablation": ablation,
         "development": {**evaluate(dev_point), "interval": interval_metrics(dev_dist),
                         "interval_by_year": {int(y): interval_metrics(p) for y, p in dev_dist.groupby("score_year")}},
         "holdout": holdout_report,

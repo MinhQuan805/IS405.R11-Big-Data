@@ -78,8 +78,10 @@ export interface Evaluation {
   evaluation: {
     created_at: string;
     protocol: { development_years: number[]; holdout_years: number[]; backtest_years?: number[]; interval_level: number; bootstrap: string };
+    predictor: string;
     features: string[];
-    feature_selection: { groups: string[]; steps: { added: string | null; rmse?: number; reason?: string;
+    feature_selection: { groups: string[][]; steps: { added: string | null; rmse?: number; best?: string;
+      ci_low?: number;
       candidates?: Record<string, { gain: number; ci_low: number; ci_high: number }> }[] };
     distribution: { chosen: string; space: string; sigma_method: string;
       development: Record<string, { brier: number; log_loss: number; ece: number }> };
@@ -87,7 +89,7 @@ export interface Evaluation {
     holdout: {
       lightgbm: Block_ & { by_year: Record<string, Block_>; interval_by_year: Record<string, Record<string, number>> };
       baseline_interval: { coverage_calibrated: number; width_calibrated: number };
-      rmse_gain_bootstrap: { gain: number; ci_low: number; ci_high: number; reps: number; clusters: number };
+      rmse_gain_bootstrap: { gain: number; ci_low: number; ci_high: number; reps: number; clusters: number; years: number };
       probability: Record<string, { brier: number; log_loss: number; ece: number;
         reliability: { mean_predicted: number; observed_rate: number; count: number }[] }>;
     };

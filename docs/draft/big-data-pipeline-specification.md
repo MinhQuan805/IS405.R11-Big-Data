@@ -80,19 +80,25 @@ Kết quả ghi `reports/modeler_audit.json`. Thời gian tham khảo (`local[4]
 
 ## 5. Modeler: huấn luyện (`python -m admission_core train`)
 0. Gold sắp theo `(school_id, score_code, score_year)`; mỗi mô hình là `SeedEnsemble` của `model.seeds`, học phần thay đổi
-   so với lag-1 $g(	ext{cutoff\_rank}) - g(	ext{prog\_prior})$ trong không gian $g$ của nó (`predict_model` cộng lại
-   $g(	ext{prog\_prior})$).
-1. `forward_feature_selection`: bắt đầu từ mô hình rỗng (`ConstantChange`: lag-1 cộng mức thay đổi trung bình), thêm tiến dần
-   từ cả bể `CANDIDATE_FEATURES`, bootstrap theo cụm trường; ứng viên phải qua thêm các bộ seed `model.selection_check_seeds`
-   (D20).
-2. `tune`: lưới `num_leaves × min_child_samples × n_estimators`.
-3. Dự báo ngoài mẫu mọi năm trong hai không gian `raw` và `logit`, có hồi quy phân vị và CQR.
-4. Chọn {raw, logit} × {interval, residual} theo log loss trên các năm phát triển.
-5. Đánh giá holdout một lần (chỉ báo cáo, so với mốc lag-1).
-6. Học lại trên mọi năm có nhãn, tính dự báo năm dự báo và phát hành LightGBM, kèm dự báo ngoài mẫu mọi năm làm lịch sử
-   dự báo.
+   so với lag-1 $g(\text{cutoff\_rank}) - g(\text{prog\_prior})$ trong không gian $g$ của nó (`predict_model` cộng lại
+   $g(\text{prog\_prior})$).
+Bước 1, 2 và 4 là chuỗi quyết định với một quy tắc nhận chung (`accept`, đặc tả D21): xuất phát từ mốc lag-1 (`NoChange`),
+ứng viên được nhận chỉ khi cận dưới CI 95% (bootstrap hai chiều theo trường và năm, `cluster_bootstrap`, D23) của mức lợi so với trạng thái
+hiện tại > 0 trên năm phát triển, và ở bước có huấn luyện lại còn phải đạt với từng bộ seed `model.check_seeds`.
 
-Không có cổng chất lượng (đặc tả D18): LightGBM luôn được phát hành.
+1. `forward_feature_selection`: chọn tiến dần từ lag-1; ứng viên là cả bể `CANDIDATE_FEATURES` và các khối đặc trưng có
+   |Spearman| > `model.group_threshold` (`correlated_groups`).
+2. `tune`: lưới `num_leaves × min_child_samples × n_estimators`; cấu hình tốt nhất chỉ thay `model.params` khi được nhận.
+   Ablation: bỏ từng thay đổi đã nhận khỏi mô hình cuối.
+3. Dự báo ngoài mẫu mọi năm trong hai không gian `raw` và `logit`, có hồi quy phân vị và CQR chuẩn hóa theo độ rộng khoảng
+   (`cqr_scores`, `conformal_bounds`, D22; khoảng không thể bị lật).
+4. Phương án tốt nhất trong {raw, logit} × {interval, residual} theo log loss trên các năm phát triển, nhận khi hơn phân phối
+   của mốc lag-1 (log loss từng chương trình, `row_log_loss`).
+5. Đánh giá holdout một lần (chỉ báo cáo, so với mốc lag-1).
+6. Học lại trên mọi năm có nhãn, tính dự báo năm dự báo và phát hành kết quả của chuỗi quyết định, kèm dự báo ngoài mẫu mọi
+   năm làm lịch sử dự báo. Bước 1 không nhận đặc trưng nào thì phát hành mốc lag-1 (`fit_model` trả `NoChange`; mô hình phân vị là hằng số phân vị
+   thực nghiệm của phần thay đổi; `metadata.json` ghi `predictor` = `lag1`); bước 4 không nhận thì dùng phân phối raw/interval
+   của mốc lag-1.
 
 ## 6. Phục vụ
 - `Predictor` kiểm tra `manifest.json` trước khi nạp. Phổ điểm được giữ dạng mảng numpy theo (năm, tổ hợp) để tìm kiếm nhị phân.

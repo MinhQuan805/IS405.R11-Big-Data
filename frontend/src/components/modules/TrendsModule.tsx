@@ -30,7 +30,7 @@ export function TrendsModule() {
 
   const firstStep = evaluation?.evaluation.feature_selection.steps.find((s) => s.candidates);
   const trendGroups = firstStep?.candidates
-    ? Object.entries(firstStep.candidates).filter(([g]) => g.startsWith("trends"))
+    ? Object.entries(firstStep.candidates).filter(([g]) => g.startsWith("trend_"))
     : [];
 
   return (
@@ -75,13 +75,13 @@ export function TrendsModule() {
         </Card>
         {trendGroups.length > 0 && (
           <Card title="Đóng góp vào dự báo (vòng chọn đặc trưng đầu tiên)"
-            subtitle="Mức giảm RMSE ngoài mẫu khi thêm nhóm vào mốc lag-1, trên các năm phát triển. Âm nghĩa là làm dự báo kém đi.">
+            subtitle="Mức giảm RMSE ngoài mẫu khi thêm từng đặc trưng Trends vào mốc lag-1, trên các năm phát triển. Âm nghĩa là làm dự báo kém đi.">
             <div className="h-40">
               <ResponsiveContainer>
                 <BarChart data={trendGroups.map(([g, v]) => ({ group: g, gain: v.gain, ci_low: v.ci_low }))} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                   <XAxis type="number" fontSize={11} />
-                  <YAxis type="category" dataKey="group" fontSize={11} width={96} />
+                  <YAxis type="category" dataKey="group" fontSize={11} width={150} />
                   <Tooltip formatter={(v) => Number(v).toFixed(5)} />
                   <Bar dataKey="gain">
                     {trendGroups.map(([g, v]) => <Cell key={g} fill={v.gain > 0 ? "#34c759" : "#ff3b30"} />)}
@@ -89,7 +89,7 @@ export function TrendsModule() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <Note>Kết quả này lấy trực tiếp từ reports/evaluation.json. Nhóm Trends chỉ được đưa vào mô hình khi cận dưới khoảng tin cậy 95% của mức giảm RMSE lớn hơn 0.</Note>
+            <Note>Kết quả này lấy trực tiếp từ reports/evaluation.json. Một đặc trưng chỉ được đưa vào mô hình khi cận dưới khoảng tin cậy 95% của mức giảm RMSE lớn hơn 0 (đặc tả D21).</Note>
           </Card>
         )}
       </div>

@@ -48,20 +48,22 @@ trends:
   smoothing: 1.0 # hằng số cộng khi tính log tăng trưởng để xử lý chuỗi bằng 0
 
 evaluation:
-  development_years: [2019, 2020, 2021, 2022, 2023] # dùng để chọn đặc trưng và siêu tham số
-  holdout_years: [2024, 2025] # chỉ dùng một lần cho báo cáo cuối và cổng chất lượng
+  development_years: [2019, 2020, 2021, 2022, 2023] # mọi quyết định (đặc trưng, siêu tham số, phân phối) chỉ dùng các năm này
+  holdout_years: [2024, 2025] # chỉ để báo cáo, không quyết định gì
   bootstrap_reps: 500
   seed: 42
   interval_level: 0.8
 
 model:
-  # Chọn tiến dần bắt đầu từ mô hình rỗng, ứng viên là cả bể đặc trưng (modeler/features.py CANDIDATE_FEATURES; đặc tả
-  # mục 6.2, D20). Ứng viên được nhận chỉ khi cận dưới CI 95% của mức giảm RMSE > 0 với bộ seed chính và với từng bộ seed
-  # kiểm tra dưới đây (độ dao động khi huấn luyện lại).
-  selection_check_seeds: [[47, 48, 49, 50, 51], [52, 53, 54, 55, 56]]
+  # Quy tắc quyết định chung (đặc tả D21): xuất phát từ mốc lag-1; mỗi bước (đặc trưng, siêu tham số, phân phối) nhận ứng
+  # viên chỉ khi cận dưới CI 95% của mức lợi so với trạng thái hiện tại > 0; bước có huấn luyện lại còn phải đạt với từng
+  # bộ seed kiểm tra dưới đây (độ dao động khi huấn luyện lại).
+  check_seeds: [[47, 48, 49, 50, 51], [52, 53, 54, 55, 56]]
+  # Nhóm đặc trưng có |Spearman| > ngưỡng được thử như một ứng viên khối ở bước chọn đặc trưng.
+  group_threshold: 0.9
   # Mỗi mô hình là trung bình của các LightGBM chỉ khác random_state (đặc tả mục 5.5, 6.1).
   seeds: [42, 43, 44, 45, 46]
-  # Tham số dùng khi chọn đặc trưng (giống feature-analysis.ipynb); bước tinh chỉnh chọn lại trên search_space.
+  # Tham số mặc định: dùng khi chọn đặc trưng; bước tinh chỉnh chỉ thay chúng khi bộ tốt nhất của search_space được nhận.
   params:
     n_estimators: 400
     learning_rate: 0.03
@@ -76,4 +78,4 @@ model:
     min_child_samples: [20, 80]
     n_estimators: [200, 400, 800]
 
-# Không có cổng chất lượng (đặc tả D18): LightGBM luôn được phát hành; so sánh với lag-1 trên holdout chỉ để báo cáo.
+# Bản phát hành là kết quả của chuỗi quyết định trên năm phát triển (đặc tả D21); so sánh trên holdout chỉ để báo cáo.

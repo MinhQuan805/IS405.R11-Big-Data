@@ -141,10 +141,394 @@
     "prog_prior|score_prior": 0.942,
     "prog_prior_mean_lag13_spearman_n": 15422
   },
+  "mục 6.5 (khoảng CQR theo năm)": {
+    "2020": {
+      "conformal_q": 0.1551,
+      "raw_width_median": 1.5084,
+      "inverted": 0.0,
+      "zero_width": 0.0,
+      "n": 2548
+    },
+    "2021": {
+      "conformal_q": 0.2155,
+      "raw_width_median": 1.8249,
+      "inverted": 0.0,
+      "zero_width": 0.0,
+      "n": 2816
+    },
+    "2022": {
+      "conformal_q": 0.3596,
+      "raw_width_median": 2.2574,
+      "inverted": 0.0,
+      "zero_width": 0.0,
+      "n": 3088
+    },
+    "2023": {
+      "conformal_q": 0.0164,
+      "raw_width_median": 2.2975,
+      "inverted": 0.0,
+      "zero_width": 0.0,
+      "n": 3177
+    },
+    "2024": {
+      "conformal_q": -0.0695,
+      "raw_width_median": 2.2531,
+      "inverted": 0.0,
+      "zero_width": 0.0,
+      "n": 3428
+    },
+    "2025": {
+      "conformal_q": -0.1055,
+      "raw_width_median": 2.187,
+      "inverted": 0.0,
+      "zero_width": 0.0,
+      "n": 3526
+    }
+  },
+  "mục 6.7 (ngưỡng phân tầng, #16)": {
+    "targets": {
+      "safe_min_admit": 0.9,
+      "risky_max_admit": 0.5
+    },
+    "band": 0.05,
+    "space": "logit",
+    "t_safe": 0.91,
+    "t_risky": 0.31,
+    "development_bands": {
+      "0.00": {
+        "pairs": 290446,
+        "admit_rate": 0.0165,
+        "ci_low": 0.0078,
+        "ci_high": 0.0263
+      },
+      "0.05": {
+        "pairs": 47772,
+        "admit_rate": 0.0671,
+        "ci_low": 0.028,
+        "ci_high": 0.1014
+      },
+      "0.10": {
+        "pairs": 33608,
+        "admit_rate": 0.1235,
+        "ci_low": 0.0427,
+        "ci_high": 0.2207
+      },
+      "0.15": {
+        "pairs": 28408,
+        "admit_rate": 0.175,
+        "ci_low": 0.0533,
+        "ci_high": 0.3349
+      },
+      "0.20": {
+        "pairs": 24982,
+        "admit_rate": 0.2174,
+        "ci_low": 0.0732,
+        "ci_high": 0.4132
+      },
+      "0.25": {
+        "pairs": 23008,
+        "admit_rate": 0.2626,
+        "ci_low": 0.0921,
+        "ci_high": 0.4903
+      },
+      "0.30": {
+        "pairs": 21762,
+        "admit_rate": 0.3041,
+        "ci_low": 0.1204,
+        "ci_high": 0.5401
+      },
+      "0.35": {
+        "pairs": 21399,
+        "admit_rate": 0.3479,
+        "ci_low": 0.1559,
+        "ci_high": 0.5948
+      },
+      "0.40": {
+        "pairs": 20832,
+        "admit_rate": 0.406,
+        "ci_low": 0.2277,
+        "ci_high": 0.6476
+      },
+      "0.45": {
+        "pairs": 21288,
+        "admit_rate": 0.4876,
+        "ci_low": 0.2999,
+        "ci_high": 0.7047
+      },
+      "0.50": {
+        "pairs": 21578,
+        "admit_rate": 0.5661,
+        "ci_low": 0.3854,
+        "ci_high": 0.7629
+      },
+      "0.55": {
+        "pairs": 22216,
+        "admit_rate": 0.6395,
+        "ci_low": 0.4831,
+        "ci_high": 0.811
+      },
+      "0.60": {
+        "pairs": 23312,
+        "admit_rate": 0.7151,
+        "ci_low": 0.5871,
+        "ci_high": 0.8569
+      },
+      "0.65": {
+        "pairs": 25143,
+        "admit_rate": 0.762,
+        "ci_low": 0.6522,
+        "ci_high": 0.8868
+      },
+      "0.70": {
+        "pairs": 27493,
+        "admit_rate": 0.8008,
+        "ci_low": 0.706,
+        "ci_high": 0.9114
+      },
+      "0.75": {
+        "pairs": 31332,
+        "admit_rate": 0.8419,
+        "ci_low": 0.7575,
+        "ci_high": 0.9338
+      },
+      "0.80": {
+        "pairs": 36314,
+        "admit_rate": 0.8733,
+        "ci_low": 0.8062,
+        "ci_high": 0.9494
+      },
+      "0.85": {
+        "pairs": 46147,
+        "admit_rate": 0.9052,
+        "ci_low": 0.8508,
+        "ci_high": 0.9613
+      },
+      "0.90": {
+        "pairs": 66924,
+        "admit_rate": 0.9344,
+        "ci_low": 0.895,
+        "ci_high": 0.9724
+      },
+      "0.95": {
+        "pairs": 317307,
+        "admit_rate": 0.9817,
+        "ci_low": 0.9698,
+        "ci_high": 0.9923
+      }
+    },
+    "development_at_old_thresholds_0.8_0.5": {
+      "safe": {
+        "pairs": 466692,
+        "admit_rate": 0.9589,
+        "mean_probability": 0.9564
+      },
+      "competitive": {
+        "pairs": 151074,
+        "admit_rate": 0.7324,
+        "mean_probability": 0.6613
+      },
+      "risky": {
+        "pairs": 533505,
+        "admit_rate": 0.1153,
+        "mean_probability": 0.1144
+      }
+    },
+    "development": {
+      "safe": {
+        "pairs": 373256,
+        "admit_rate": 0.975,
+        "mean_probability": 0.9805
+      },
+      "competitive": {
+        "pairs": 325200,
+        "admit_rate": 0.6945,
+        "mean_probability": 0.6548
+      },
+      "risky": {
+        "pairs": 452815,
+        "admit_rate": 0.066,
+        "mean_probability": 0.0626
+      }
+    },
+    "holdout_by_year": {
+      "2024": {
+        "safe": {
+          "pairs": 123355,
+          "admit_rate": 0.9791,
+          "mean_probability": 0.9837
+        },
+        "competitive": {
+          "pairs": 82048,
+          "admit_rate": 0.6627,
+          "mean_probability": 0.656
+        },
+        "risky": {
+          "pairs": 133969,
+          "admit_rate": 0.0321,
+          "mean_probability": 0.0553
+        }
+      },
+      "2025": {
+        "safe": {
+          "pairs": 131831,
+          "admit_rate": 0.9387,
+          "mean_probability": 0.9874
+        },
+        "competitive": {
+          "pairs": 67756,
+          "admit_rate": 0.4821,
+          "mean_probability": 0.6527
+        },
+        "risky": {
+          "pairs": 149487,
+          "admit_rate": 0.0437,
+          "mean_probability": 0.0437
+        }
+      }
+    }
+  },
+  "mục 6.7 (lưới hậu kiểm xác suất, #14)": {
+    "predictor": "lag1",
+    "space": "logit",
+    "development": {
+      "rank_grid": {
+        "brier": 0.0789,
+        "reliability": 0.0008,
+        "resolution": 0.1699,
+        "uncertainty": 0.2485
+      },
+      "log_rank_grid": {
+        "brier": 0.0314,
+        "reliability": 0.0003,
+        "resolution": 0.0864,
+        "uncertainty": 0.1178
+      },
+      "decision_zone": {
+        "brier": 0.1083,
+        "log_loss": 0.3536,
+        "pairs": 104661
+      }
+    },
+    "holdout": {
+      "rank_grid": {
+        "brier": 0.0742,
+        "reliability": 0.0021,
+        "resolution": 0.1771,
+        "uncertainty": 0.25
+      },
+      "log_rank_grid": {
+        "brier": 0.0302,
+        "reliability": 0.0001,
+        "resolution": 0.0949,
+        "uncertainty": 0.1254
+      },
+      "decision_zone": {
+        "brier": 0.1226,
+        "log_loss": 0.3949,
+        "pairs": 62586
+      }
+    }
+  },
+  "mục 6.7 (MAE so với lag-1, #12)": {
+    "development": {
+      "mu": {
+        "mae_lag1": 0.1042,
+        "mae_mu": 0.1042,
+        "gain": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "n": 11629
+      },
+      "median": {
+        "mae_lag1": 0.1042,
+        "mae_median": 0.1093,
+        "gain": -0.0052,
+        "ci_low": -0.0288,
+        "ci_high": 0.0207,
+        "n": 11629
+      }
+    },
+    "holdout": {
+      "mu": {
+        "mae_lag1": 0.0972,
+        "mae_mu": 0.0972,
+        "gain": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "n": 6954
+      },
+      "median": {
+        "mae_lag1": 0.0972,
+        "mae_median": 0.1002,
+        "gain": -0.003,
+        "ci_low": -0.0055,
+        "ci_high": -0.0006,
+        "n": 6954
+      }
+    },
+    "development_stable": {
+      "mae_lag1": 0.0531,
+      "mae_mu": 0.0531,
+      "gain": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 3818
+    },
+    "development_volatile": {
+      "mae_lag1": 0.1448,
+      "mae_mu": 0.1448,
+      "gain": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 3818
+    },
+    "stability_tertile_edges": [
+      0.043,
+      0.1234
+    ]
+  },
+  "mục 6.7 (năm sốc, #4, #13)": {
+    "shock": {
+      "years": [
+        2020,
+        2025
+      ],
+      "n": 6074,
+      "rmse_model": 0.1773,
+      "rmse_lag1": 0.1773,
+      "gain": 0.0,
+      "coverage": 0.638
+    },
+    "normal": {
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "n": 12509,
+      "rmse_model": 0.161,
+      "rmse_lag1": 0.161,
+      "gain": 0.0,
+      "coverage": 0.825
+    }
+  },
   "mục 5.5 (toàn bể so với lag-1, bootstrap)": {
     "lag1_minus_full_pool_gain": 0.00142,
-    "ci_low": -0.00244,
-    "ci_high": 0.00562,
+    "ci_low": -0.01269,
+    "ci_high": 0.01239,
     "n": 14000
+  },
+  "mục 5.5 (mã hóa school_major_city, #17)": {
+    "ordinal_0_1_2": {
+      "gain": -0.0056,
+      "ci_low": -0.02967,
+      "ci_high": 0.016
+    },
+    "two_flags": {
+      "gain": -0.0056,
+      "ci_low": -0.02967,
+      "ci_high": 0.016
+    }
   }
 }

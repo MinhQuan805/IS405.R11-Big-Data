@@ -3,7 +3,7 @@
 **Nguyên tắc:** dữ liệu và cơ sở toán học là căn cứ quyết định. Mọi giả định phải kiểm tra được trên dữ liệu. Mọi lựa chọn
 đặc trưng, siêu tham số và ngưỡng đều được quyết định bằng kiểm định ngoài mẫu theo thời gian. Mọi con số trong tài liệu
 lấy từ kết quả chạy thật: `reports/clean_audit.json` (Cleaner), `scripts-processing/notebooks/feature-analysis.ipynb` →
-`reports/feature_analysis.json` và `scripts-processing/notebooks/model-training.ipynb` → `reports/model_training.json`. Các số không có trong tệp đó được tính lại bằng `scripts-processing/verify_spec_numbers.py` → [reports/spec_verification.json](../../reports/spec_verification.json). Mỗi đoạn có số liệu có dòng *Minh chứng* kèm đường dẫn tới tệp kết quả. Số của bản 5.0, 5.1 và 5.2 là lịch sử, không còn trong tệp kết quả hiện tại, và được ghi rõ là lịch sử.
+`reports/feature_analysis.json` và `scripts-processing/notebooks/model-training.ipynb` → `reports/model_training.json`. Các số không có trong tệp đó được tính lại bằng `scripts-processing/verify_spec_numbers.py` → [reports/spec_verification.json](../../reports/spec_verification.json). Mỗi đoạn có số liệu có dòng *Minh chứng* kèm đường dẫn tới tệp kết quả. Số của bản 5.0–5.4 là lịch sử, không còn trong tệp kết quả hiện tại, và được ghi rõ là lịch sử.
 
 **Cách đọc tài liệu.** Mỗi mục trình bày theo thứ tự: hệ thống làm gì, vì sao làm như vậy, ví dụ, rồi số liệu. Ví dụ nào không
 lấy từ dữ liệu được ghi rõ là *minh họa*; mọi con số khác đều có dòng *Minh chứng*.
@@ -405,8 +405,9 @@ sai "mọi chuỗi có đỉnh 100" trong bản 5.0 (mục 5.4).
 
 Modeler đọc các bảng Silver, áp phạm vi bài toán, dựng phổ điểm, nhãn `cutoff_rank`, tín hiệu Trends và đặc trưng (Gold),
 rồi huấn luyện, hiệu chỉnh và đánh giá mô hình. Mục này trình bày theo **từng loại dữ liệu nguồn**. Mỗi loại gồm ba phần:
-*Đặc điểm của dữ liệu*, *Đặc trưng dự đoán* (giả thuyết trước khi kiểm nghiệm) và *Kết quả kiểm nghiệm thực tế* (kết quả của
-`feature-analysis.ipynb`). Phương pháp kiểm nghiệm chung ở mục 5.5.
+*Đặc điểm của dữ liệu*, *Đặc trưng dự đoán* (giả thuyết trước khi kiểm nghiệm) và *Kết quả kiểm nghiệm thực tế*: mô tả từng
+đặc trưng (`feature-analysis.ipynb`) và mức lợi của nó so với mốc lag-1 ở vòng đầu của bước chọn đặc trưng (mục 6.2). Phương
+pháp chung ở mục 5.5.
 
 > **Cài đặt.** Modeler bằng Spark nằm ở [src/admission_core/modeler/](../../src/admission_core/modeler/) (lệnh
 > `python -m admission_core data` và `train`). Bản tham chiếu pandas/duckdb
@@ -548,40 +549,38 @@ dự báo chưa có phổ điểm: dùng năm gần nhất, $\text{cdf\_year} = 
 - Khi chương trình xét nhiều tổ hợp, các đặc trưng có dạng $\frac{1}{\lvert\text{Blocks}\rvert}\sum_{\text{block}}$ được tính
   riêng trên phổ điểm của từng tổ hợp rồi lấy trung bình.
 
-**Kết quả kiểm nghiệm thực tế.** (Định nghĩa các cột ở mục 5.5; số in đậm: khoảng tin cậy của *bỏ một* không chứa 0.)
+**Kết quả kiểm nghiệm thực tế.** (Định nghĩa các cột ở mục 5.5; số in đậm: khoảng tin cậy không chứa 0.)
 
 *Cách đọc nhanh các bảng kết quả* (chi tiết ở mục 5.5): "Spearman với nhãn" cho biết đặc trưng đi cùng chiều với nhãn đến đâu;
-"Spearman với phần dư" cho biết đặc trưng có giải thích được phần mà "năm nay giống năm ngoái" chưa giải thích không. "Thêm
-một" là RMSE giảm bao nhiêu khi mô hình chỉ dùng đặc trưng đó, so với mô hình rỗng (lag-1 cộng mức thay đổi trung bình);
-"bỏ một" là RMSE tăng bao nhiêu khi bỏ đặc trưng khỏi mô hình đủ mọi đặc trưng. Số dương là có ích, số âm là có hại. Kết luận
-chỉ để mô tả; mọi đặc trưng đều được thử ở bước chọn tiến dần (mục 6.2, D20).
+"Spearman với phần dư" cho biết đặc trưng có giải thích được phần mà "năm nay giống năm ngoái" chưa giải thích không. Cột cuối
+là kết quả **vòng 1 của bước chọn đặc trưng** (mục 6.2): RMSE giảm bao nhiêu khi mô hình chỉ dùng đặc trưng đó, so với mốc
+lag-1. Số dương là tốt hơn lag-1, số âm là kém hơn. Đây là cùng một phép đo, cùng một mốc với quyết định chọn đặc trưng (D21).
 
-| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Thêm một (so với mô hình rỗng): gain [CI 95%] | Bỏ một: gain [CI 95%] | Kết luận |
-| --- | --- | --- | --- | --- | --- | --- |
-| `score_prior` | 0,0% | 0,890 | 0,035 | −0,0259 [−0,0290; −0,0227] | **−0,0010 [−0,0015; −0,0006]** | gây hại |
-| `score_prior_delta` | 0,0% | 0,107 | 0,319 | −0,0006 [−0,0034; 0,0021] | **0,0105 [0,0080; 0,0132]** | đóng góp riêng |
-| `score_density_at_prior` | 0,0% | −0,199 | 0,007 | −0,0061 [−0,0075; −0,0049] | **−0,0009 [−0,0015; −0,0004]** | gây hại |
-| `block_population_ratio` | 0,0% | −0,045 | −0,358 | 0,0104 [0,0064; 0,0142] | 0,0020 [−0,0004; 0,0043] | có tín hiệu, trùng lặp |
+| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Vòng 1: hơn lag-1 bao nhiêu khi dùng một mình [CI 95%] |
+| --- | --- | --- | --- | --- |
+| `score_prior` | 0,0% | 0,890 | 0,035 | **−0,0317 [−0,0612; −0,0016]** |
+| `score_prior_delta` | 0,0% | 0,107 | 0,319 | −0,0064 [−0,0281; 0,0174] |
+| `score_density_at_prior` | 0,0% | −0,199 | 0,007 | −0,0119 [−0,0342; 0,0078] |
+| `block_population_ratio` | 0,0% | −0,045 | −0,358 | 0,0046 [−0,0168; 0,0254] |
 
-*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features`, nhóm `score_distribution`; `seed_check`; `rmse_dev`).
+*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features`, nhóm `score_distribution`); [evaluation.json](../../reports/evaluation.json) (`feature_selection.steps[1].candidates`).
 
-- `score_prior_delta` có tương quan lớn nhất với phần dư (0,319) và **đóng góp riêng lớn nhất toàn bể** (bỏ đi thì RMSE tăng
-  0,0105), xác nhận giả thuyết "phổ điểm năm nay chứa thông tin độ khó đề". Nhưng dùng một mình thì **không đo được tác dụng**
-  so với mô hình rỗng (−0,0006 [−0,0034; 0,0021]). Nguyên nhân là **ngoại suy theo năm** (mục 9.2, #21): đặc trưng này gần như
-  hằng trong một năm (trung bình 2018 là −0,105, 2019 là +0,159, 2020 là +0,212), nên cây học từ các năm trước không có nhánh
-  cho mức của năm mới. Học phần thay đổi so với lag-1 (D19) chưa khắc phục được điều này.
+- `block_population_ratio` là **đặc trưng duy nhất của cả bể có mức lợi điểm dương khi dùng một mình** (0,0046), nhưng CI
+  [−0,0168; 0,0254] chứa 0 nên không được nhận (mục 6.2). Nó là đặc trưng theo năm: mỗi tổ hợp một năm chỉ có một giá trị. Mức
+  lợi đổi dấu giữa các năm phát triển, và ở năm 2025 (điểm gãy chương trình 2018, tỷ lệ thí sinh A02 là 0,017) mô hình dùng nó
+  dự báo sai nặng (bản 5.4, số lịch sử; mục 9.2, #24). Bootstrap theo năm (D23) đưa đúng dao động này vào CI.
+- `score_prior_delta` có tương quan lớn nhất với phần dư (0,319), tức phổ điểm năm nay có chứa thông tin độ khó đề, nhưng
+  dùng nó không hơn lag-1 (−0,0064 [−0,0281; 0,0174]). Nguyên nhân là **ngoại suy theo năm** (mục 9.2, #21): đặc trưng này
+  gần như hằng trong một năm (trung bình 2018 là −0,105, 2019 là +0,159, 2020 là +0,212), nên cây học từ các năm trước không có
+  nhánh cho mức của năm mới. Học phần thay đổi so với lag-1 (D19) chưa khắc phục được điều này.
 
   *Giải thích "ngoại suy theo năm".* Mô hình cây (LightGBM) chia dữ liệu thành các nhóm theo ngưỡng của đặc trưng và chỉ trả về
   các giá trị đã thấy khi huấn luyện. Vì `score_prior_delta` gần như bằng nhau cho mọi chương trình trong cùng một năm, mỗi năm
   huấn luyện chỉ cho cây thấy một mức. Khi năm mới có mức chưa từng gặp (ví dụ đề dễ bất thường), cây xếp nó vào nhóm gần nhất
-  đã thấy và trả về mức thay đổi của năm đó, thường là sai. Vì thế đặc trưng có thông tin thật (bỏ đi thì mô hình tệ hơn)
-  nhưng dùng một mình lại không giúp.
-- `score_prior` đổi từ "đóng góp riêng" (bản 5.1) sang "gây hại": khi mục tiêu đã là phần thay đổi so với `prog_prior`, nó
-  không thêm thông tin ngoài `score_prior_delta` ($= \text{score\_prior} - \text{prog\_prior}$).
-- `block_population_ratio` là đặc trưng duy nhất của bể **giúp rõ khi dùng một mình** (0,0104 [0,0064; 0,0142] so với mô hình
-  rỗng) và được bước chọn tiến dần nhận (mục 6.2). Nhưng nó cũng là đặc trưng theo năm: mỗi tổ hợp một năm chỉ có một giá trị.
-  Mức lợi đổi dấu giữa các năm phát triển, và ở năm 2025 (điểm gãy chương trình 2018, tỷ lệ thí sinh A02 là 0,017) mô hình dùng
-  nó dự báo sai nặng (mục 6.5; mục 9.2, #24).
+  đã thấy và trả về mức thay đổi của năm đó, thường là sai. Vì thế đặc trưng tương quan với phần dư nhưng dùng vào mô hình lại
+  không giúp.
+- `score_prior` kém lag-1 chắc chắn (−0,0317 [−0,0612; −0,0016]), nhiều nhất cả bể: khi mục tiêu đã là phần thay đổi so với `prog_prior`, nó gần như chỉ lặp
+  lại `prog_prior` (Spearman 0,942) nên mô hình học thêm nhiễu.
 
 ### 5.2 Điểm chuẩn và nhãn (`silver/cutoff_scores`)
 
@@ -698,38 +697,37 @@ dự báo thật.
 
 **Kết quả kiểm nghiệm thực tế.**
 
-| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Thêm một (so với mô hình rỗng): gain [CI 95%] | Bỏ một: gain [CI 95%] | Kết luận |
-| --- | --- | --- | --- | --- | --- | --- |
-| `prog_prior` | 0,0% | 0,881 | −0,096 | −0,0083 [−0,0113; −0,0060] | −0,0003 [−0,0008; 0,0001] | gây hại |
-| `prog_lag2` | 5,8% | 0,800 | −0,048 | 0,0000 [−0,0014; 0,0018] | **−0,0007 [−0,0012; −0,0002]** | gây hại |
-| `prog_lag3` | 29,3% | 0,733 | −0,004 | −0,0013 [−0,0026; −0,0000] | 0,0003 [−0,0001; 0,0008] | gây hại |
-| `prog_mean_lag13` | 0,0% | 0,856 | −0,056 | −0,0021 [−0,0035; −0,0005] | −0,0005 [−0,0010; 0,0000] | gây hại |
-| `prog_change_lag12` | 5,8% | 0,297 | −0,025 | −0,0044 [−0,0068; −0,0021] | **0,0010 [0,0003; 0,0018]** | đóng góp riêng |
-| `prog_std_lag13` | 1,1% | 0,237 | 0,005 | −0,0060 [−0,0073; −0,0049] | 0,0003 [−0,0002; 0,0008] | gây hại |
-| `prog_history_years` | 0,0% | 0,066 | −0,222 | −0,0025 [−0,0043; −0,0004] | **0,0006 [0,0002; 0,0011]** | đóng góp riêng |
+| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Vòng 1: hơn lag-1 bao nhiêu khi dùng một mình [CI 95%] |
+| --- | --- | --- | --- | --- |
+| `prog_prior` | 0,0% | 0,881 | −0,096 | **−0,0141 [−0,0273; −0,0028]** |
+| `prog_lag2` | 5,8% | 0,800 | −0,048 | −0,0058 [−0,0312; 0,0179] |
+| `prog_lag3` | 29,3% | 0,733 | −0,004 | −0,0071 [−0,0354; 0,0190] |
+| `prog_mean_lag13` | 0,0% | 0,856 | −0,056 | −0,0079 [−0,0310; 0,0125] |
+| `prog_change_lag12` | 5,8% | 0,297 | −0,025 | −0,0102 [−0,0320; 0,0111] |
+| `prog_std_lag13` | 1,1% | 0,237 | 0,005 | −0,0118 [−0,0377; 0,0120] |
+| `prog_history_years` | 0,0% | 0,066 | −0,222 | −0,0083 [−0,0370; 0,0176] |
 
-| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Thêm một (so với mô hình rỗng): gain [CI 95%] | Bỏ một: gain [CI 95%] | Kết luận |
-| --- | --- | --- | --- | --- | --- | --- |
-| `cutoff_lag1` | 0,0% | −0,824 | −0,159 | −0,0052 [−0,0071; −0,0035] | 0,0006 [−0,0001; 0,0013] | gây hại |
-| `cutoff_floor_lag1` | 0,0% | 0,723 | 0,155 | 0,0007 [−0,0003; 0,0016] | 0,0002 [−0,0002; 0,0006] | không đo được tác dụng |
-| `cutoff_rows_lag1` | 0,0% | −0,172 | 0,012 | −0,0000 [−0,0005; 0,0005] | 0,0003 [−0,0001; 0,0007] | không đo được tác dụng |
+| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Vòng 1: hơn lag-1 bao nhiêu khi dùng một mình [CI 95%] |
+| --- | --- | --- | --- | --- |
+| `cutoff_lag1` | 0,0% | −0,824 | −0,159 | −0,0110 [−0,0352; 0,0163] |
+| `cutoff_floor_lag1` | 0,0% | 0,723 | 0,155 | −0,0051 [−0,0268; 0,0168] |
+| `cutoff_rows_lag1` | 0,0% | −0,172 | 0,012 | −0,0058 [−0,0306; 0,0161] |
 
 *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`development`), [feature_analysis.json](../../reports/feature_analysis.json) (`rmse_dev`, `features`).
 
 - Quán tính là nguồn thông tin chính, nay nằm sẵn trong mục tiêu: mọi mô hình học phần thay đổi so với lag-1 (D19). Tức là
   mô hình không đoán thẳng phân vị năm nay, mà đoán "năm nay lệch so với năm ngoái bao nhiêu"; dự báo cuối cùng là phân vị
-  năm ngoái cộng phần lệch đó. Trên năm
-  phát triển, RMSE của lag-1 là 0,1693 và của mô hình rỗng (lag-1 cộng mức thay đổi trung bình các năm học) là 0,1751. Dùng
-  `prog_prior` làm đặc trưng **gây hại** (mô hình {`prog_prior`} 0,1834, kém mô hình rỗng 0,0083): mô hình học quan hệ "mức thay
-  đổi theo mức phân vị" từ các năm trước, nhưng quan hệ đó không lặp lại giữa các năm (mục 9.2, #21). Từ bản 5.3, bước chọn
-  tiến dần bắt đầu từ mô hình rỗng nên không còn phải giữ `prog_prior` làm nền (D20).
-- So với bản 5.0, các đặc trưng lịch sử nhãn không còn tín hiệu riêng: trong phạm vi mới mọi chương trình đều có ít nhất hai năm
-  lịch sử, nên chúng gần như trùng `prog_prior` (`prog_prior`–`prog_mean_lag13` Spearman 0,948), và nhiều đặc trưng gây hại
-  trong toàn bể. Bản 5.0 có tín hiệu chủ yếu nhờ phân biệt chương trình mới (khuyết trễ) với chương trình cũ.
-- `cutoff_floor_lag1` tương quan với phần dư 0,155, nhưng so với mô hình rỗng thì không đo được tác dụng (0,0007 [−0,0003;
-  0,0016]). Ở bản 5.2, khi đo so với nền {`prog_prior`}, nó là đặc trưng duy nhất có tín hiệu và vào mô hình phát hành; tín hiệu
-  đó chủ yếu là sửa lỗi của nền {`prog_prior`} (mục 9.2, #23). `cutoff_lag1` gây hại khi dùng một mình.
-- `prog_change_lag12` và `prog_history_years` có đóng góp riêng nhỏ trong toàn bể (0,0010 và 0,0006).
+  năm ngoái cộng phần lệch đó. Không có đặc trưng nào thì phần lệch bằng 0, chính là mốc lag-1 (RMSE 0,1693 trên năm phát
+  triển), điểm xuất phát của mọi quyết định (D21). Dùng `prog_prior` làm đặc trưng **kém lag-1** (−0,0141 [−0,0273; −0,0028]):
+  mô hình học quan hệ "mức thay đổi theo mức phân vị" từ các năm trước, nhưng quan hệ đó không lặp lại giữa các năm (mục 9.2,
+  #21).
+- Không đặc trưng lịch sử nhãn nào hơn lag-1 khi dùng một mình (mức lợi điểm đều âm). Trong phạm vi mô hình, mọi chương trình đều có ít nhất hai năm
+  lịch sử, nên các trễ xa gần như trùng `prog_prior` (`prog_prior`–`prog_mean_lag13` Spearman 0,948). Bản 5.0 có tín hiệu chủ
+  yếu nhờ phân biệt chương trình mới (khuyết trễ) với chương trình cũ. Thử cả nhóm 9 đặc trưng quanh `prog_prior` như một khối
+  cũng không hơn lag-1 (−0,0021 [−0,0140; 0,0117]; mục 5.5).
+- `cutoff_floor_lag1` tương quan với phần dư 0,155 nhưng không hơn lag-1 (−0,0051 [−0,0268; 0,0168]). Ở bản 5.2, khi đo so với nền
+  {`prog_prior`}, nó là đặc trưng duy nhất có tín hiệu và vào mô hình phát hành; tín hiệu đó chủ yếu là sửa lỗi của nền
+  {`prog_prior`} (số lịch sử; mục 9.2, #23).
 
 ### 5.3 Trường, ngành và nhóm ngành (`silver/majors`, phân giải ngành trong `silver/cutoff_scores`)
 
@@ -787,33 +785,33 @@ nhất 2 chương trình. Giá trị khuyết để trống, LightGBM học hư�
 
 **Kết quả kiểm nghiệm thực tế.**
 
-| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Thêm một (so với mô hình rỗng): gain [CI 95%] | Bỏ một: gain [CI 95%] | Kết luận |
-| --- | --- | --- | --- | --- | --- | --- |
-| `school_mean_lag1` | 0,0% | 0,752 | −0,067 | −0,0078 [−0,0108; −0,0053] | −0,0001 [−0,0006; 0,0004] | gây hại |
-| `school_median_lag1` | 0,0% | 0,741 | −0,073 | −0,0050 [−0,0094; −0,0014] | **−0,0006 [−0,0010; −0,0001]** | gây hại |
-| `school_min_lag1` | 0,0% | 0,617 | 0,066 | −0,0038 [−0,0074; −0,0004] | 0,0004 [−0,0001; 0,0010] | gây hại |
-| `school_max_lag1` | 0,0% | 0,550 | −0,247 | −0,0091 [−0,0164; −0,0038] | 0,0014 [−0,0006; 0,0031] | gây hại |
-| `school_std_lag1` | 0,8% | −0,040 | −0,123 | −0,0143 [−0,0193; −0,0081] | 0,0002 [−0,0004; 0,0009] | gây hại |
-| `school_n_lag1` | 0,0% | −0,127 | −0,078 | −0,0050 [−0,0084; −0,0014] | 0,0002 [−0,0005; 0,0009] | gây hại |
-| `school_change_lag12` | 3,5% | 0,216 | 0,055 | −0,0124 [−0,0166; −0,0087] | −0,0011 [−0,0023; 0,0002] | gây hại |
-| `school_major_city` | 0,0% | −0,321 | −0,039 | 0,0002 [−0,0008; 0,0014] | **0,0018 [0,0009; 0,0029]** | đóng góp riêng |
-| `delta_prog_school` | 0,0% | 0,526 | −0,043 | −0,0046 [−0,0064; −0,0026] | **0,0036 [0,0025; 0,0049]** | đóng góp riêng |
-| `inter_prior_school` | 0,0% | 0,862 | −0,074 | −0,0069 [−0,0095; −0,0047] | **0,0009 [0,0002; 0,0017]** | đóng góp riêng |
+| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Vòng 1: hơn lag-1 bao nhiêu khi dùng một mình [CI 95%] |
+| --- | --- | --- | --- | --- |
+| `school_mean_lag1` | 0,0% | 0,752 | −0,067 | −0,0136 [−0,0331; 0,0036] |
+| `school_median_lag1` | 0,0% | 0,741 | −0,073 | −0,0108 [−0,0275; 0,0055] |
+| `school_min_lag1` | 0,0% | 0,617 | 0,066 | −0,0096 [−0,0298; 0,0120] |
+| `school_max_lag1` | 0,0% | 0,550 | −0,247 | **−0,0149 [−0,0311; −0,0003]** |
+| `school_std_lag1` | 0,8% | −0,040 | −0,123 | **−0,0201 [−0,0394; −0,0016]** |
+| `school_n_lag1` | 0,0% | −0,127 | −0,078 | −0,0108 [−0,0317; 0,0105] |
+| `school_change_lag12` | 3,5% | 0,216 | 0,055 | −0,0182 [−0,0392; 0,0025] |
+| `school_major_city` | 0,0% | −0,321 | −0,039 | −0,0056 [−0,0297; 0,0160] |
+| `delta_prog_school` | 0,0% | 0,526 | −0,043 | −0,0104 [−0,0356; 0,0127] |
+| `inter_prior_school` | 0,0% | 0,862 | −0,074 | −0,0127 [−0,0325; 0,0082] |
 
-| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Thêm một (so với mô hình rỗng): gain [CI 95%] | Bỏ một: gain [CI 95%] | Kết luận |
-| --- | --- | --- | --- | --- | --- | --- |
-| `major_mean_lag1` | 25,6% | 0,569 | −0,088 | −0,0053 [−0,0063; −0,0043] | −0,0002 [−0,0006; 0,0002] | gây hại |
-| `major_median_lag1` | 25,6% | 0,538 | −0,118 | −0,0053 [−0,0062; −0,0045] | **−0,0006 [−0,0010; −0,0002]** | gây hại |
-| `major_n_lag1` | 25,6% | 0,083 | 0,004 | −0,0034 [−0,0041; −0,0026] | **−0,0005 [−0,0010; −0,0000]** | gây hại |
-| `major_std_lag1` | 27,2% | 0,007 | −0,207 | −0,0039 [−0,0052; −0,0027] | −0,0001 [−0,0007; 0,0006] | gây hại |
-| `major_change_lag12` | 25,8% | 0,124 | 0,066 | −0,0069 [−0,0081; −0,0060] | −0,0004 [−0,0009; 0,0001] | gây hại |
-| `group_mean_lag1` | 25,6% | 0,486 | −0,107 | −0,0060 [−0,0073; −0,0047] | −0,0001 [−0,0004; 0,0003] | gây hại |
-| `group_n_lag1` | 25,6% | −0,197 | −0,107 | −0,0118 [−0,0141; −0,0098] | 0,0005 [−0,0001; 0,0011] | gây hại |
-| `delta_prog_major` | 25,6% | 0,676 | −0,059 | −0,0021 [−0,0036; −0,0007] | **−0,0009 [−0,0015; −0,0003]** | gây hại |
-| `delta_major_group` | 25,6% | 0,281 | 0,012 | −0,0055 [−0,0065; −0,0046] | −0,0003 [−0,0008; 0,0002] | gây hại |
-| `inter_school_major` | 25,6% | 0,811 | −0,069 | −0,0023 [−0,0033; −0,0009] | **−0,0007 [−0,0012; −0,0003]** | gây hại |
+| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Vòng 1: hơn lag-1 bao nhiêu khi dùng một mình [CI 95%] |
+| --- | --- | --- | --- | --- |
+| `major_mean_lag1` | 25,6% | 0,569 | −0,088 | −0,0111 [−0,0367; 0,0125] |
+| `major_median_lag1` | 25,6% | 0,538 | −0,118 | −0,0111 [−0,0370; 0,0133] |
+| `major_n_lag1` | 25,6% | 0,083 | 0,004 | −0,0092 [−0,0333; 0,0118] |
+| `major_std_lag1` | 27,2% | 0,007 | −0,207 | −0,0097 [−0,0291; 0,0097] |
+| `major_change_lag12` | 25,8% | 0,124 | 0,066 | −0,0127 [−0,0364; 0,0070] |
+| `group_mean_lag1` | 25,6% | 0,486 | −0,107 | −0,0118 [−0,0394; 0,0146] |
+| `group_n_lag1` | 25,6% | −0,197 | −0,107 | −0,0176 [−0,0401; 0,0017] |
+| `delta_prog_major` | 25,6% | 0,676 | −0,059 | −0,0079 [−0,0292; 0,0119] |
+| `delta_major_group` | 25,6% | 0,281 | 0,012 | −0,0113 [−0,0329; 0,0100] |
+| `inter_school_major` | 25,6% | 0,811 | −0,069 | −0,0081 [−0,0349; 0,0169] |
 
-*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features`, các nhóm `school`, `major`).
+*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features`, các nhóm `school`, `major`); [evaluation.json](../../reports/evaluation.json) (`feature_selection.steps[1].candidates`).
 
 - Mặt bằng trường và ngành có tương quan cao với nhãn (0,5–0,9) nhưng gần như **không tương quan với phần dư**: thông tin của
   chúng phần lớn đã có trong `prog_prior`. Nói cách khác: trường tốt thì chương trình khó vào, nhưng điều đó đã thể hiện ngay
@@ -822,12 +820,10 @@ nhất 2 chương trình. Giá trị khuyết để trống, LightGBM học hư�
   $\text{Peers}$ luôn chứa chính chương trình, nên khi đã biết ngành thì nhóm so sánh không rỗng. `major_std_lag1` khuyết thêm
   (27,2%) khi ngành chỉ có một chương trình, vì độ lệch chuẩn cần ít nhất 2 giá trị; `major_change_lag12` (25,8%) cần thêm số
   liệu năm $\text{year}-2$.
-- Mẫu hình chung: **không** đặc trưng nào của nhóm này có *thêm một* dương có ý nghĩa; chỉ 3 đặc trưng cấp trường có *bỏ một*
-  dương (`delta_prog_school` 0,0036, `school_major_city` 0,0018, `inter_prior_school` 0,0009), và không đặc trưng cấp ngành,
-  nhóm ngành nào có (bản 5.1 có 11). Dùng một mình thì không giúp; chỉ có ích khi kết hợp với các đặc trưng khác. Bước chọn tiến
-  dần (mục 6.2) thử các kết hợp này và không nhận đặc trưng nào của nhóm.
-- Các thống kê quy mô và phân tán ở cấp trường (`school_std_lag1`, `school_change_lag12`) và `group_n_lag1` gây hại nhiều nhất
-  khi dùng một mình (từ −0,0118 đến −0,0143).
+- Mẫu hình chung: **cả 20 đặc trưng** của nhóm này có mức lợi điểm âm khi dùng một mình; không đặc trưng nào hơn lag-1.
+  Khối {`major_mean_lag1`, `major_median_lag1`} cũng không hơn (−0,0094 [−0,0351; 0,0139]).
+- Các thống kê quy mô và phân tán ở cấp trường (`school_std_lag1`, `school_change_lag12`) và `group_n_lag1` kém lag-1 nhiều
+  nhất (từ −0,0176 đến −0,0201); `school_std_lag1` và `school_max_lag1` kém chắc chắn (CI nằm dưới 0).
 
 ### 5.4 Google Trends (`silver/trend_*`)
 
@@ -912,43 +908,46 @@ Mức Trends tuyệt đối (trung bình, đỉnh) không được dùng vì kh�
 
 **Kết quả kiểm nghiệm thực tế.**
 
-| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Thêm một (so với mô hình rỗng): gain [CI 95%] | Bỏ một: gain [CI 95%] | Kết luận |
-| --- | --- | --- | --- | --- | --- | --- |
-| `trend_school_yoy` | 22,3% | −0,030 | −0,125 | −0,0096 [−0,0131; −0,0059] | **−0,0007 [−0,0012; −0,0001]** | gây hại |
-| `trend_major_yoy` | 57,7% | 0,001 | 0,009 | −0,0035 [−0,0041; −0,0028] | **−0,0005 [−0,0009; −0,0000]** | gây hại |
-| `trend_group_yoy` | 56,6% | 0,018 | −0,058 | −0,0054 [−0,0066; −0,0042] | **−0,0005 [−0,0009; −0,0001]** | gây hại |
-| `trend_major_yoy_clean` | 59,8% | 0,007 | 0,021 | −0,0035 [−0,0042; −0,0028] | −0,0005 [−0,0009; 0,0000] | gây hại |
+| Đặc trưng | Khuyết | Spearman với nhãn | Spearman với phần dư | Vòng 1: hơn lag-1 bao nhiêu khi dùng một mình [CI 95%] |
+| --- | --- | --- | --- | --- |
+| `trend_school_yoy` | 22,3% | −0,030 | −0,125 | −0,0154 [−0,0388; 0,0066] |
+| `trend_major_yoy` | 57,7% | 0,001 | 0,009 | −0,0093 [−0,0337; 0,0128] |
+| `trend_group_yoy` | 56,6% | 0,018 | −0,058 | −0,0112 [−0,0327; 0,0109] |
+| `trend_major_yoy_clean` | 59,8% | 0,007 | 0,021 | −0,0093 [−0,0335; 0,0132] |
 
-*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features`, nhóm `trends`).
+*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features`, nhóm `trends`); [evaluation.json](../../reports/evaluation.json) (`feature_selection.steps[1].candidates`).
 
 - **Nghiên cứu cho thấy Google Trends không có đóng góp.** Tương quan của cả bốn đặc trưng với nhãn không quá 0,03 về độ lớn
-  (gần như không liên quan);
-  cả bốn gây hại (cả bốn có CI của *thêm một* nằm dưới 0, ba có CI của *bỏ một* nằm dưới 0), và bước chọn tiến dần không nhận
-  đặc trưng nào. Kết luận giống bản 5.0, 5.1 và 5.2 (0/4 đặc trưng có ích).
-- Bỏ các từ khóa ghép nhầm chủ đề không thay đổi kết luận (`trend_major_yoy` và bản `_clean` có Spearman 1,000 với nhau).
+  (gần như không liên quan); cả bốn có mức lợi điểm âm khi dùng một mình, và bước chọn đặc trưng không nhận đặc trưng nào. Kết
+  luận giống các bản trước (0/4 đặc trưng có ích).
+- Bỏ các từ khóa ghép nhầm chủ đề không thay đổi kết luận (`trend_major_yoy` và bản `_clean` có Spearman 1,000 với nhau; khối
+  hai đặc trưng này: −0,0096 [−0,0332; 0,0116]).
 - Dữ liệu Trends **vẫn được giữ**: Cleaner làm sạch, Modeler tính `trends_yoy`, giao diện Trends mô tả (ghi rõ không dùng trong
   mô hình), và bể ứng viên giữ bốn đặc trưng để kiểm nghiệm lại. Một nguyên nhân khả dĩ là cách thu thập (5 truy vấn chuẩn hóa
   chung, làm tròn mất độ phân giải); đề xuất thu thập lại ở [side-problem-plan.md](side-problem-plan.md), mục 5.
 
 ### 5.5 Phương pháp kiểm nghiệm đặc trưng
 
-`feature-analysis.ipynb` đo **mọi** đặc trưng của bể 38 ứng viên trên năm phát triển 2019–2023 (15.422 chương trình-năm có
-nhãn đến 2023 dùng cho mô tả; 14.000 chương trình-năm đánh giá), với cửa sổ mở rộng theo năm (dự báo năm $\text{year}$ bằng
-mô hình học từ các năm $< \text{year}$) và tham số LightGBM cố định của `model.params` (`n_estimators` 400, `learning_rate`
-0,03, `num_leaves` 15, `min_child_samples` 40, `subsample` và `colsample_bytree` 0,8).
+*Tóm tắt bằng lời.* Mỗi đặc trưng được nhìn qua đúng **một câu hỏi**: "thêm nó vào thì dự báo có tốt hơn trạng thái hiện tại
+một cách chắc chắn không?". Trạng thái xuất phát là mốc lag-1 (năm nay giống năm ngoái). Câu hỏi này chính là bước 1 của chuỗi
+quyết định ở mục 6 (D21): kết quả ở các bảng mục 5.1–5.4 là **vòng đầu** của bước đó, nên phần mô tả đặc trưng và quyết định
+chọn đặc trưng dùng cùng một phép đo, cùng một mốc. Phần mô tả còn lại (tỷ lệ khuyết, tương quan) không quyết định gì.
 
-*Tóm tắt bằng lời.* Mục này mô tả từng đặc trưng: nó có liên quan tới nhãn không, dùng một mình có giúp không, và bỏ khỏi bể
-có làm mô hình tệ đi không. Cách làm: huấn luyện mô hình có và không có đặc trưng, rồi so sai số khi dự báo các năm 2019–2023,
-mỗi năm chỉ học từ các năm trước đó. Từ bản 5.3, kết quả ở đây **chỉ để mô tả**; việc chọn đặc trưng nào vào mô hình do bước
-chọn tiến dần ở mục 6.2 quyết định, trên cả 38 đặc trưng (D20).
+**Giao thức.** Năm phát triển 2019–2023 (15.422 chương trình-năm có nhãn đến 2023 dùng cho mô tả; 14.000 chương trình-năm
+đánh giá), cửa sổ mở rộng theo năm (dự báo năm $\text{year}$ bằng mô hình học từ các năm $< \text{year}$), tham số LightGBM
+mặc định của `model.params` (`n_estimators` 400, `learning_rate` 0,03, `num_leaves` 15, `min_child_samples` 40, `subsample`
+và `colsample_bytree` 0,8).
+
+**Mục tiêu học** (bản 5.2, D19): mọi mô hình học phần thay đổi so với lag-1, $\text{cutoff\_rank} - \text{prog\_prior}$, và
+dự báo $\text{prog\_prior} + \hat f$. Không có đặc trưng nào thì $\hat f = 0$ (lớp `NoChange`), tức chính là mốc lag-1.
 
 **Mỗi "mô hình" là trung bình dự báo của 5 LightGBM chỉ khác `random_state`** (`model.seeds` = 42–46, lớp `SeedEnsemble`).
-Lý do: lấy mẫu con dòng và cột làm một lần huấn luyện đơn lẻ dao động theo seed, và khoảng tin cậy bootstrap theo trường không
-đo được dao động đó. Nói đơn giản: LightGBM mỗi lần huấn luyện chọn ngẫu nhiên 80% dòng và 80% cột (`subsample`,
+Lý do: lấy mẫu con dòng và cột làm một lần huấn luyện đơn lẻ dao động theo seed, và khoảng tin cậy bootstrap không đo được
+dao động đó. Nói đơn giản: LightGBM mỗi lần huấn luyện chọn ngẫu nhiên 80% dòng và 80% cột (`subsample`,
 `colsample_bytree`), nên đổi "hạt giống ngẫu nhiên" (seed) là kết quả đổi theo. Nếu một đặc trưng làm RMSE giảm 0,0005 trong
 khi riêng việc đổi seed đã làm RMSE lệch 0,0008, thì không phân biệt được tác dụng thật với may rủi. Lấy trung bình 5 lần
-huấn luyện với 5 seed làm phần may rủi nhỏ đi. Ở bản 5.0, trước khi có quy tắc này, sửa 5 dòng của `score_prior` (mục 5.1) đã làm đổi kết luận của ít
-nhất 6 đặc trưng. Độ dao động đo trực tiếp (bản 5.2):
+huấn luyện với 5 seed làm phần may rủi nhỏ đi; ứng viên được nhận còn phải đạt lại với hai bộ seed khác (`model.check_seeds`,
+mục 6.1). Độ dao động đo trực tiếp:
 
 | Mô hình | RMSE trung bình 5 seed | RMSE từng seed (min – max) | Độ lệch chuẩn giữa các seed |
 | --- | --- | --- | --- |
@@ -958,103 +957,72 @@ nhất 6 đặc trưng. Độ dao động đo trực tiếp (bản 5.2):
 *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`seed_check`).
 
 Độ lệch chuẩn giữa các seed của một mô hình đơn lẻ (0,0003–0,0008) cùng cỡ với tác dụng của nhiều đặc trưng; trung bình 5 seed
-giảm độ lệch chuẩn này khoảng $\sqrt{5}$ lần. Tổng cộng 1.950 lần huấn luyện (736 giây), chưa tính bỏ một theo nhóm. *Minh chứng:* [feature-analysis.ipynb](../../scripts-processing/notebooks/feature-analysis.ipynb) (ô 12, dòng kết quả in ra). *Minh chứng:* [feature-analysis.ipynb](../../scripts-processing/notebooks/feature-analysis.ipynb) (ô 23, dòng kết quả in ra).
-
-**Mục tiêu học** (bản 5.2, D19): mọi mô hình học phần thay đổi so với lag-1, $\text{cutoff\_rank} - \text{prog\_prior}$, và
-dự báo $\text{prog\_prior} + \hat f$. **Mô hình rỗng** không dùng đặc trưng nào: $\hat f$ là hằng số, bằng mức thay đổi trung
-bình của các năm học (lớp `ConstantChange`). Lag-1 thuần ($\hat f = 0$) là mốc so sánh.
-
-**Giới hạn của độ ổn định.** Ngay cả với trung bình 5 seed, kết luận của các đặc trưng nằm sát ranh giới vẫn đổi khi dữ liệu
-đổi rất nhỏ: ở bản 5.0, làm tròn Gold 10 chữ số thập phân (mục 9.1, D9) đã làm `school_median_lag1`, `prog_lag2`, `prog_lag3`
-đổi kết luận. Đây là một lý do để kết luận chỉ dùng để mô tả, không dùng để lọc đặc trưng.
+giảm độ lệch chuẩn này khoảng $\sqrt{5}$ lần.
 
 | Phép đo | Định nghĩa |
 | --- | --- |
 | Khuyết | Tỷ lệ giá trị khuyết |
 | Spearman với nhãn | Tương quan hạng với `cutoff_rank` |
 | Spearman với phần dư | Tương quan hạng với `cutoff_rank − prog_prior`: phần nhãn quán tính chưa giải thích |
-| Thêm một | $\text{RMSE}(\text{mô hình rỗng}) - \text{RMSE}(\text{chỉ đặc trưng đó})$ |
-| Bỏ một | $\text{RMSE}(\text{toàn bể} - \text{đặc trưng}) - \text{RMSE}(\text{toàn bể})$ |
-| Bỏ một theo nhóm | $\text{RMSE}(\text{toàn bể} - \text{nhóm}) - \text{RMSE}(\text{toàn bể})$, nhóm là các đặc trưng nối với nhau bởi \|Spearman\| > 0,9 |
-| CI 95% | Bootstrap theo cụm trường, 500 lần, vì các chương trình cùng trường không độc lập |
+| Vòng 1: hơn lag-1 bao nhiêu | $\text{RMSE}(\text{lag-1}) - \text{RMSE}(\text{mô hình chỉ có đặc trưng đó})$ trên năm phát triển |
+| Ứng viên khối | Nhóm đặc trưng nối với nhau bởi \|Spearman\| > `model.group_threshold` = 0,9, được thử như một ứng viên |
+| CI 95% | Bootstrap hai chiều theo trường và theo năm, 500 lần (D23) |
 
 **Giải thích các phép đo.**
 - **Spearman** là tương quan theo thứ hạng, từ −1 đến 1: gần 1 là đặc trưng lớn thì nhãn lớn, gần 0 là không liên quan.
   "Spearman với phần dư" quan trọng hơn: phần dư là phần nhãn mà "năm nay giống năm ngoái" chưa giải thích; đặc trưng tương
-  quan với phần dư mới có khả năng cải thiện dự báo.
-- **Thêm một** và **bỏ một** nhìn đặc trưng từ hai phía. *Thêm một* hỏi: "so với mô hình rỗng, dùng riêng đặc trưng này có
-  giúp không?". *Bỏ một* hỏi: "khi đã có mọi đặc trưng khác, bỏ đặc trưng này có làm tệ đi không?". Một đặc trưng có thể giúp
-  khi đứng một mình nhưng vô ích khi có đủ đặc trưng khác (thông tin trùng lặp), hoặc ngược lại.
-- **Bỏ một theo nhóm.** Khi hai đặc trưng gần như trùng nhau, bỏ một cái thì cái kia bù lại, nên *bỏ một* của cả hai đều gần 0
-  dù nhóm có thể có ích. Bỏ cả nhóm một lần thì không còn bị che như vậy.
-- **CI 95% bằng bootstrap theo cụm trường.** Lấy ngẫu nhiên có hoàn lại các **trường** (không phải từng chương trình), tính
-  lại mức chênh RMSE, lặp 500 lần; 95% kết quả nằm giữa hai cận của CI. Lấy theo trường vì các chương trình cùng trường thường
-  lên xuống cùng nhau; nếu coi chúng độc lập thì CI hẹp giả tạo. CI không chứa 0 nghĩa là tác dụng (có ích hoặc có hại) đủ
-  chắc chắn.
+  quan với phần dư mới có khả năng cải thiện dự báo. Tương quan chỉ để mô tả: một đặc trưng tương quan với phần dư vẫn có thể
+  không giúp mô hình (ví dụ `score_prior_delta`, mục 5.1).
+- **Vòng 1** hỏi: "dùng riêng đặc trưng này thì có hơn lag-1 không?". Số dương là tốt hơn lag-1. Đặc trưng được nhận khi cận
+  dưới CI > 0 (quy tắc chung, mục 6.1). Các vòng sau hỏi cùng câu hỏi nhưng so với mô hình đã có các đặc trưng được nhận trước
+  đó (mục 6.2).
+- **Ứng viên khối.** Chọn tiến dần thêm từng ứng viên một, nên có thể bỏ sót những đặc trưng chỉ có ích khi đi cùng nhau. Thử
+  cả nhóm đặc trưng tương quan mạnh như một ứng viên kiểm tra đúng chỗ yếu này, bằng chính quy tắc nhận, không cần một phép đo
+  riêng.
+- **CI 95% bằng bootstrap hai chiều.** Lấy ngẫu nhiên có hoàn lại các **trường** (không phải từng chương trình) và, độc lập,
+  các **năm**; tính lại mức chênh RMSE, lặp 500 lần; 95% kết quả nằm giữa hai cận của CI. Lấy theo trường vì các chương trình
+  cùng trường thường lên xuống cùng nhau; lấy theo năm vì một đặc trưng có thể giúp ở năm này mà hại ở năm khác, và năm dự báo
+  là một năm mới. Nếu bỏ một trong hai, CI hẹp giả tạo. CI không chứa 0 nghĩa là chênh lệch (tốt hơn hay kém hơn) đủ chắc chắn.
 
-Gain dương nghĩa là đặc trưng có ích. Kết luận lấy theo thứ tự:
-1. **đóng góp riêng:** cận dưới CI của *bỏ một* > 0 (bỏ đi thì mô hình tệ hơn chắc chắn);
-2. **gây hại:** cận trên CI của *bỏ một* < 0, hoặc cận trên CI của *thêm một* < 0;
-3. **có tín hiệu, trùng lặp:** cận dưới CI của *thêm một* > 0 (có ích riêng lẻ, nhưng thông tin đã có trong đặc trưng khác);
-4. **không đo được tác dụng:** còn lại.
+**Kết quả vòng 1** (41 ứng viên: 38 đặc trưng lẻ và 3 khối). *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`feature_selection.steps[1].candidates`, `feature_selection.groups`); [model_training.json](../../reports/model_training.json) (`selection_steps`).
+- **Không ứng viên nào hơn lag-1 chắc chắn.** Chỉ `block_population_ratio` có mức lợi điểm dương: 0,0046 [−0,0168; 0,0254].
+- **36 ứng viên không phân biệt được với lag-1** (CI chứa 0), mức lợi điểm đều âm, kể cả ba khối (khối 9 đặc trưng quanh
+  `prog_prior`: −0,0021 [−0,0140; 0,0117]).
+- **4 ứng viên kém lag-1 chắc chắn** (CI nằm dưới 0): `score_prior`, `school_std_lag1`, `school_max_lag1`, `prog_prior`.
 
-Thứ tự quy tắc có ý nghĩa: một đặc trưng có *bỏ một* dương chắc chắn được xếp "đóng góp riêng" ngay, kể cả khi *thêm một* âm;
-cả 6 đặc trưng "đóng góp riêng" đều như vậy (#3).
+| Nguồn | Số đặc trưng | Hơn lag-1 chắc chắn | Kém lag-1 chắc chắn |
+| --- | --- | --- | --- |
+| Điểm chuẩn: lịch sử nhãn (`program_history`, mục 5.2) | 7 | 0 | 1 |
+| Điểm chuẩn: dòng điểm chuẩn (`cutoff_rows`, mục 5.2) | 3 | 0 | 0 |
+| Phổ điểm (`score_distribution`, mục 5.1) | 4 | 0 | 1 |
+| Trường (`school`, mục 5.3) | 10 | 0 | 2 |
+| Ngành, nhóm ngành (`major`, mục 5.3) | 10 | 0 | 0 |
+| Google Trends (`trends`, mục 5.4) | 4 | 0 | 0 |
+| **Tổng** | **38** | **0** | **4** |
 
-**Kết luận chỉ để mô tả** (bản 5.3, D20). Đến bản 5.2, kết luận dùng để lập danh sách ứng viên (7/38) cho bước chọn tiến dần,
-và *thêm một* đo so với nền {`prog_prior`}. Cách đó tự mâu thuẫn: nền {`prog_prior`} (0,1834) kém cả mô hình rỗng (0,1751),
-nên đặc trưng nào sửa được lỗi của nền thì trông có ích, còn đặc trưng có ích thật có thể bị chấm "gây hại" và không bao giờ
-được thử lại (#23). Ví dụ rõ nhất là `block_population_ratio`: so với nền {`prog_prior`} nó bị chấm gây hại (−0,0315, số lịch
-sử), so với mô hình rỗng nó là đặc trưng giúp nhiều nhất bể (0,0104).
+Với bootstrap chỉ theo trường (bản 5.4, số lịch sử), bảng này là 1 đặc trưng hơn và 37 đặc trưng kém lag-1 chắc chắn. Lấy mẫu
+cả năm làm hầu hết các kết luận "chắc chắn" mất đi: chênh lệch giữa các năm lớn hơn chênh lệch giữa các đặc trưng. Kết luận
+đúng với năm phát triển: **không đặc trưng nào hơn lag-1 ổn định qua các năm**; 37/38 đặc trưng có mức lợi điểm âm.
 
-RMSE ngoài mẫu trên năm phát triển: lag-1 0,1693; mô hình rỗng 0,1751; toàn bể 0,1679. Toàn bể hơn lag-1 0,0014 nhưng CI 95%
-$[-0{,}0024;\ 0{,}0056]$ chứa 0 (bootstrap theo trường, chạy riêng bằng cùng `prototype.expanding_oof`). *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`rmse_dev`); [spec_verification.json](../../reports/spec_verification.json) (mục 5.5, khóa `lag1_minus_full_pool_gain`: 0,00142, CI [−0,00244; 0,00562], n = 14.000; tính bằng `verify_spec_numbers.py --with-model`).
+Đa số đặc trưng có mức lợi điểm âm khi dùng một mình, vì hai nguyên nhân: (1) phạm vi mô hình bỏ chương trình mới và chương trình một năm
+lịch sử, là nhóm mà các đặc trưng trễ xa, mặt bằng trường, ngành từng giúp nhiều nhất; (2) năm phát triển đầu tiên (2019) chỉ có
+một năm huấn luyện (2018), nên mọi đặc trưng mang mức riêng của năm (độ khó đề, số thí sinh) bị ngoại suy sai (mục 5.1; mục
+9.2, #21).
 
-*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features[].kết luận`, 38 mục).
-
-| Kết luận | Số đặc trưng | Đặc trưng |
-| --- | --- | --- |
-| đóng góp riêng | 6 | `prog_change_lag12`, `prog_history_years`, `score_prior_delta`, `school_major_city`, `delta_prog_school`, `inter_prior_school` |
-| có tín hiệu, trùng lặp | 1 | `block_population_ratio` |
-| gây hại | 29 | `prog_prior`, `prog_lag2`, `prog_lag3`, `prog_mean_lag13`, `prog_std_lag13`, `cutoff_lag1`, `score_prior`, `score_density_at_prior`, `school_mean_lag1`, `school_median_lag1`, `school_min_lag1`, `school_max_lag1`, `school_std_lag1`, `school_n_lag1`, `school_change_lag12`, `major_mean_lag1`, `major_median_lag1`, `major_n_lag1`, `major_std_lag1`, `major_change_lag12`, `group_mean_lag1`, `group_n_lag1`, `delta_prog_major`, `delta_major_group`, `inter_school_major`, `trend_school_yoy`, `trend_major_yoy`, `trend_group_yoy`, `trend_major_yoy_clean` |
-| không đo được tác dụng | 2 | `cutoff_floor_lag1`, `cutoff_rows_lag1` |
-
-Cùng kết quả, chia theo nguồn dữ liệu (cột `nguồn` của `features[]`; mục 5.1–5.4 trình bày từng nguồn):
-
-| Nguồn | Số đặc trưng | đóng góp riêng | có tín hiệu, trùng lặp | gây hại | không đo được tác dụng |
-| --- | --- | --- | --- | --- | --- |
-| Điểm chuẩn: lịch sử nhãn (`program_history`, mục 5.2) | 7 | 2 | 0 | 5 | 0 |
-| Điểm chuẩn: dòng điểm chuẩn (`cutoff_rows`, mục 5.2) | 3 | 0 | 0 | 1 | 2 |
-| Phổ điểm (`score_distribution`, mục 5.1) | 4 | 1 | 1 | 2 | 0 |
-| Trường (`school`, mục 5.3) | 10 | 3 | 0 | 7 | 0 |
-| Ngành, nhóm ngành (`major`, mục 5.3) | 10 | 0 | 0 | 10 | 0 |
-| Google Trends (`trends`, mục 5.4) | 4 | 0 | 0 | 4 | 0 |
-| **Tổng** | **38** | **6** | **1** | **29** | **2** |
-
-*Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`features[].nguồn`, `features[].kết luận`).
-
-**So với bản 5.1 và 5.0** (số của bản cũ là lịch sử, không còn trong `reports/`). Đổi mục tiêu sang phần thay đổi so với lag-1
-(D19) làm toàn bể tốt lên rõ (0,1679, so với 0,1814 ở bản 5.1). Số đặc trưng gây hại tăng (29/38 ở bản 5.3 khi *thêm một* đo
-so với mô hình rỗng; bản 5.2: 24/38 khi đo so với nền {`prog_prior`}; bản 5.1: 20/38; bản 5.0: 6/43). Hai nguyên nhân có từ bản
-5.1: (1) phạm vi mới bỏ chương trình mới và chương trình một năm lịch sử, là nhóm mà các đặc trưng trễ xa, mặt bằng trường,
-ngành từng giúp nhiều nhất; (2) năm phát triển đầu tiên (2019) chỉ có một năm huấn luyện (2018), nên mọi đặc trưng mang mức
-riêng của năm (độ khó đề, số thí sinh) bị ngoại suy sai (mục 5.1; mục 9.2, #21).
-
-Các cặp trùng lặp mạnh (|Spearman| > 0,9) trên tập huấn luyện: `trend_major_yoy`–`trend_major_yoy_clean` 1,000;
+**Các nhóm tương quan** (|Spearman| > 0,9 trên tập có nhãn năm ≤ 2023): `trend_major_yoy`–`trend_major_yoy_clean` 1,000;
 `school_mean_lag1`–`school_median_lag1` 0,978; `prog_lag2`–`prog_mean_lag13` 0,967; `prog_prior`–`inter_prior_school` 0,966;
-`major_mean_lag1`–`major_median_lag1` 0,957; `prog_prior`–`prog_mean_lag13` 0,948; `prog_prior`–`score_prior` 0,942. *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 5.5, cặp đặc trưng có |Spearman| > 0,9, tập có nhãn năm ≤ 2023).
+`major_mean_lag1`–`major_median_lag1` 0,957; `prog_prior`–`prog_mean_lag13` 0,948; `prog_prior`–`score_prior` 0,942. Các cặp
+nối thành 3 khối: {`prog_prior`, `prog_lag2`, `prog_lag3`, `prog_mean_lag13`, `score_prior`, `school_mean_lag1`,
+`school_median_lag1`, `inter_prior_school`, `inter_school_major`}, {`major_mean_lag1`, `major_median_lag1`},
+{`trend_major_yoy`, `trend_major_yoy_clean`}. *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 5.5, cặp đặc trưng có |Spearman| > 0,9); [feature_analysis.json](../../reports/feature_analysis.json) (`groups`); [evaluation.json](../../reports/evaluation.json) (`feature_selection.groups`).
 
-**Bỏ một theo nhóm.** Các cặp trên nối thành 3 nhóm. *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`group_drop`); [feature-analysis.ipynb](../../scripts-processing/notebooks/feature-analysis.ipynb) (ô 14).
-
-| Nhóm | Bỏ cả nhóm: gain [CI 95%] | Bỏ một, lớn nhất trong nhóm |
-| --- | --- | --- |
-| `prog_prior`, `prog_lag2`, `prog_lag3`, `prog_mean_lag13`, `score_prior`, `school_mean_lag1`, `school_median_lag1`, `inter_prior_school`, `inter_school_major` | −0,0004 [−0,0019; 0,0008] | 0,0009 |
-| `major_mean_lag1`, `major_median_lag1` | −0,0002 [−0,0006; 0,0001] | −0,0002 |
-| `trend_major_yoy`, `trend_major_yoy_clean` | −0,0006 [−0,0011; −0,0003] | −0,0005 |
-
-Bỏ cả nhóm không làm mô hình tệ đi ở nhóm nào: nhóm lớn quanh `prog_prior` (9 đặc trưng) không đo được tác dụng, nhóm ngành
-không đo được tác dụng, và nhóm Trends ngành gây hại (bỏ đi thì tốt hơn). Như vậy *bỏ một* gần 0 của các đặc trưng này không
-phải do bị đặc trưng trùng che: cả nhóm cũng không có ích khi đã có các đặc trưng còn lại.
+**So với các bản trước** (số lịch sử, không còn trong `reports/`). Đến bản 5.3, mục này trình bày bốn nhãn ("đóng góp riêng",
+"gây hại", "có tín hiệu, trùng lặp", "không đo được tác dụng") từ hai phép đo: *thêm một* (so với mô hình rỗng, lag-1 cộng mức
+thay đổi trung bình) và *bỏ một* (so với mô hình đủ 38 đặc trưng), cộng *bỏ một theo nhóm*. Hai phép đo dùng hai mốc khác nhau,
+và khác mốc của quyết định chọn đặc trưng, nên nhãn có thể nói ngược với quyết định: bản 5.3 có 29 đặc trưng "gây hại" và 6
+"đóng góp riêng", nhưng chỉ chọn `block_population_ratio`, đặc trưng mang nhãn "có tín hiệu, trùng lặp". Ở bản 5.2, nhãn còn
+dùng để lọc ứng viên và đã loại nhầm `block_population_ratio` (#23). Bản 5.4 bỏ bốn nhãn và các phép đo đó; còn lại một phép đo
+dùng chung với quyết định (D21). Bản 5.5 giữ phép đo đó và thêm lấy mẫu theo năm vào CI (D23).
 
 ### 5.6 Mô hình phân phối và xác suất
 
@@ -1081,24 +1049,30 @@ phân biệt tốt hơn ở hai đầu.
 - $\hat\mu = g(\text{prog\_prior}) + \hat f$: LightGBM hồi quy bình phương sai số trên phần thay đổi.
 - $\widehat{\text{quantile}}_{0.1}, \widehat{\text{quantile}}_{0.5}, \widehat{\text{quantile}}_{0.9}$: LightGBM hồi quy phân vị
   (pinball loss) trên phần thay đổi, cộng $g(\text{prog\_prior})$, sắp xếp lại nếu cắt nhau.
-- **Hiệu chỉnh conformal (CQR).** Trên dự báo ngoài mẫu năm $\text{year}-1$, mỗi mẫu có điểm phù hợp
+- **Hiệu chỉnh conformal (CQR, chuẩn hóa theo độ rộng, D22).** Gọi
+  $\text{width} = \widehat{\text{quantile}}_{0.9} - \widehat{\text{quantile}}_{0.1}$. Trên dự báo ngoài mẫu năm
+  $\text{year}-1$, mỗi mẫu có điểm phù hợp
 
-  $$\text{conformity}_{\text{sample}} = \max\left(\widehat{\text{quantile}}_{0.1,\text{sample}} - g(\text{cutoff\_rank}_{\text{sample}}),\
-  g(\text{cutoff\_rank}_{\text{sample}}) - \widehat{\text{quantile}}_{0.9,\text{sample}}\right)$$
+  $$\text{conformity}_{\text{sample}} = \frac{\max\left(\widehat{\text{quantile}}_{0.1,\text{sample}} - g(\text{cutoff\_rank}_{\text{sample}}),\
+  g(\text{cutoff\_rank}_{\text{sample}}) - \widehat{\text{quantile}}_{0.9,\text{sample}}\right)}{\text{width}_{\text{sample}}}$$
 
   $\widehat{\text{correction}}$ là phần tử thứ $\lceil (\text{sample\_count}+1)\cdot 0{,}8\rceil$ của $\text{conformity}$ đã
   sắp xếp, và khoảng năm $\text{year}$ là
 
-  $$[\text{lower}, \text{upper}] = g^{-1}\!\left([\widehat{\text{quantile}}_{0.1} - \widehat{\text{correction}},\
-  \widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}]\right)$$
+  $$[\text{lower}, \text{upper}] = g^{-1}\!\left([\widehat{\text{quantile}}_{0.1} - \widehat{\text{correction}}\cdot\text{width},\
+  \widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}\cdot\text{width}]\right)$$
+
+  Mức nới tính theo tỷ lệ độ rộng, không theo đơn vị tuyệt đối: năm hiệu chỉnh có khoảng rộng hay hẹp thì mức nới vẫn
+  dùng được cho năm sau. $\text{conformity} \ge -0{,}5$ (thấp nhất khi điểm nằm đúng giữa khoảng), nên
+  $\widehat{\text{correction}} \ge -0{,}5$ và khoảng không bao giờ bị lật (#25).
 
   Giả định: sai số của hai năm liền kề hoán đổi được; giả định này được kiểm tra bằng độ bao phủ từng năm (mục 6.5).
 
   *Giải thích CQR bằng lời.* Mô hình phân vị đưa ra khoảng $[\widehat{\text{quantile}}_{0.1}, \widehat{\text{quantile}}_{0.9}]$
   với mục tiêu chứa điểm chuẩn thật 80% số lần. Thực tế khoảng này thường quá hẹp hoặc quá rộng. CQR sửa bằng cách nhìn lại
   năm trước: với mỗi chương trình năm $\text{year}-1$, đo xem điểm chuẩn thật nằm ngoài khoảng dự báo bao xa
-  ($\text{conformity}$ dương là nằm ngoài, âm là nằm trong). Lấy mức $\widehat{\text{correction}}$ sao cho nới mọi khoảng thêm
-  đúng mức đó thì 80% chương trình năm trước được chứa trọn ($\widehat{\text{correction}}$ âm nghĩa là thu hẹp khoảng, khi khoảng
+  ($\text{conformity}$ dương là nằm ngoài, âm là nằm trong, đo bằng số lần độ rộng khoảng). Lấy mức
+  $\widehat{\text{correction}}$ sao cho nới mọi khoảng thêm đúng tỷ lệ đó thì 80% chương trình năm trước được chứa trọn ($\widehat{\text{correction}}$ âm nghĩa là thu hẹp khoảng, khi khoảng
   gốc quá rộng). Rồi áp cùng mức đó cho năm $\text{year}$. Cách này đúng nếu năm
   nay "giống" năm trước về mức sai số; năm có cú sốc (đề dễ bất thường, đổi chương trình học) thì không đúng.
 - $\sigma$: một trong hai cách, chọn bằng dữ liệu (mục 6.4):
@@ -1160,117 +1134,145 @@ Hai lưới:
   làm đẹp chỉ số;
 - `LOG_RANK_GRID`: 60 điểm cách đều theo thang log từ $10^{-4}$ đến 0,99, nhấn vào vùng thí sinh điểm cao.
 
-## 6. Hiệu chỉnh mô hình (`model-training.ipynb`)
+## 6. Chuỗi quyết định và đánh giá mô hình (`model-training.ipynb`)
 
 ### 6.1 Mục đích và giao thức
 
-`scripts-processing/notebooks/model-training.ipynb` hiệu chỉnh mọi chỉ số của mô hình (tập đặc trưng, siêu tham số, không gian
-phân phối, cách tính $\sigma$) và đánh giá kết quả. Ứng viên là cả 38 đặc trưng (D20); kết quả ghi vào
-`reports/model_training.json`. Pipeline (`python -m admission_core train`) chạy lại cùng quy trình bằng mã của Modeler, với
-ứng viên là `CANDIDATE_FEATURES` của `modeler/features.py`; mục 6.7 đối chiếu hai kết quả.
+`scripts-processing/notebooks/model-training.ipynb` ra mọi quyết định của mô hình (đặc trưng, siêu tham số, phân phối) và đánh
+giá kết quả; kết quả ghi vào `reports/model_training.json`. Pipeline (`python -m admission_core train`) chạy lại đúng chuỗi quyết
+định bằng mã của Modeler, với ứng viên là `CANDIDATE_FEATURES` của `modeler/features.py`; mục 6.8 đối chiếu hai kết quả.
 
-*Tóm tắt bằng lời.* Mục 5 mô tả từng đặc trưng; mục 6 chốt cấu hình cuối cùng của mô hình: dùng đặc trưng nào,
-siêu tham số nào, dạng phân phối nào. Mọi lựa chọn được ra trên năm phát triển; sau khi chốt mới "thi" một lần trên năm
-holdout. Bảng dưới là các bước theo thứ tự.
+*Tóm tắt bằng lời.* Mục 5 mô tả từng đặc trưng; mục 6 chốt cấu hình cuối cùng của mô hình. Mọi lựa chọn đi qua **cùng một
+quy tắc**, giống một chuỗi cửa kiểm tra: xuất phát từ mốc lag-1, mỗi bước đề xuất một thay đổi, và thay đổi chỉ được giữ khi
+nó làm dự báo tốt hơn **một cách chắc chắn**, kể cả khi tính tới việc năm này khác năm kia. Sau khi chốt mới "thi" một lần
+trên năm holdout.
 
-| Bước | Nội dung | Tiêu chí | Dữ liệu |
-| --- | --- | --- | --- |
-| 0 | So sánh K-fold ngẫu nhiên với cửa sổ mở rộng theo năm | RMSE | năm phát triển |
-| 1 | Chọn đặc trưng tiến dần | RMSE, CI bootstrap | năm phát triển |
-| 2 | Lưới siêu tham số | RMSE | năm phát triển |
-| 3 | Không gian phân phối × cách tính $\sigma$ | log loss của xác suất trên nhãn thay thế | năm phát triển |
-| 4 | Độ bao phủ CQR | độ bao phủ khoảng 80% | năm phát triển |
-| 5 | Đánh giá một lần (chỉ báo cáo, không có cổng chất lượng) | mục 6.5 | **holdout** |
-| 6 | Đối chiếu với điểm chuẩn thật năm dự báo | sai số trên thang điểm | năm 2026 |
+**Quy tắc quyết định chung** (bản 5.4, D21; bản 5.5 thêm lấy mẫu theo năm, D23):
+
+> Trạng thái xuất phát là **mốc lag-1**. Mỗi quyết định so "ứng viên với trạng thái hiện tại" trên năm phát triển 2019–2023,
+> bằng sai số ngoài mẫu theo năm và **bootstrap hai chiều theo trường và theo năm** (500 lần). Ứng viên được nhận **chỉ khi
+> cận dưới CI 95% của mức lợi > 0**. Ở bước có huấn luyện lại (bước 1, 2), điều kiện này còn phải đúng khi huấn luyện lại với
+> từng bộ seed của `model.check_seeds` (47–51 và 52–56). Không nhận thì giữ trạng thái hiện tại.
+
+```
+lag-1 ──(1) thêm đặc trưng?──(2) đổi siêu tham số?──(3) đổi phân phối?──► bản phát hành
+```
+
+| Bước | Quyết định | Ứng viên | Mức lợi đo bằng | Không nhận thì |
+| --- | --- | --- | --- | --- |
+| 1 | Đặc trưng (chọn tiến dần) | 38 đặc trưng lẻ và 3 khối đặc trưng tương quan (mục 5.5) | RMSE | dừng thêm |
+| 2 | Siêu tham số | cấu hình tốt nhất của lưới `model.search_space` | RMSE | giữ `model.params` |
+| 3 | Phân phối | phương án tốt nhất trong {raw, logit} × {interval, residual} | log loss | giữ phân phối của mốc lag-1 |
+
+**Mốc lag-1 là một mô hình như mọi mô hình khác** (D23). Khi không có đặc trưng, mô hình điểm cho phần thay đổi bằng 0 (dự
+báo chính là `prog_prior`), còn ba mô hình phân vị cho phần thay đổi bằng phân vị thực nghiệm 10%, 50%, 90% của phần thay đổi
+trên các năm huấn luyện, đúng giá trị LightGBM học được khi không có đặc trưng. Nhờ vậy lag-1 có khoảng CQR, có hai cách tính
+$\sigma$, đi qua bước 3 và được phát hành bằng cùng một đường mã. "Phân phối của mốc lag-1" ở bước 3 là phương án raw /
+interval của mô hình này.
+
+Sau chuỗi quyết định: ablation (mục 6.3), độ bao phủ khoảng 80% và đánh giá holdout một lần (mục 6.5, chỉ báo cáo), đối chiếu
+với điểm chuẩn thật năm dự báo (mục 6.6), phân tích bổ sung (mục 6.7).
 
 Nguyên tắc:
 1. **Cửa sổ mở rộng theo năm.** Dự báo năm $\text{year}$ bằng mô hình học từ các năm $< \text{year}$. Mỗi năm được đánh giá
    cần một mô hình riêng.
 2. **Năm phát triển** 2019–2023 (`evaluation.development_years`) dùng cho mọi quyết định; **năm holdout** 2024–2025
-   (`evaluation.holdout_years`) chỉ dùng một lần ở bước 5. Đổi năm holdout sau khi đã xem kết quả holdout làm mất tính độc
-   lập của đánh giá.
-3. **Mốc so sánh bắt buộc:** lag-1 (`prog_prior`). Mọi kết quả được báo cáo so với mốc này; từ bản 5.2 kết quả không quyết định
-   việc phát hành (D18). Mô hình học phần thay đổi so với lag-1 (D19); mô hình rỗng (lag-1 cộng mức thay đổi trung bình) là
-   điểm xuất phát của bước chọn đặc trưng (D20).
-4. **Suy luận thống kê:** khoảng tin cậy 95% bằng bootstrap theo cụm trường, 500 lần. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`protocol`); [pipeline.yaml](../../config/pipeline.yaml).
-5. **Mỗi mô hình là `SeedEnsemble` 5 seed** (mục 5.5), cả khi đánh giá lẫn khi phát hành.
+   (`evaluation.holdout_years`) chỉ dùng để báo cáo. Đổi năm holdout sau khi đã xem kết quả holdout làm mất tính độc lập của
+   đánh giá.
+3. **Một mốc cho mọi phép so:** lag-1 (`prog_prior`) là điểm xuất phát của chuỗi quyết định và là mốc của đánh giá holdout. Mô
+   hình học phần thay đổi so với lag-1 (D19), nên không có đặc trưng nào thì mô hình chính là lag-1.
+4. **Suy luận thống kê: bootstrap hai chiều** (`cluster_bootstrap`, D23). Mỗi lần lấy mẫu lại chọn có hoàn lại các trường và,
+   độc lập, các năm; mỗi ô (trường, năm) có trọng số bằng tích số lần trường và năm đó được chọn. Lấy theo trường giữ tương
+   quan giữa các chương trình cùng trường; lấy theo năm đưa dao động giữa các năm vào khoảng tin cậy. Đến bản 5.4 chỉ lấy theo
+   trường, nên CI bỏ qua việc mức lợi đổi dấu giữa các năm (#24). Với 4–5 năm phát triển, phần theo năm làm CI rộng ra nhiều;
+   đây là độ bất định thật khi chỉ có ít năm, không phải nhiễu của phương pháp. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`protocol`); [pipeline.yaml](../../config/pipeline.yaml).
+5. **Mỗi mô hình LightGBM là `SeedEnsemble` 5 seed** (mục 5.5), cả khi đánh giá lẫn khi phát hành.
 6. **Tái lập được:** thứ tự dòng cố định theo `(school_id, score_code, score_year)` (lấy mẫu con của LightGBM phụ thuộc thứ
    tự dòng) và Gold làm tròn 10 chữ số thập phân (mục 9.1, D9), nên notebook và pipeline nhận cùng một bảng huấn luyện.
 
-### 6.2 Kết quả hiệu chỉnh: kiểu kiểm định và chọn đặc trưng
+**Vì sao không dùng K-fold ngẫu nhiên.** Trên toàn bể đặc trưng, RMSE năm phát triển là 0,1145 với K-fold ngẫu nhiên và
+0,1679 với cửa sổ theo năm. K-fold lạc quan hơn 32% vì cùng một chương trình ở năm sau lọt vào tập huấn luyện: khi chấm dự báo
+của chương trình X năm 2021, mô hình có thể đã học chính X năm 2022, tức đã "thấy tương lai". *Minh chứng:* [model-training.ipynb](../../scripts-processing/notebooks/model-training.ipynb) (mục 0, ô in RMSE: 0,11447 và 0,16791).
 
-**K-fold ngẫu nhiên không dùng được.** Trên toàn bể đặc trưng, RMSE năm phát triển là 0,1145 với K-fold ngẫu nhiên và
-0,1679 với cửa sổ theo năm. K-fold lạc quan hơn 32% vì cùng một chương trình ở năm sau lọt vào tập huấn luyện. K-fold ngẫu
-nhiên chia các dòng thành nhóm một cách ngẫu nhiên, nên khi chấm dự báo của chương trình X năm 2021, mô hình có thể đã học
-chính X năm 2022, tức đã "thấy tương lai". Bước này xác nhận phải dùng cửa sổ theo năm cho mọi bước sau. *Minh chứng:* [model-training.ipynb](../../scripts-processing/notebooks/model-training.ipynb) (mục 0, ô in RMSE: 0,11447 và 0,16791).
+**Sổ quyết định** (kết quả của ba bước; chi tiết ở mục 6.2–6.4). *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`decisions`); [model_training.json](../../reports/model_training.json) (`selection_steps`, `tuning`, `distribution`).
 
-**Chọn tiến dần** (bản 5.3, D20). Bắt đầu từ **mô hình rỗng**; ứng viên là **cả 38 đặc trưng**. Mỗi vòng thử thêm lần lượt
-từng ứng viên còn lại và giữ ứng viên làm RMSE giảm nhiều nhất, nếu nó giúp **chắc chắn**: cận dưới CI 95% của mức giảm lớn
-hơn 0. Ứng viên còn phải qua hai lần kiểm tra lại với hai bộ seed khác (`model.selection_check_seeds`: 47–51 và 52–56), để mức
-giảm không phải do may rủi khi huấn luyện. Nếu ứng viên tốt nhất không qua thì dừng. Mỗi bước ghi thêm mức cải thiện so với
-lag-1. *Minh chứng:* [model_training.json](../../reports/model_training.json) (`selection_steps`).
+| Bước | Ứng viên tốt nhất | Mức lợi so với trạng thái hiện tại [CI 95%] | Kết quả |
+| --- | --- | --- | --- |
+| 1, vòng 1 | `block_population_ratio` | RMSE 0,0046 [−0,0168; 0,0254] | không nhận, dừng |
+| 2 | (không có mô hình LightGBM để tinh chỉnh) | 0 | không nhận, giữ `model.params` |
+| 3 | logit / residual | log loss 0,0643 [0,0269; 0,1256] | **nhận** |
 
-| Vòng | Đặc trưng thêm vào | Gain [CI 95%] | Kiểm tra lại (2 bộ seed) | RMSE | So với lag-1 [CI 95%] |
-| --- | --- | --- | --- | --- | --- |
-| nền | mô hình rỗng | | | 0,1751 | −0,0058 [−0,0076; −0,0036] |
-| 1 | `block_population_ratio` | 0,0104 [0,0064; 0,0142] | 0,0103 [0,0063; 0,0142]; 0,0105 [0,0064; 0,0143] | 0,1647 | 0,0046 [0,0012; 0,0079] |
-| dừng | ứng viên tốt nhất `cutoff_rows_lag1` | −0,0004 [−0,0007; 0,0001] | | | |
+**Cấu hình phát hành:** mốc lag-1 (không đặc trưng), phân phối logit / residual.
 
-**Tập đặc trưng phát hành (1): `block_population_ratio`.** Ở vòng 1, ứng viên đứng thứ hai chỉ giúp 0,0007
-(`cutoff_floor_lag1`); ở vòng 2, không ứng viên nào giúp. Trên năm phát triển, đây là lần đầu mô hình **hơn lag-1 có ý nghĩa**
-(0,1647 so với 0,1693). Nhưng mức lợi không ổn định theo năm và mô hình kém lag-1 nhiều trên holdout (mục 6.5; mục 9.2, #24).
-*Minh chứng:* [model_training.json](../../reports/model_training.json) (`selection_steps`); [evaluation.json](../../reports/evaluation.json) (`feature_selection`).
+### 6.2 Bước 1: đặc trưng
 
-**So với bản 5.2** (số lịch sử): bản 5.2 bắt đầu từ nền {`prog_prior`} (0,1834) với 7 ứng viên lấy từ kết luận của mục 5.5, và
-chọn {`prog_prior`, `cutoff_floor_lag1`} (0,1774), kém lag-1. `block_population_ratio` không có trong 7 ứng viên đó vì bị chấm
-"gây hại" khi đo so với nền {`prog_prior`} (#23).
+**Chọn tiến dần** từ mốc lag-1. Mỗi vòng thử thêm lần lượt từng ứng viên còn lại (đặc trưng lẻ hoặc khối) và lấy ứng viên làm
+RMSE giảm nhiều nhất; ứng viên đó được nhận theo quy tắc chung, nếu không thì dừng. Khi một khối hay đặc trưng được nhận, các
+ứng viên đã nằm trọn trong tập đã chọn bị bỏ khỏi danh sách. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`feature_selection.steps`); [model_training.json](../../reports/model_training.json) (`selection_steps`).
 
-### 6.3 Kết quả hiệu chỉnh: siêu tham số
+| Vòng | Kết quả | Mức lợi [CI 95%] | RMSE |
+| --- | --- | --- | --- |
+| xuất phát | mốc lag-1 | | 0,1693 |
+| 1 | dừng: ứng viên tốt nhất `block_population_ratio` | 0,0046 [−0,0168; 0,0254] | |
+
+Không ứng viên nào trong 41 ứng viên (38 đặc trưng, 3 khối) có cận dưới CI > 0; 4 ứng viên kém lag-1 chắc chắn (`prog_prior`,
+`school_max_lag1`, `school_std_lag1`, `score_prior`, mục 5.5). Ứng viên đứng thứ hai là khối 9 đặc trưng quanh `prog_prior`
+(−0,0021 [−0,0140; 0,0117]). Mô hình dùng toàn bộ 38 đặc trưng cũng không hơn lag-1 (0,0014 [−0,0127; 0,0124]) *(minh
+chứng: [spec_verification.json](../../reports/spec_verification.json), mục 5.5)*.
+
+`block_population_ratio` vẫn có mức lợi điểm cao nhất, như bản 5.4, nhưng mức lợi này đổi dấu giữa các năm (bản 5.4: 2020
++0,0336, 2021 +0,0172, 2022 −0,0317, 2023 −0,0029; số lịch sử). Bootstrap theo trường của bản 5.4 cho CI [0,0012; 0,0079] nên
+nhận đặc trưng; khi lấy mẫu cả năm, CI là [−0,0168; 0,0254]. Holdout của bản 5.4 cho thấy kết luận "không nhận" là đúng: mô
+hình có đặc trưng này kém lag-1 −0,0313 [−0,0356; −0,0263] (số lịch sử, mục 10).
+
+**So với các bản trước** (số lịch sử). Bản 5.4 nhận `block_population_ratio` với bootstrap theo trường. Bản 5.3 chọn cùng đặc
+trưng nhưng xuất phát từ mô hình rỗng (lag-1 cộng mức thay đổi trung bình, RMSE 0,1751, kém lag-1). Bản 5.2 xuất phát từ nền
+{`prog_prior`} (0,1834) với 7 ứng viên lọc theo nhãn của mục 5.5 và chọn {`prog_prior`, `cutoff_floor_lag1`} (0,1774), kém
+lag-1 (#23).
+
+### 6.3 Bước 2: siêu tham số, và ablation
 
 Lưới `model.search_space`: `num_leaves` ∈ {7, 15, 31}, `min_child_samples` ∈ {20, 80}, `n_estimators` ∈ {200, 400, 800};
 `learning_rate` 0,03, `subsample` 0,8, `colsample_bytree` 0,8, `reg_lambda` 1.
 
 *Ý nghĩa các siêu tham số.* `num_leaves`: số nhóm tối đa mỗi cây chia dữ liệu ra, nhiều lá thì cây phức tạp hơn.
 `min_child_samples`: số chương trình-năm tối thiểu trong một lá, lớn thì mỗi lá dựa trên nhiều dữ liệu hơn, ít học theo
-trường hợp lẻ. `n_estimators`: số cây cộng dồn. Lưới thử mọi tổ hợp 3 × 2 × 3 = 18 cấu hình và giữ cấu hình có RMSE thấp
-nhất trên năm phát triển.
+trường hợp lẻ. `n_estimators`: số cây cộng dồn. Lưới thử mọi tổ hợp 3 × 2 × 3 = 18 cấu hình; cấu hình tốt nhất là ứng viên,
+trạng thái hiện tại là `model.params` (15 lá, `min_child_samples` 40, 400 cây; không nằm trong lưới).
 
-| `num_leaves` | `min_child_samples` | `n_estimators` | RMSE |
-| --- | --- | --- | --- |
-| **7** | **20** | **200** | **0,16415** |
-| 7 | 20 | 400 | 0,16485 |
-| 15 | 20 | 200 | 0,16501 |
-| 7 | 20 | 800 | 0,16536 |
-| 15 | 20 | 400 | 0,16560 |
+Bước 1 không nhận đặc trưng nào, nên không có LightGBM để tinh chỉnh: mọi cấu hình cho cùng dự báo lag-1 (RMSE 0,1693), mức
+lợi bằng 0 và bước 2 **không nhận**. Bước này vẫn chạy để chuỗi quyết định không có nhánh riêng. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`tuning`: `accepted` false); [model_training.json](../../reports/model_training.json) (`tuning`).
 
-Cấu hình tốt nhất là cây nhỏ (7 lá) và ít cây (200); cấu hình tệ nhất của lưới có RMSE 0,1700. *Minh chứng:* [model_training.json](../../reports/model_training.json) (`tuning_top`); [evaluation.json](../../reports/evaluation.json) (`tuning.trials`, 18 cấu hình, RMSE tệ nhất 0,170014).
+*Số lịch sử (bản 5.4, với {`block_population_ratio`}).* Cấu hình tốt nhất 7 / 20 / 200 hơn `model.params` 0,0006 [−0,0005;
+0,0015], không được nhận.
 
-**Độ bền của tinh chỉnh** (mục 2b của notebook). *Minh chứng:* [model_training.json](../../reports/model_training.json) (`robustness`).
-- **Tinh chỉnh không có tác dụng chắc chắn.** Trên tập đã chọn, $\text{RMSE}(\text{tham số mặc định}) - \text{RMSE}(\text{tham
-  số đã chọn}) = 0{,}0006$, CI 95% $[-0{,}0005;\ 0{,}0015]$.
-- **Tập đặc trưng không phụ thuộc tham số.** Chọn tiến dần lại với tham số đã chọn (7 / 20 / 200) cho đúng tập của mục 6.2.
-- Với tham số đã chọn, tập phát hành có RMSE năm phát triển 0,1642 (lag-1: 0,1693).
+**Ablation.** Bỏ từng thay đổi đã nhận khỏi mô hình cuối, đo trên năm phát triển bằng cùng phép so. Bước 1 và 2 không nhận thay
+đổi nào, nên bảng ablation rỗng. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`ablation`); [model_training.json](../../reports/model_training.json) (`ablation`).
 
-### 6.4 Kết quả hiệu chỉnh: không gian phân phối và $\sigma$
+### 6.4 Bước 3: phân phối
 
-Đánh giá trên năm phát triển, lưới `RANK_GRID`:
-
-*Minh chứng:* [model_training.json](../../reports/model_training.json) (`distribution.development`); [evaluation.json](../../reports/evaluation.json) (`distribution`).
+Đánh giá trên năm phát triển, lưới `RANK_GRID`, với mô hình điểm là mốc lag-1:
 
 | Phương án | Brier | Log loss | ECE |
 | --- | --- | --- | --- |
-| **logit / residual** | **0,0755** | **0,2568** | **0,0147** |
-| raw / residual | 0,0849 | 0,2945 | 0,0244 |
-| raw / interval | 0,0892 | 0,4134 | 0,0346 |
-| logit / interval | 0,0873 | 0,6370 | 0,0606 |
+| **logit / residual** | **0,0789** | **0,2663** | **0,0169** |
+| logit / interval | 0,0795 | 0,2747 | 0,0205 |
+| raw / residual | 0,0842 | 0,2935 | 0,0343 |
+| raw / interval (phân phối của mốc lag-1) | 0,0822 | 0,3306 | 0,0323 |
 
-Chọn **logit / residual** (tốt nhất ở cả ba chỉ số, giống bản 5.1 và 5.2). Hai phương án `interval` kém hẳn vì khoảng CQR của
-năm 2022 bị lỗi (mục 6.5). Tiêu chí chọn là log loss (bước 3, mục 6.1). Log loss phạt nặng nhất khi mô hình tự tin mà sai (mục 5.6), ví dụ báo
-"an toàn 95%" mà thực tế trượt, là loại lỗi gây hại nhiều nhất cho thí sinh.
+*Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`distribution.development`, `distribution.vs_lag1`); [model_training.json](../../reports/model_training.json) (`distribution`).
 
-### 6.5 Kết quả hiệu chỉnh: độ bao phủ và đánh giá holdout
+Phương án tốt nhất là **logit / residual** (tốt nhất ở cả ba chỉ số, giống các bản trước). Trạng thái hiện tại của bước này là
+**phân phối của mốc lag-1** (raw / interval). Mức lợi là log loss của lag-1 trừ log loss của logit / residual, bootstrap hai
+chiều trên log loss từng chương trình: 0,0643 [0,0269; 0,1256], **được nhận**. Không gian logit tốt hơn vì phân vị gần 0 thì
+sai số nhỏ và phân vị ở giữa thì sai số lớn; thang logit giãn hai đầu, nên một $\sigma$ chung trên thang logit hợp với cả hai
+vùng (mục 5.6). Log loss phạt nặng nhất khi mô hình tự tin mà sai (mục 5.6), ví dụ báo "an toàn 95%" mà thực tế trượt, là loại
+lỗi gây hại nhiều nhất cho thí sinh.
 
-**Độ bao phủ khoảng 80%** (năm 2019 không có vì CQR cần dự báo ngoài mẫu của năm trước):
+### 6.5 Độ bao phủ và đánh giá holdout
+
+**Độ bao phủ khoảng 80%** của bộ dự báo đã phát hành (lag-1, không gian logit; năm 2019 không có vì CQR cần dự báo ngoài mẫu
+của năm trước):
 
 *Cách đọc.* "Bao phủ" là tỷ lệ chương trình có điểm chuẩn thật nằm trong khoảng 80% dự báo. Lý tưởng là 0,80. Thấp hơn nghĩa
 là khoảng quá hẹp (mô hình quá tự tin), cao hơn là khoảng quá rộng. "Bao phủ thô" là trước khi sửa bằng CQR (mục 5.6), "sau
@@ -1278,95 +1280,149 @@ CQR" là sau khi sửa. "Phân vị cắt nhau" là trường hợp dự báo m�
 
 | Năm | Tập | Bao phủ thô | Bao phủ sau CQR | Độ rộng TB | Tỷ lệ phân vị cắt nhau |
 | --- | --- | --- | --- | --- | --- |
-| 2020 | phát triển | 0,491 | 0,713 | 0,279 | 0,00% |
-| 2021 | phát triển | 0,958 | 0,976 | 0,623 | 0,00% |
-| 2022 | phát triển | 0,581 | 0,004 | −0,005 | 0,00% |
-| 2023 | phát triển | 0,751 | 0,875 | 0,355 | 0,00% |
-| 2024 | holdout | 0,858 | 0,884 | 0,297 | 0,00% |
-| 2025 | holdout | 0,416 | 0,326 | 0,142 | 0,00% |
+| 2020 | phát triển | 0,529 | 0,718 | 0,306 | 0,000 |
+| 2021 | phát triển | 0,572 | 0,722 | 0,299 | 0,000 |
+| 2022 | phát triển | 0,795 | 0,912 | 0,451 | 0,000 |
+| 2023 | phát triển | 0,828 | 0,836 | 0,290 | 0,000 |
+| 2024 | holdout | 0,859 | 0,821 | 0,231 | 0,000 |
+| 2025 | holdout | 0,699 | 0,580 | 0,198 | 0,000 |
 
 *Minh chứng:* [model_training.json](../../reports/model_training.json) (`coverage`); [evaluation.json](../../reports/evaluation.json) (`interval_by_year`, `crossing_rate` = 0).
 
-Năm có cú sốc (2020: đề dễ; 2025: điểm gãy CT2018) có độ bao phủ thấp: giả định "sai số hai năm liền kề hoán đổi được" không
-đúng ở các năm này. CQR lấy mức sai số của năm trước để nới khoảng năm nay; năm nay sai nhiều bất thường thì mức nới đó không
-đủ. **Năm 2022 bị lỗi:** khoảng thô năm 2021 quá rộng (bao phủ 0,958), nên CQR thu hẹp khoảng năm 2022 tới mức độ rộng trung
-bình âm (cận dưới lớn hơn cận trên) và bao phủ gần 0. Cài đặt hiện tại không chặn trường hợp này (mục 9.2, #25).
+Khoảng thô của lag-1 là $g^{-1}(g(\text{prog\_prior}) + c_{10})$ đến $g^{-1}(g(\text{prog\_prior}) + c_{90})$, với $c_{10}, c_{90}$
+là phân vị của phần thay đổi trên các năm trước. Độ rộng trung vị trên thang logit ổn định giữa các năm (1,51 đến 2,30), nên
+CQR không còn gặp tình huống năm hiệu chỉnh rộng gấp ba năm áp dụng như bản 5.4 (#25, D22); không khoảng nào bị lật hay có độ
+rộng 0. Năm có cú sốc (2020: đề dễ; 2025: điểm gãy CT2018) vẫn thiếu bao phủ (mục 6.7): CQR lấy mức sai số của năm trước để
+nới khoảng năm nay; năm nay sai nhiều bất thường thì mức nới đó không đủ. *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.5: `conformal_q`, `raw_width_median`, `inverted`, `zero_width`).
 
-**Đánh giá holdout (6.954 chương trình-năm trong phạm vi mô hình).** Holdout đã được xem ở bản 5.0 và 5.1. Thay đổi của bản
-5.2 (mục tiêu học, D19) là phương án đề xuất từ kết quả **năm phát triển** của bản 5.1 (#21), nhưng được chạy sau khi đã thấy
-holdout của bản 5.1, nên kết quả holdout dưới đây không còn là đánh giá độc lập hoàn toàn. Thay đổi của bản 5.3 (chọn đặc trưng từ mô hình rỗng, D20)
-được quyết định trên năm phát triển trước khi chạy holdout của bản 5.3, nhưng sau khi đã thấy holdout của các bản trước.
+**Đánh giá holdout (6.954 chương trình-năm trong phạm vi mô hình).** Holdout đã được xem ở các bản 5.0–5.4. Quy tắc chung (D21,
+D23) được thiết kế để các quyết định nhất quán với nhau, không dựa trên số holdout, nhưng D23 được viết sau khi đã thấy bản 5.4
+kém lag-1 trên holdout, nên kết quả holdout dưới đây không còn là đánh giá độc lập hoàn toàn.
 
-| Phần | n | RMSE LightGBM | RMSE lag-1 | MAE LightGBM | MAE lag-1 |
-| --- | --- | --- | --- | --- | --- |
-| tổng | 6.954 | 0,1886 | 0,1617 | 0,1268 | 0,0972 |
-| 2024 | 3.428 | 0,1412 | 0,1416 | 0,0759 | 0,0747 |
-| 2025 | 3.526 | 0,2253 | 0,1791 | 0,1763 | 0,1192 |
+Dự báo điểm của bản phát hành chính là lag-1, nên RMSE và MAE trùng lag-1:
+
+| Phần | n | RMSE | MAE |
+| --- | --- | --- | --- |
+| tổng | 6.954 | 0,1617 | 0,0972 |
+| 2024 | 3.428 | 0,1416 | 0,0747 |
+| 2025 | 3.526 | 0,1791 | 0,1192 |
 
 *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`holdout`); [model_training.json](../../reports/model_training.json) (`holdout`).
 
-- $\text{RMSE}_{\text{lag-1}} - \text{RMSE}_{\text{LightGBM}} = -0{,}0269$, CI 95% $[-0{,}0307;\ -0{,}0225]$: **kém lag-1 có ý
-  nghĩa** trên holdout (bản 5.2: tốt hơn 0,0082 [0,0059; 0,0104], số lịch sử).
 - *RMSE và MAE khác nhau thế nào.* RMSE bình phương sai số trước khi lấy trung bình nên nhạy với các dự báo sai lớn; MAE lấy
   trung bình trị tuyệt đối nên coi mọi sai số như nhau.
-- Năm 2024 gần ngang lag-1; toàn bộ phần kém đến từ 2025 (0,2253 so với 0,1791). Năm 2025 có điểm gãy chương trình 2018: số
-  thí sinh của nhiều tổ hợp đổi rất mạnh (tỷ lệ A02 2025/2024 là 0,017, mục 5.1), nên `block_population_ratio` nhận giá trị chưa
-  từng thấy khi học và mô hình ngoại suy sai (mục 9.2, #24).
-- **Năm phát triển và holdout cho kết luận ngược nhau.** Trên năm phát triển (2020–2023) mô hình hơn lag-1 (RMSE 0,1681 so với
-  0,1694), nhưng mức lợi đổi dấu giữa các năm: 2020 +0,0363, 2021 +0,0138, 2022 −0,0291, 2023 −0,0027. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`development.by_year`).
-- Xác suất trên holdout: `RANK_GRID` Brier 0,0861, log loss 0,3107, ECE 0,0564; `LOG_RANK_GRID` Brier 0,0315, log loss 0,1181,
-  ECE 0,0126. Mốc lag-1 (raw, khoảng conformal đối xứng): Brier 0,0795, log loss 0,4058, ECE 0,0550. Log loss vẫn tốt hơn lag-1,
-  Brier và ECE kém hơn.
-- Độ bao phủ khoảng 80% trên holdout 0,601 (lag-1: 0,727).
+- **Phần đóng góp của đề tài nằm ở phân phối.** Xác suất trên holdout, `RANK_GRID`:
 
-**Không có cổng chất lượng** (bản 5.2, D18). LightGBM luôn được phát hành; các số trên chỉ để báo cáo. Bản 5.1 có cổng
-(cận dưới CI của mức giảm RMSE > 0 và độ bao phủ trong $[0{,}72;\ 0{,}88]$) và khi không đạt thì phát hành mốc lag-1; mốc lag-1
-có dự báo điểm ngang LightGBM nhưng xác suất kém hơn hẳn (holdout bản 5.2: log loss lag-1 0,4058 so với LightGBM 0,2512), nên chủ dự án bỏ cổng. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`holdout.probability`, `holdout.baseline_interval`).
-Thay vào đó, mỗi dự báo kèm **lịch sử dự báo ngoài mẫu** của chính chương trình đó (mục 7) để người dùng tự đánh giá.
+  | Phân phối | Brier | Log loss | ECE |
+  | --- | --- | --- | --- |
+  | **Bản phát hành (logit / residual)** | **0,0742** | **0,2612** | **0,0332** |
+  | Phân phối của mốc lag-1 (raw / interval) | 0,0778 | 0,3482 | 0,0505 |
+  | *Bản 5.4, LightGBM {`block_population_ratio`} (lịch sử)* | *0,0872* | *0,3137* | *0,0592* |
 
-**Bản phát hành `20261215-002537-d2148d`:** LightGBM {`block_population_ratio`}, 7 / 20 / 200, logit/residual, học phần thay
-đổi so với lag-1, kèm dự báo ngoài mẫu 2020–2025 (18.583 chương trình-năm) làm lịch sử dự báo. Theo D18, bản này được phát hành
-dù kém lag-1 trên holdout; bản trước (`20261211-122640-21a7e2`, bản 5.2) vẫn còn trong `models/releases/`. *Minh chứng:* [backtest.parquet](../../models/releases/20261215-002537-d2148d/backtest.parquet) (18.583 dòng); [metadata.json](../../models/releases/20261215-002537-d2148d/metadata.json) (`holdout_summary`).
+  Trên `LOG_RANK_GRID`: bản phát hành 0,0302 / 0,1091 / 0,0060, lag-1 raw / interval 0,0441 / 0,1759 / 0,0505. Bước 3 dự đoán
+  đúng trên holdout: logit / residual tốt hơn phân phối lag-1 ở cả ba chỉ số. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`holdout.probability`); [model_training.json](../../reports/model_training.json) (`holdout.probability`).
+- Độ bao phủ khoảng 80% trên holdout: 0,699 (khoảng logit của bản phát hành); 0,754 với khoảng raw của mốc lag-1.
+
+**Bản phát hành là kết quả của chuỗi quyết định** (D21, D23; thay D18). Không có bước nào xem holdout. Bản 5.1 có cổng chất
+lượng trên holdout và khi không đạt thì phát hành mốc lag-1; bản 5.2–5.3 bỏ cổng và luôn phát hành LightGBM (D18); bản 5.4 phát
+hành kết quả của chuỗi quyết định nhưng dừng với lỗi nếu bước 1 không nhận gì. Từ bản 5.5, mốc lag-1 được phát hành như mọi mô
+hình (`predictor` = `lag1` trong `metadata.json`, mô hình không đặc trưng lưu dưới dạng hằng số trong `model_files`). Mỗi dự
+báo kèm **lịch sử dự báo ngoài mẫu** của chính chương trình đó (mục 7) để người dùng tự đánh giá.
+
+**Bản phát hành `20261215-085609-fac391`:** mốc lag-1, phân phối logit / residual, kèm dự báo ngoài mẫu 2020–2025 (18.583
+chương trình-năm) làm lịch sử dự báo. Các bản trước (`20261215-022843-057080` của bản 5.4, `20261215-002537-d2148d` của bản
+5.3, `20261211-122640-21a7e2` của bản 5.2) vẫn còn trong `models/releases/`. *Minh chứng:* [backtest.parquet](../../models/releases/20261215-085609-fac391/backtest.parquet) (18.583 dòng); [metadata.json](../../models/releases/20261215-085609-fac391/metadata.json) (`predictor`, `model_files`, `holdout_summary`).
 
 ### 6.6 Đối chiếu với điểm chuẩn thật năm dự báo 2026
 
 Dữ liệu thô có điểm chuẩn THPT năm 2026 của 1.177 chương trình trong phạm vi; 596 chương trình ghép được với dòng dự báo trong
-phạm vi mô hình (4.299 dòng). Chưa có phổ điểm 2026, nên dự báo phân vị của LightGBM (notebook) được đổi ra điểm bằng phổ điểm
-2025 và so với mốc "lấy nguyên điểm chuẩn 2025".
+phạm vi mô hình (4.299 dòng). Chưa có phổ điểm 2026, nên dự báo phân vị (notebook) được đổi ra điểm bằng phổ điểm 2025 và so
+với mốc "lấy nguyên điểm chuẩn 2025".
 
 | Dự báo | MAE (điểm) | Tỷ lệ sai ≤ 1 điểm | Độ lệch TB (điểm) |
 | --- | --- | --- | --- |
-| LightGBM (phân vị → điểm qua phổ 2025) | 2,18 | 29,4% | 1,68 |
-| Điểm chuẩn 2025 giữ nguyên | 1,19 | 59,7% | 0,20 |
+| Bản phát hành (phân vị lag-1 → điểm qua phổ 2025) | 1,21 | 55,0% | 0,08 |
+| Giữ nguyên điểm chuẩn 2025 | **1,19** | **59,7%** | 0,20 |
 
 *Minh chứng:* [model_training.json](../../reports/model_training.json) (`forecast_year_check`: 596 chương trình ghép được, 1.177 chương trình có điểm chuẩn thật, 4.299 dòng dự báo).
 
 *Cách đọc.* MAE là sai lệch trung bình tính bằng điểm; "tỷ lệ sai ≤ 1 điểm" là tỷ lệ chương trình dự báo lệch không quá 1
 điểm; độ lệch trung bình âm nghĩa là dự báo thấp hơn điểm chuẩn thật.
 
-Trên thang điểm, mô hình **kém** mốc giữ nguyên điểm chuẩn và dự báo **cao** hơn thực tế khoảng 1,7 điểm (bản 5.2: MAE 1,46,
-độ lệch −0,49, số lịch sử).
-Phép đối chiếu lẫn hai nguồn sai số (mô hình phân vị, và giả định phổ điểm 2026 giống 2025); không tách được khi chưa có phổ
-điểm 2026 (mục 9.2, #1). Cụ thể: để đổi "top 12%" ra điểm, phải tra trên phổ điểm năm 2026. Phổ điểm này chưa có nên tạm dùng
-phổ 2025. Nếu đề 2026 khó hoặc dễ hơn 2025, điểm quy đổi sẽ lệch dù dự báo phân vị đúng. Mốc "giữ nguyên điểm 2025" không qua
-bước quy đổi này nên không chịu nguồn sai số thứ hai.
+Dự báo phân vị của bản phát hành chính là phân vị năm 2025 của chương trình. Đổi phân vị đó ra điểm bằng phổ 2025 cho lại gần
+đúng điểm chuẩn 2025, nên hai dòng gần nhau (MAE 1,21 so với 1,19). Phần chênh nhỏ còn lại là sai số của phép quy đổi (trung
+bình trên nhiều tổ hợp, lưới điểm rời rạc), không phải của mô hình. Điều này trả lời một nửa #1: bản 5.4 (MAE 2,27, số lịch sử)
+kém mốc vì mô hình phân vị dịch dự báo sai, không phải vì phép quy đổi. Muốn biết dự báo phân vị có đúng hay không vẫn cần phổ
+điểm 2026 (mục 9.2, #1).
 
-### 6.7 Đối chiếu pipeline với notebook
+### 6.7 Phân tích bổ sung (#4, #12, #13, #14, #16)
+
+Mọi số trong mục này tính trên dự báo ngoài mẫu của bản phát hành bằng
+[verify_spec_numbers.py](../../scripts-processing/verify_spec_numbers.py); CI 95% là bootstrap hai chiều như mục 6.1. *Minh
+chứng:* [spec_verification.json](../../reports/spec_verification.json) (các khóa `mục 6.7`).
+
+**Ngưỡng phân tầng (#16, D24).** Nhãn tầng là một lời hứa với từng thí sinh ("an toàn" nghĩa là khả năng trượt thấp), nên
+ngưỡng được chọn theo **tỷ lệ đỗ thực tế** (nhãn thay thế) của các thí sinh ảo có xác suất quanh ngưỡng, không theo một con số
+tròn. Mục tiêu chốt trước khi tính: tầng An toàn có tỷ lệ đỗ ≥ 0,90, tầng Rủi ro cao có tỷ lệ đỗ ≤ 0,50. Trên năm phát triển,
+chia xác suất thành các dải rộng 0,05; ngưỡng An toàn là mức nhỏ nhất mà **mọi** dải từ đó trở lên có cận dưới CI ≥ 0,90; ngưỡng
+Rủi ro cao là mức lớn nhất (≤ 0,5) mà mọi dải dưới nó có cận trên CI ≤ 0,50.
+
+| Dải xác suất | 0,20–0,25 | 0,30–0,35 | 0,50–0,55 | 0,80–0,85 | 0,85–0,90 | 0,90–0,95 | 0,95–1 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tỷ lệ đỗ | 0,217 | 0,304 | 0,566 | 0,873 | 0,905 | 0,934 | 0,982 |
+| CI 95% | [0,073; 0,413] | [0,120; 0,540] | [0,385; 0,763] | [0,806; 0,949] | [0,851; 0,961] | [0,895; 0,972] | [0,970; 0,992] |
+
+Kết quả: **An toàn ≥ 0,91, Cạnh tranh [0,31; 0,91), Rủi ro cao < 0,31** (`DECISION_TIERS`). Ngưỡng cũ 0,8 đặt An toàn cho
+dải 0,80–0,85, nơi tỷ lệ đỗ chỉ 0,873. Một cách tính khác (tỷ lệ đỗ trung bình của cả tầng ≥ 0,90) cho ngưỡng 0,64, vì các cặp
+xác suất gần 1 kéo trung bình lên; cách này bị loại vì một thí sinh có xác suất 0,65 sẽ bị gọi là "an toàn" dù khả năng trượt
+khoảng 35%. Kiểm chứng trên holdout (chỉ báo cáo): tầng An toàn có tỷ lệ đỗ 0,979 (2024) và 0,939 (2025); tầng Rủi ro cao
+0,032 và 0,044; tầng Cạnh tranh 0,663 và 0,482.
+
+**Lưới hậu kiểm xác suất (#14).** Phân rã Brier (Murphy): Brier = độ tin cậy − độ phân giải + độ bất định.
+
+| Tập | Lưới | Brier | Độ tin cậy | Độ phân giải | Độ bất định |
+| --- | --- | --- | --- | --- | --- |
+| phát triển | `RANK_GRID` | 0,0789 | 0,0008 | 0,1699 | 0,2485 |
+| phát triển | `LOG_RANK_GRID` | 0,0314 | 0,0003 | 0,0864 | 0,1178 |
+| holdout | `RANK_GRID` | 0,0742 | 0,0021 | 0,1771 | 0,2500 |
+| holdout | `LOG_RANK_GRID` | 0,0302 | 0,0001 | 0,0949 | 0,1254 |
+
+Hai lưới chênh nhau gần gấp đôi ở Brier, nhưng phần độ tin cậy (độ lệch hiệu chỉnh) nhỏ ở cả hai; chênh lệch nằm ở độ bất định
+và độ phân giải, tức ở thành phần thí sinh mà mỗi lưới đặt trọng số. Vậy hiệu chỉnh xác suất không phụ thuộc lưới. Quyết định
+(D25): `RANK_GRID` (trọng số theo thí sinh) là chỉ số chính, dùng ở bước 3 và mọi bảng; `LOG_RANK_GRID` chỉ để phân tích độ nhạy
+cho nhóm điểm cao. Chỉ số **vùng quyết định** (thí sinh ảo tại $g^{-1}(\mu + k\sigma)$, $k = -2, -1{,}5, \dots, 2$, nơi xác suất
+nằm giữa 0,02 và 0,98): Brier 0,1083, log loss 0,3536 trên năm phát triển; 0,1226 và 0,3949 trên holdout. Ở vùng này dự báo khó
+nhất, nên chỉ số cao hơn hẳn hai lưới; đây là sai số mà thí sinh đang cân nhắc thật sự gặp phải.
+
+**MAE và RMSE (#12).** Dự báo điểm của bản phát hành là lag-1, nên MAE và RMSE trùng lag-1 và không còn kết luận ngược nhau.
+Trung vị của phân phối phân vị ($g^{-1}(g(\text{prog\_prior}) + c_{50})$) kém lag-1 về MAE trên holdout: 0,1002 so với 0,0972,
+mức lợi −0,0030 [−0,0055; −0,0006]. Vì vậy dự báo điểm hiển thị là $\mu$ (= lag-1), không phải trung vị phân vị.
+
+**Năm có cú sốc (#4, #13).** Tách 2020 và 2025 khỏi các năm thường (2021–2024):
+
+| Nhóm năm | n | RMSE (= lag-1) | Bao phủ khoảng 80% |
+| --- | --- | --- | --- |
+| năm sốc (2020, 2025) | 6.074 | 0,1773 | 0,638 |
+| năm thường (2021–2024) | 12.509 | 0,1610 | 0,825 |
+
+Năm thường đạt mức bao phủ mục tiêu; thiếu bao phủ tập trung ở năm sốc. Không có đặc trưng nào được nhận (mục 6.2), nên mô hình
+không có tín hiệu để biết trước một năm sốc; nới khoảng theo dấu hiệu đổi phổ điểm (side-problem-plan mục 9, đề xuất 2–3) cần
+một đặc trưng phổ điểm vượt qua quy tắc chung, điều mà dữ liệu hiện tại không cho (mục 8.4).
+
+### 6.8 Đối chiếu pipeline với notebook
 
 Mục đích: notebook là nơi phân tích và ra quyết định; pipeline là mã chạy thật để phát hành. Hai bên phải cho cùng một kết quả,
 nếu không thì kết luận rút ra từ notebook không áp dụng được cho mô hình đang chạy.
 
-`python -m admission_core train` cho đúng kết quả của notebook. *Minh chứng:* [metadata.json](../../models/releases/20261215-002537-d2148d/metadata.json) (`holdout_summary`, bản phát hành `20261215-002537-d2148d`) khớp với [model-training.ipynb](../../scripts-processing/notebooks/model-training.ipynb) (phần đánh giá holdout).
-
-| Chỉ số (holdout) | `model-training.ipynb` | `python -m admission_core train` |
+| Mục | Notebook (`model_training.json`) | Pipeline (`evaluation.json`) |
 | --- | --- | --- |
-| Đặc trưng | `block_population_ratio` | `block_population_ratio` |
-| Siêu tham số | 7 / 20 / 200 | 7 / 20 / 200 |
-| Phân phối | logit/residual | logit/residual |
-| RMSE LightGBM | 0,1886 | 0,1886 |
-| RMSE lag-1 − RMSE LightGBM [CI 95%] | −0,0269 [−0,0307; −0,0225] | −0,0269 [−0,0307; −0,0225] |
-| Độ bao phủ khoảng 80% | 0,601 | 0,601 |
-| Xác suất (Brier / log loss / ECE) | 0,0861 / 0,3107 / 0,0564 | 0,0861 / 0,3107 / 0,0564 |
+| Tập đặc trưng | rỗng (lag-1) | rỗng (lag-1) |
+| Bước 1, vòng 1 | 0,0046 [−0,0168; 0,0254] | 0,0046 [−0,0168; 0,0254] |
+| Bước 3 (phân phối) | logit/residual, 0,0643 [0,0269; 0,1256], nhận | logit/residual, 0,0643 [0,0269; 0,1256], nhận |
+| Độ bao phủ holdout | 0,699 | 0,699 |
+| Log loss holdout (`RANK_GRID`) | 0,2612 | 0,2612 |
+
+Hai bên trùng nhau ở mọi dòng. Chạy lại `train` hai lần sau khi sửa tài liệu (lần sau có thêm kiểm tra `assert` khoảng không lật trong `conformal_bounds`) cho bản `20261215-085609-fac391`, trùng từng giá trị của `evaluation.json` và `metadata.json` với lần chạy đầu (`20261215-080124-c7b0df`); chỉ thời điểm, mã bản và thời gian chạy khác nhau: pipeline tất định. Hai bản trùng của các lần chạy trước đã được xóa khỏi `models/releases/`. *Minh chứng:* [model_training.json](../../reports/model_training.json); [evaluation.json](../../reports/evaluation.json).
 
 ## 7. BE và FE
 
@@ -1396,6 +1452,9 @@ thức xác suất (mục 5.6) với $\mu$, $\sigma$ của chương trình → F
   này trong `backtest.parquet` (cột `holdout` phân biệt năm holdout với năm phát triển; năm phát triển đã được dùng để chọn đặc
   trưng và siêu tham số nên không phải kiểm chứng sạch). Giao diện thêm cột "Mô hình đã dự báo" vào bảng lịch sử và đếm số năm
   điểm chuẩn thật rơi vào khoảng 80%.
+- **Phân tầng** (bản 5.5, D24): An toàn khi xác suất ≥ 0,91, Cạnh tranh trong [0,31; 0,91), Rủi ro cao dưới 0,31
+  (`DECISION_TIERS`; căn cứ ở mục 6.7). `GET /api/v1/evaluation` có thêm khóa `predictor` (`lag1` hoặc `lightgbm`) để giao diện
+  MLOps ghi đúng tên bộ dự báo đang phục vụ.
 
 ## 8. Hạn chế của đề tài
 
@@ -1419,7 +1478,7 @@ liệu gốc và về điểm nghi vấn tương ứng ở mục 9.2 (ký hiệu
 - **Phân giải ngành không đầy đủ.** 11.252 chương trình-năm có nhãn không xác định được ngành; 426/562 mã mơ hồ chỉ khác nhóm
   ngành. Đặc trưng ngành, nhóm ngành để khuyết ở các dòng này (mục 5.3, #8). *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (`in_scope_ambiguous_codes`, `ambiguous_codes_all_candidates_same_name`).
 - **Google Trends kém chất lượng và không có đóng góp.** Truy vấn được gửi 5 truy vấn một yêu cầu nên được chuẩn hóa chung:
-  80,0% chuỗi có đỉnh dưới 100 và mất độ phân giải. Cả 4 đặc trưng Trends đều gây hại (mục 3, 5.4; #6, #7). *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`trends_batches`). Dữ liệu vẫn được
+  80,0% chuỗi có đỉnh dưới 100 và mất độ phân giải. Không đặc trưng Trends nào hơn lag-1 khi dùng một mình (mục 3, 5.4; #6, #7). *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`trends_batches`). Dữ liệu vẫn được
   giữ để mô tả (D16).
 - **Fetcher chưa đáng tin cậy.** Vùng mặc định `VI` thay vì `VN`; `get_trends.py` đọc Parquet bằng bộ đọc CSV; `get_topics.py`
   đọc thư mục `data-cleaned/` không còn tồn tại (mục 3; #19, #20). Dữ liệu hiện có được giả định đúng; chưa thể thu thập lại
@@ -1438,54 +1497,59 @@ liệu gốc và về điểm nghi vấn tương ứng ở mục 9.2 (ký hiệu
 
 ### 8.3 Phương pháp và mô hình
 
-- **Mô hình chưa hơn được quán tính một cách chắc chắn** (#21, #24). Trên năm phát triển, mô hình phát hành hơn lag-1 (RMSE
-  0,1681 so với 0,1694) nhưng mức lợi đổi dấu giữa các năm (2020 +0,0363, 2022 −0,0291); trên holdout nó kém lag-1 rõ (0,1886
-  so với 0,1617). *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`development.by_year`, `holdout`). Không đặc
-  trưng nào của bể giúp ổn định qua mọi năm.
+- **Mô hình không hơn được quán tính** (#21). Không đặc trưng nào của bể hơn lag-1 ổn định qua các năm phát triển (mục 5.5,
+  6.2), nên dự báo điểm của bản phát hành chính là lag-1; đóng góp của đề tài chỉ nằm ở phân phối (mục 6.4, 6.5). Bản 5.4 (số
+  lịch sử) dùng `block_population_ratio`: hơn lag-1 trên năm phát triển nhưng kém rõ trên holdout (RMSE 0,1930 so với 0,1617).
+  *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`feature_selection`, `holdout`).
 - **Cây quyết định không ngoại suy được đặc trưng mức năm.** Độ khó đề và số thí sinh gần như hằng trong một năm; năm mới có mức
-  chưa gặp thì rơi vào lá ngoài cùng. `score_prior_delta` có đóng góp riêng lớn nhất toàn bể (0,0105) nhưng dùng một mình thì
-  không giúp; `block_population_ratio` giúp trên năm phát triển nhưng sai nặng ở năm 2025, khi số thí sinh nhiều tổ hợp đổi
-  rất mạnh (mục 5.1, 6.5; #21, #24).
+  chưa gặp thì rơi vào lá ngoài cùng. `score_prior_delta` tương quan với phần dư mạnh nhất bể (0,319) nhưng dùng vào mô hình
+  lại không hơn lag-1; `block_population_ratio` đổi dấu mức lợi giữa các năm và ở bản 5.4 sai nặng ở năm 2025, khi số thí sinh
+  nhiều tổ hợp đổi rất mạnh (mục 5.1; #21, #24).
 - **Ít năm huấn luyện.** Năm huấn luyện đầu tiên là 2018; năm phát triển 2019 chỉ học từ 1.422 chương trình-năm của 2018 *(minh chứng: [modeler_audit.json](../../reports/modeler_audit.json), `model_scope_by_year`)*.
   Toàn bộ quy trình dựa trên 5 năm phát triển và 2 năm holdout (mục 5.0, 6.1).
-- **Khoảng tin cậy khi chọn đặc trưng chỉ tính dao động giữa các trường** (#24). Bootstrap lấy mẫu lại theo trường, không theo
-  năm. Với đặc trưng theo năm như `block_population_ratio`, phần bất định lớn nhất là năm sau có giống các năm trước không, mà
-  chỉ có 4–5 năm phát triển để đo; khoảng tin cậy vì vậy hẹp hơn thực tế. Lặp lại với bộ seed khác (D20) chỉ đo dao động khi
-  huấn luyện, không đo dao động giữa các năm.
-- **Bể đặc trưng nghèo tín hiệu.** 29/38 đặc trưng gây hại khi dùng một mình hoặc khi có trong toàn bể *(minh chứng: [feature_analysis.json](../../reports/feature_analysis.json), `features`)*;
-  bước chọn tiến dần trên cả 38 đặc trưng chỉ nhận một (`block_population_ratio`) (mục 5.5, 6.2).
-- **Kết luận mô tả đặc trưng không ổn định** (#2, #3). Kết luận của đặc trưng sát ranh giới đổi khi dữ liệu đổi rất ít, dù đã
-  trung bình 5 seed; quy tắc ưu tiên *bỏ một* xếp 6 đặc trưng có *thêm một* âm vào "đóng góp riêng". Từ bản 5.3, kết luận không
-  còn lọc ứng viên (D20), nên điều này chỉ ảnh hưởng phần mô tả.
-- **Tinh chỉnh siêu tham số không có tác dụng chắc chắn** trên tập đã chọn (0,0006 [−0,0005; 0,0015], mục 6.3).
-- **`school_major_city` mã hóa số 0/1/2** nên LightGBM xem như biến có thứ tự (#17).
+- **Chỉ có 4–5 năm để lấy mẫu năm** (#24, D23). Bootstrap hai chiều lấy mẫu lại cả năm, nhưng năm phát triển có dự báo ngoài
+  mẫu chỉ là 2020–2023 (bước 3: 2020–2023 vì CQR cần năm trước). Bootstrap trên ít cụm thường cho CI hẹp hơn thực tế, nên CI
+  theo năm là cận dưới của độ bất định thật, không phải số chính xác.
+- **Chọn ứng viên tốt nhất rồi mới kiểm định.** Mỗi vòng của bước 1 thử 40–41 ứng viên, lấy ứng viên tốt nhất rồi mới xét
+  khoảng tin cậy của nó; bước 2 làm tương tự với 18 cấu hình. Khoảng tin cậy của ứng viên được chọn vì vậy lạc quan (thiên lệch
+  do chọn), và quy tắc chung không hiệu chỉnh cho nhiều phép so. Holdout là phép kiểm tra độc lập duy nhất (mục 6.5).
+- **Bể đặc trưng nghèo tín hiệu.** 40/41 ứng viên vòng 1 có mức lợi điểm âm, 4 kém lag-1 chắc chắn, không ứng viên nào hơn
+  *(minh chứng: [evaluation.json](../../reports/evaluation.json), `feature_selection.steps[0].candidates`)*; bước chọn đặc
+  trưng không nhận đặc trưng nào (mục 5.5, 6.2).
+- **Quyết định sát ranh giới vẫn có thể đổi khi dữ liệu đổi rất ít** (#2). Trung bình 5 seed và hai bộ seed kiểm tra giảm
+  nhưng không triệt tiêu dao động. Ở bản 5.4, `block_population_ratio` được nhận với CI theo trường [0,0012; 0,0079]; thêm
+  lấy mẫu năm (D23) thì CI thành [−0,0168; 0,0254] và quyết định đổi.
+- **Bước 2 không có tác dụng khi không có đặc trưng** (mức lợi 0, mục 6.3). `model.params` vốn được chọn tay chỉ dùng lại khi
+  một bản sau nhận được đặc trưng.
 - **$\sigma$ chung cho mọi chương trình trong năm** (phương án `residual` trong không gian logit, mục 6.4): độ bất định không
   riêng theo mức biến động lịch sử của từng chương trình.
 
 ### 8.4 Đánh giá và kiểm định
 
-- **Holdout không còn độc lập hoàn toàn.** Holdout 2024–2025 đã được xem ở các bản 5.0, 5.1 và 5.2; thay đổi của bản 5.2 và 5.3
-  được quyết định sau khi đã thấy holdout của bản trước (mục 6.5).
-- **Năm phát triển và holdout cho kết luận ngược nhau.** Năm phát triển: LightGBM hơn lag-1 (0,1681 so với 0,1694); holdout:
-  kém lag-1 −0,0269 [−0,0307; −0,0225]. Phần kém đến hết từ năm 2025 (0,2253 so với 0,1791); năm 2024 gần ngang (0,1412 so với
-  0,1416) *(minh chứng: [evaluation.json](../../reports/evaluation.json), `holdout.by_year`)*.
-- **MAE cũng kém lag-1** trên holdout (0,1268 so với 0,0972) *(minh chứng: [evaluation.json](../../reports/evaluation.json), `holdout`)*. Ở bản 5.2, RMSE tốt hơn lag-1 nhưng MAE kém hơn (#12).
-- **Trên thang điểm thật năm 2026, mô hình kém mốc giữ nguyên điểm chuẩn**: MAE 2,18 so với 1,19 điểm, dự báo cao 1,68 điểm *(minh chứng: [model_training.json](../../reports/model_training.json), `forecast_year_check`)*.
-  Chưa tách được phần sai do mô hình và phần do phổ điểm 2026 khác 2025 (mục 6.6, #1).
-- **Xác suất chỉ được hậu kiểm bằng nhãn thay thế.** Không có dữ liệu đỗ, trượt thật của thí sinh; chỉ số phụ thuộc lưới hậu
-  kiểm (Brier 0,0861 trên `RANK_GRID` so với 0,0315 trên `LOG_RANK_GRID`) (mục 5.6, #14) *(minh chứng: [evaluation.json](../../reports/evaluation.json), `holdout.probability`)*.
-- **Khoảng 80% thiếu bao phủ ở năm có cú sốc** (2020: 0,713; 2025: 0,326) và trên holdout nói chung (0,601) *(minh chứng: [model_training.json](../../reports/model_training.json), `coverage`; [evaluation.json](../../reports/evaluation.json), `holdout`)*: giả định sai số hai
-  năm liền kề hoán đổi được không đúng ở các năm này (mục 6.5, #13).
-- **CQR có thể cho khoảng ngược** (#25). Khi khoảng thô năm trước quá rộng, CQR thu hẹp khoảng năm sau tới độ rộng âm: năm 2022
-  có độ rộng trung bình −0,005 và bao phủ 0,004 *(minh chứng: [model_training.json](../../reports/model_training.json), `coverage`)*.
+- **Holdout không còn độc lập hoàn toàn.** Holdout 2024–2025 đã được xem ở các bản 5.0–5.4; thay đổi của các bản 5.2–5.5
+  (kể cả D23) được quyết định sau khi đã thấy holdout của bản trước (mục 6.5).
+- **Dự báo điểm chỉ bằng lag-1.** Holdout RMSE 0,1617, MAE 0,0972, trùng lag-1 (bản 5.4, LightGBM: 0,1930 và 0,1315, số lịch
+  sử) *(minh chứng: [evaluation.json](../../reports/evaluation.json), `holdout`)*. Đề tài không đưa ra được dự báo điểm tốt hơn quán tính.
+- **Năm 2026 chưa kiểm được trên thang phân vị.** Đổi ra điểm bằng phổ 2025, bản phát hành có MAE 1,21 điểm so với 1,19 của mốc
+  giữ nguyên điểm chuẩn 2025 (bản 5.4: 2,27, số lịch sử); phần chênh là sai số quy đổi. Muốn kiểm dự báo phân vị cần phổ điểm
+  2026 (mục 6.6, #1) *(minh chứng: [model_training.json](../../reports/model_training.json), `forecast_year_check`)*.
+- **Xác suất chỉ được hậu kiểm bằng nhãn thay thế.** Không có dữ liệu đỗ, trượt thật của thí sinh. Brier phụ thuộc lưới hậu
+  kiểm (holdout 0,0742 trên `RANK_GRID` so với 0,0302 trên `LOG_RANK_GRID`), nhưng phần độ tin cậy nhỏ ở cả hai (0,0021 và
+  0,0001; mục 6.7, D25, #14) *(minh chứng: [evaluation.json](../../reports/evaluation.json), `holdout.probability`; [spec_verification.json](../../reports/spec_verification.json), mục 6.7)*.
+- **Khoảng 80% thiếu bao phủ ở năm có cú sốc** (2020: 0,718; 2025: 0,580; gộp hai năm 0,638 so với 0,825 ở năm thường) và trên
+  holdout nói chung (0,699) *(minh chứng: [model_training.json](../../reports/model_training.json), `coverage`; [spec_verification.json](../../reports/spec_verification.json), mục 6.7)*: giả định sai số hai năm liền kề hoán đổi được
+  không đúng ở các năm này (mục 6.5, 6.7, #4, #13).
+- **CQR chỉ hiệu chỉnh bằng một năm trước** (#25 đã xử lý bằng D22). CQR chuẩn hóa không còn cho khoảng lật, nhưng khi năm
+  trước dễ đoán hơn năm nay thì CQR thu hẹp khoảng đúng lúc cần nới: năm 2025, $Q = -0{,}106$ (học từ 2024) làm bao phủ giảm
+  từ 0,699 (thô) xuống 0,580 *(minh chứng: [spec_verification.json](../../reports/spec_verification.json), mục 6.5; [model_training.json](../../reports/model_training.json), `coverage`)*.
 
 ### 8.5 Phát hành và hiển thị
 
-- **Không có cổng chất lượng** (D18): mô hình luôn được phát hành, kể cả khi kém mốc lag-1. Bản 5.3 là trường hợp này: bản
-  đang phục vụ kém lag-1 trên holdout (mục 6.5). Người dùng phải tự đánh giá qua lịch
-  sử dự báo; trong lịch sử này, các năm 2020–2023 là năm phát triển, đã dùng để chọn đặc trưng và siêu tham số, nên trông tốt
-  hơn thực tế (mục 7).
-- **Ngưỡng phân tầng 0,8 / 0,5 chưa có căn cứ dữ liệu** (#16).
+- **Holdout không chặn phát hành** (D21). Mọi quyết định, kể cả phát hành gì, chỉ dựa trên năm phát triển; bản 5.4 là trường
+  hợp bản phát hành kém lag-1 trên holdout. Người dùng tự đánh giá qua lịch sử dự báo; trong lịch sử này, các năm 2020–2023 là
+  năm phát triển, đã dùng để ra quyết định, nên trông tốt hơn thực tế (mục 7).
+- **Ngưỡng phân tầng 0,91 / 0,31 dựa trên nhãn thay thế** (D24, #16): tỷ lệ đỗ tính trên thí sinh ảo, không phải thí sinh
+  thật; mỗi dải xác suất 0,05 chỉ có vài chục cụm trường × năm nên CI rộng (mục 6.7).
 - **Chương trình nhiều tổ hợp** có một dự báo phân vị chung (nhãn là trung bình trên các cặp dòng, tổ hợp; #9) và lấy xác suất
   lớn nhất trên các tổ hợp. Điểm quy đổi tính trên phổ điểm của tổ hợp thí sinh hỏi, nên có thể lệch điểm chuẩn công bố của
   tổ hợp đó (mục 5.6, 7).
@@ -1512,7 +1576,7 @@ quyết định, được dẫn lại ở các mục khác (ví dụ "D19" ở m
 | D5 | Làm tròn mức điểm truy vấn 9 chữ số trước khi tra phổ điểm | Trung bình 24.050000000000004 tra sai mốc 24,05 (5 chương trình-năm) *(số lịch sử, không còn trong `reports/`)* | `rank_lookup`, `RankLookup.rank` |
 | D6 | Chọn đặc trưng theo từng đặc trưng, ứng viên lấy từ kết luận kiểm nghiệm (thay bởi D20 ở bản 5.3) | Mục 5.5, 6.2 *(bản 5.2, lịch sử)* | — |
 | D7 | Không dùng Google Trends trong mô hình; giữ trong Cleaner và giao diện | 0/4 đặc trưng có ích (mục 5.4) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json). | — |
-| D10 | Giữ tập đặc trưng chọn với tham số mặc định, dù chọn lại với tham số đã tinh chỉnh cho tập khác (bản 5.0: RMSE phát triển 0,1864 so với 0,1867; bản 5.1: {`prog_prior`, `score_prior`, `school_min_lag1`} 0,1654 so với {`prog_prior`} 0,1794; bản 5.2: thêm `school_major_city`; bản 5.3: chọn lại cho cùng tập) | Holdout đã được dùng một lần để đánh giá tập này; đổi tập rồi đánh giá lại trên chính holdout đó làm mất tính độc lập. Quy trình lặp (chọn, tinh chỉnh, chọn lại đến khi ổn định) phải được chốt trước lần đánh giá holdout kế tiếp *Minh chứng:* [model_training.json](../../reports/model_training.json). *(số bản 5.0, 5.1, 5.2 là lịch sử; số bản 5.3 xem `reports/model_training.json`)* | mục 6.3 |
+| D10 | Giữ tập đặc trưng chọn với tham số mặc định, dù chọn lại với tham số đã tinh chỉnh cho tập khác (bản 5.4: bước 2 không nhận lưới, nên không còn chọn lại) (bản 5.0: RMSE phát triển 0,1864 so với 0,1867; bản 5.1: {`prog_prior`, `score_prior`, `school_min_lag1`} 0,1654 so với {`prog_prior`} 0,1794; bản 5.2: thêm `school_major_city`; bản 5.3: chọn lại cho cùng tập) | Holdout đã được dùng một lần để đánh giá tập này; đổi tập rồi đánh giá lại trên chính holdout đó làm mất tính độc lập. Quy trình lặp (chọn, tinh chỉnh, chọn lại đến khi ổn định) phải được chốt trước lần đánh giá holdout kế tiếp *Minh chứng:* [model_training.json](../../reports/model_training.json). *(số bản 5.0, 5.1, 5.2 là lịch sử; số bản 5.3 xem `reports/model_training.json`)* | mục 6.3 |
 | D9 | Làm tròn mọi cột số thực của Gold đến 10 chữ số thập phân | Spark và pandas cộng theo thứ tự khác nhau, lệch ~1e-15 ở 5.302 dòng `prog_prior`; lệch này đổi ngưỡng chia của LightGBM và làm vòng chọn cuối (gần hòa) cho kết quả khác. Sau khi làm tròn, Gold của hai bản trùng nhau từng bit *(số lịch sử, không còn trong `reports/`)* | `GOLD_DECIMALS` |
 | D8 | Huấn luyện 5 seed **tuần tự** | Đã thử chạy song song (5 luồng × `n_jobs` 4): kết quả không đổi nhưng chậm gấp khoảng 3 lần (`feature-analysis` 2.688 s so với 876 s) do CPU quá tải *(số lịch sử, không còn trong `reports/`)* | `SeedEnsemble.fit` |
 | D11 | Không dùng dữ liệu đề án năm dự báo; bỏ `is_new_program`, `num_blocks`, `num_blocks_listed`, `weighted_subject`, `block_science_share` | Đề án năm nay không có tại thời điểm dự báo (mục 1) | `FEATURE_SOURCES` |
@@ -1522,9 +1586,14 @@ quyết định, được dẫn lại ở các mục khác (ví dụ "D19" ở m
 | D15 | Sửa schema Cleaner: `max_interest` kiểu số thực, thêm `request_terms` | Schema cũ đọc toàn cột thành null, dẫn tới nhận định sai "mọi chuỗi có đỉnh 100" (mục 4.4, 5.4) *(số lịch sử, không còn trong `reports/`)* | `cleaner/trends.py` |
 | D16 | Giữ dữ liệu Google Trends dù không có đóng góp | Quyết định của chủ dự án; giữ để mô tả và kiểm nghiệm lại sau khi thu thập lại (mục 5.4) | — |
 | D17 | Bản phát hành 5.1 là mốc lag-1 (thay bởi D18 ở bản 5.2) | Cổng chất lượng không đạt: holdout RMSE lag-1 − LightGBM 0,0014, CI [−0,0009; 0,0037] *(số lịch sử, không còn trong `reports/`)* | — |
-| D18 | Bỏ cổng chất lượng: LightGBM luôn được phát hành; mỗi dự báo kèm lịch sử dự báo ngoài mẫu (`prediction_history`) | Quyết định của chủ dự án (#22): cổng chỉ xét dự báo điểm, và mốc lag-1 có xác suất kém hơn hẳn (holdout bản 5.2: log loss 0,4058 so với 0,2512, số lịch sử). Người dùng tự đánh giá qua lịch sử dự báo (mục 6.5, 7) *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | `modeler/run.py`, `backtest.parquet`, `Predictor.prediction_history` |
+| D18 | Bỏ cổng chất lượng: LightGBM luôn được phát hành; mỗi dự báo kèm lịch sử dự báo ngoài mẫu (`prediction_history`) (phần "luôn phát hành" thay bởi D21 ở bản 5.4; lịch sử dự báo giữ nguyên) | Quyết định của chủ dự án (#22): cổng chỉ xét dự báo điểm, và mốc lag-1 có xác suất kém hơn hẳn (holdout bản 5.2: log loss 0,4058 so với 0,2512, số lịch sử). Người dùng tự đánh giá qua lịch sử dự báo (mục 6.5, 7) *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | `modeler/run.py`, `backtest.parquet`, `Predictor.prediction_history` |
 | D19 | Mọi mô hình học phần thay đổi so với lag-1, $g(\text{cutoff\_rank}) - g(\text{prog\_prior})$, trong không gian $g$ của nó | Chủ dự án chấp nhận phương án của #21. Toàn bể trên năm phát triển: 0,1679 so với 0,1814 (bản 5.1, lịch sử); holdout bản 5.2: 0,1534 so với lag-1 0,1617 (số lịch sử; mục 5.5, 6.5) *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | `lag1_offset`, `predict_model`, `prototype.OFFSET` |
-| D20 | Chọn tiến dần bắt đầu từ **mô hình rỗng** (lag-1 cộng mức thay đổi trung bình, `ConstantChange`), ứng viên là **cả 38 đặc trưng**; ứng viên được nhận phải có cận dưới CI 95% > 0 với bộ seed chính và với hai bộ seed kiểm tra (`model.selection_check_seeds`); kết luận của mục 5.5 chỉ để mô tả; *thêm một* đo so với mô hình rỗng; thêm *bỏ một theo nhóm* | #23: nền {`prog_prior`} cũ (0,1834) kém mô hình rỗng (0,1751), và bộ lọc theo kết luận đã loại `block_population_ratio`, đặc trưng giúp nhiều nhất khi so với mô hình rỗng (0,0104 [0,0064; 0,0142]). Tập chọn được {`block_population_ratio`} hơn lag-1 trên năm phát triển (0,0046 [0,0012; 0,0079]) nhưng kém trên holdout (−0,0269 [−0,0307; −0,0225]); vẫn phát hành theo D18 (#24) *Minh chứng:* [model_training.json](../../reports/model_training.json) (`selection_steps`), [feature_analysis.json](../../reports/feature_analysis.json) (`features`, `group_drop`), [evaluation.json](../../reports/evaluation.json) (`holdout`). | `forward_feature_selection`, `ConstantChange`, `CANDIDATE_FEATURES`, `model.selection_check_seeds`; side-problem-plan mục 8 |
+| D20 | (Bản 5.3; thay một phần bởi D21: xuất phát từ lag-1, bỏ bốn nhãn và các phép đo *thêm một*, *bỏ một*, *bỏ một theo nhóm*, khóa đổi thành `model.check_seeds`; số trong ô này là lịch sử) Chọn tiến dần bắt đầu từ **mô hình rỗng** (lag-1 cộng mức thay đổi trung bình, `ConstantChange`), ứng viên là **cả 38 đặc trưng**; ứng viên được nhận phải có cận dưới CI 95% > 0 với bộ seed chính và với hai bộ seed kiểm tra (`model.selection_check_seeds`); kết luận của mục 5.5 chỉ để mô tả; *thêm một* đo so với mô hình rỗng; thêm *bỏ một theo nhóm* | #23: nền {`prog_prior`} cũ (0,1834) kém mô hình rỗng (0,1751), và bộ lọc theo kết luận đã loại `block_population_ratio`, đặc trưng giúp nhiều nhất khi so với mô hình rỗng (0,0104 [0,0064; 0,0142]). Tập chọn được {`block_population_ratio`} hơn lag-1 trên năm phát triển (0,0046 [0,0012; 0,0079]) nhưng kém trên holdout (−0,0269 [−0,0307; −0,0225]); vẫn phát hành theo D18 (#24) *Minh chứng:* [model_training.json](../../reports/model_training.json) (`selection_steps`), [feature_analysis.json](../../reports/feature_analysis.json) (`features`, `group_drop`), [evaluation.json](../../reports/evaluation.json) (`holdout`). | `forward_feature_selection`, `ConstantChange`, `CANDIDATE_FEATURES`, `model.selection_check_seeds`; side-problem-plan mục 8 |
+| D21 | **Một quy tắc quyết định cho cả hệ thống.** Xuất phát từ mốc lag-1; ba bước (đặc trưng, siêu tham số, phân phối) đều so ứng viên với trạng thái hiện tại trên năm phát triển và nhận chỉ khi cận dưới CI 95% (bootstrap theo trường) của mức lợi > 0, bước có huấn luyện lại phải đạt thêm với hai bộ seed kiểm tra; không nhận thì giữ trạng thái hiện tại. Bước 1 thêm 3 khối đặc trưng tương quan (\|Spearman\| > 0,9) làm ứng viên. Bản phát hành là kết quả của chuỗi quyết định. Phần mô tả đặc trưng chỉ còn tương quan và mức lợi vòng 1, bỏ bốn nhãn | Chủ dự án yêu cầu các quyết định phải nhất quán, có vai trò rõ: đến bản 5.3, mô tả đặc trưng dùng hai mốc (mô hình rỗng, mô hình đủ) khác mốc chọn đặc trưng; mô hình rỗng kém lag-1 (0,1751 so với 0,1693); lưới siêu tham số được dùng dù CI chứa 0; phân phối chọn không qua kiểm định; phát hành không có điều kiện (D18). Kết quả: bước 1 nhận `block_population_ratio` (0,0046 [0,0012; 0,0079]); bước 2 không nhận (0,0006 [−0,0005; 0,0015]); bước 3 nhận logit/residual (log loss 0,0672 [0,0476; 0,0868]) (số bản 5.4, lịch sử; bản 5.5 đổi CI thành bootstrap hai chiều và mốc lag-1 thành mô hình không đặc trưng, D23) *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`decisions`, `feature_selection`, `tuning`, `distribution`), [model_training.json](../../reports/model_training.json). | `accept`, `cluster_bootstrap`, `forward_feature_selection`, `tune`, `correlated_groups`, `NoChange`, `row_log_loss`; `model.check_seeds`, `model.group_threshold` |
+| D22 | **CQR chuẩn hóa theo độ rộng** (sửa nguyên nhân gốc của #25). Điểm phù hợp $\max(q_{10} - y,\ y - q_{90})$ chia cho độ rộng $q_{90} - q_{10}$; khoảng là $[q_{10} - Q w,\ q_{90} + Q w]$; khoảng không bao giờ bị lật vì $Q \ge -0{,}5$. Không đi qua quy tắc D21 vì đây là sửa lỗi của phương án `interval`, không phải ứng viên mới | Độ rộng trung vị của khoảng thô trên thang logit đổi mạnh giữa hai năm liền kề (2021: 3,95; 2022: 1,39), nên một lượng nới cố định học từ năm 2021 ($Q = -0{,}968$) lớn hơn nửa độ rộng năm 2022 và làm 99,97% khoảng 2022 bị lật (số lịch sử). Sau khi chuẩn hóa (bản 5.4, số lịch sử), năm 2022: $Q = -0{,}245$, bao phủ 0,202 (trước: 0); holdout 0,639 (trước: 0,629); bản 5.5 (lag-1): không khoảng nào bị lật, $Q$ từ −0,106 đến 0,360. Bước 3 vẫn chọn logit / residual với cùng mức lợi (σ `residual` không dùng khoảng) *(minh chứng: [spec_verification.json](../../reports/spec_verification.json), mục 6.5; [evaluation.json](../../reports/evaluation.json), `distribution`, `holdout`)*. Hai phương án `interval` đổi log loss trên năm phát triển (raw 0,4228 → 0,3920; logit 0,6550 → 0,4304), vẫn kém `residual` | `cqr_scores`, `conformal_bounds`, `calibrate`, `run._fit_distribution`, `prototype.calibrate_cqr` |
+| D23 | **Bootstrap hai chiều theo trường × năm; mốc lag-1 là mô hình không đặc trưng.** (a) CI 95% của mọi bước lấy mẫu lại độc lập trường và năm (trọng số là tích số lần trường và số lần năm được rút). (b) Mô hình không đặc trưng: dự báo điểm là lag-1 (`NoChange`), mô hình phân vị là hằng số bằng phân vị thực nghiệm của phần thay đổi trên năm huấn luyện; "phân phối của mốc lag-1" ở bước 3 là raw / interval của mô hình này. (c) Khi bước 1 không nhận đặc trưng, bản phát hành là mốc lag-1 (`predictor` = `lag1`, mô hình lưu dạng hằng số) | #24: mức lợi của `block_population_ratio` đổi dấu giữa các năm (2020 +0,0336, 2022 −0,0317, bản 5.4) mà CI theo trường [0,0012; 0,0079] không phản ánh; năm dự báo là một năm mới nên đơn vị lấy mẫu phải gồm năm. Với CI hai chiều: [−0,0168; 0,0254], không nhận; 0/41 ứng viên vòng 1 hơn lag-1. Mốc lag-1 cũ của bước 3 (khoảng conformal đối xứng, `_baseline_frame`) không cùng họ với các phương án được so; mô hình không đặc trưng cho mốc cùng họ. Bước 3: logit/residual hơn phân phối lag-1, 0,0643 [0,0269; 0,1256], nhận. Không có bước nào xem holdout *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`feature_selection`, `distribution`, `predictor`), [model_training.json](../../reports/model_training.json). | `cluster_bootstrap`, `NoChange`, `fit_model`, `run.train`, `release.model_files`; `prototype.cluster_bootstrap_gain_loss` |
+| D24 | **Ngưỡng phân tầng theo tỷ lệ đỗ từng dải:** An toàn ≥ 0,91, Rủi ro cao < 0,31 (thay 0,8 / 0,5). Mục tiêu chốt trước: dải An toàn có cận dưới CI tỷ lệ đỗ ≥ 0,90, dải Rủi ro cao có cận trên ≤ 0,50; dải rộng 0,05, CI hai chiều, năm phát triển | #16. Dải 0,80–0,85 có tỷ lệ đỗ 0,873 [0,806; 0,949], không đạt; dải 0,90–0,95 0,934 [0,895; 0,972]. Cách tính theo trung bình cả tầng cho 0,64 nhưng hứa sai với thí sinh ở biên tầng, bị loại. Holdout (chỉ báo cáo): tầng An toàn 0,979 / 0,939 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | `DECISION_TIERS`, `verify_spec_numbers.tier_thresholds` |
+| D25 | `RANK_GRID` là lưới hậu kiểm chính; `LOG_RANK_GRID` chỉ để phân tích độ nhạy | #14. Phân rã Brier: phần độ tin cậy nhỏ ở cả hai lưới (năm phát triển 0,0008 và 0,0003); chênh lệch Brier giữa hai lưới nằm ở độ bất định và độ phân giải, tức ở trọng số thí sinh, không ở hiệu chỉnh. `RANK_GRID` đặt trọng số đều theo thí sinh, đúng với người dùng *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | `RANK_GRID`, `verify_spec_numbers.brier_decomposition` |
 
 ### 9.2 Điểm nghi vấn
 
@@ -1533,35 +1602,68 @@ Trạng thái theo quyết định của chủ dự án ở bản 5.1 và 5.2: *
 
 | # | Điểm nghi vấn | Căn cứ | Trạng thái |
 | --- | --- | --- | --- |
-| 1 | **Dự báo kém mốc giữ nguyên điểm chuẩn trên dữ liệu 2026** | LightGBM MAE 2,18 so với 1,19 điểm; dự báo cao 1,68 điểm (mục 6.6; bản 5.2: MAE 1,46, thấp 0,49, số lịch sử). Có thể do phổ điểm 2026 khác 2025, hoặc do mô hình phân vị *Minh chứng:* [model_training.json](../../reports/model_training.json). | Đã xử lý phần hiển thị: mọi dự báo kèm lịch sử điểm chuẩn, điểm quy đổi (D14) và lịch sử dự báo (D18). Chờ phổ điểm 2026 để tách hai nguồn sai số |
-| 2 | Độ ổn định của kết luận kiểm nghiệm và của các vòng chọn cuối | Trung bình 5 seed giảm nhưng không triệt tiêu dao động (mục 5.5) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json). | Ghi chú (hạn chế, mục 8.3). Từ bản 5.3 kết luận chỉ để mô tả (D20); chọn tiến dần thêm kiểm tra lại với hai bộ seed khác |
-| 3 | Quy tắc kết luận ưu tiên *bỏ một* | Bản 5.3: cả 6 đặc trưng "đóng góp riêng" có *thêm một* âm hoặc không đo được nhưng *bỏ một* dương (bản 5.1: 11) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json). | Giữ thứ tự quy tắc; kết luận chỉ để mô tả, không lọc ứng viên (D20) |
-| 4 | Năm 2025 là năm có điểm gãy, lại là năm cuối có nhãn và nằm trong holdout | Tỷ lệ thí sinh A02 2025/2024 là 0,017, D07 là 0,077 (mục 5.1); độ bao phủ 2025 0,704 *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json), [model_training.json](../../reports/model_training.json). | Ghi chú: gộp CT2018 và CT2006 thành một phổ điểm, chưa xử lý riêng; đề xuất báo cáo tách năm sốc: side-problem-plan mục 9 |
-| 5 | `block_population_ratio` chỉ biến thiên mạnh ở 2025 | Trên năm phát triển không có năm điểm gãy. Bản 5.3: đặc trưng này được chọn vào mô hình và năm 2025 là năm mô hình sai nặng nhất (mục 5.1, 6.5) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json), [evaluation.json](../../reports/evaluation.json). | Đã xảy ra; xem #24 |
+| 1 | **Dự báo kém mốc giữ nguyên điểm chuẩn trên dữ liệu 2026** | Bản 5.5 (lag-1): MAE 1,21 so với 1,19 điểm, lệch +0,08 (mục 6.6). Bản 5.4 (LightGBM, lịch sử): MAE 2,27, dự báo cao 1,68 điểm (bản 5.3: MAE 2,18; bản 5.2: MAE 1,46, thấp 0,49, số lịch sử). Có thể do phổ điểm 2026 khác 2025, hoặc do mô hình phân vị *Minh chứng:* [model_training.json](../../reports/model_training.json). | Đã xử lý một nửa (bản 5.5): bản phát hành lag-1 đổi ra điểm có MAE 1,21 so với 1,19, nên sai số quy đổi chỉ khoảng 0,02 điểm và phần lớn sai số của bản 5.4 là do mô hình (mục 6.6). Còn lại: kiểm dự báo phân vị khi có phổ điểm 2026 |
+| 2 | Độ ổn định của kết luận kiểm nghiệm và của các vòng chọn cuối | Trung bình 5 seed giảm nhưng không triệt tiêu dao động (mục 5.5) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json). | Ghi chú (hạn chế, mục 8.3). Từ bản 5.4 không còn kết luận mô tả (D21); mọi bước có huấn luyện lại phải đạt thêm với hai bộ seed khác. Bản 5.5: dao động giữa các năm lớn hơn dao động seed (D23) |
+| 3 | Quy tắc kết luận ưu tiên *bỏ một* | Bản 5.3: cả 6 đặc trưng "đóng góp riêng" có *thêm một* âm hoặc không đo được nhưng *bỏ một* dương (bản 5.1: 11) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json). | Không còn áp dụng: bản 5.4 bỏ bốn nhãn (D21) |
+| 4 | Năm 2025 là năm có điểm gãy, lại là năm cuối có nhãn và nằm trong holdout | Tỷ lệ thí sinh A02 2025/2024 là 0,017, D07 là 0,077 (mục 5.1); độ bao phủ 2025 0,395 *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json), [model_training.json](../../reports/model_training.json). | Đã xử lý phần báo cáo (bản 5.5): tách năm sốc 2020, 2025 (RMSE 0,1773, bao phủ 0,638) khỏi năm thường (0,1610, 0,825) (mục 6.7). Phổ điểm CT2018 và CT2006 vẫn gộp; nới khoảng theo dấu hiệu sốc chưa làm vì không đặc trưng phổ điểm nào qua quy tắc chung |
+| 5 | `block_population_ratio` chỉ biến thiên mạnh ở 2025 | Trên năm phát triển không có năm điểm gãy. Bản 5.3 và 5.4: đặc trưng này được chọn vào mô hình và năm 2025 là năm mô hình sai nặng nhất (mục 5.1, 6.5) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json), [evaluation.json](../../reports/evaluation.json). | Đã xảy ra ở bản 5.3–5.4; bản 5.5 không còn nhận (D23) |
 | 6 | Google Trends không có đóng góp | 0/4 đặc trưng được chọn (mục 5.4) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json). | Giữ dữ liệu, ghi rõ không đóng góp (D16) |
 | 7 | Đỉnh của chuỗi Trends | 80,0% chuỗi có đỉnh < 100 do chuẩn hóa theo lô 5 truy vấn *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json). | Đã xử lý số liệu (D15); đề xuất thu thập lại: side-problem-plan mục 5 |
 | 8 | Phân giải ngành mơ hồ | 426/562 mã mơ hồ chỉ khác nhóm ngành; 11.252 chương trình-năm không có ngành *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json). | Để khuyết. Phương án khác: gán ngành khi mọi ứng viên cùng tên, để khuyết riêng nhóm ngành |
 | 9 | Nhãn của chương trình nhiều dòng điểm chuẩn | 2.385 chương trình-năm có 2–8 dòng *Minh chứng:* [feature-analysis.ipynb](../../scripts-processing/notebooks/feature-analysis.ipynb). | Ghi chú: trung bình trên cặp (dòng, tổ hợp) |
 | 10 | `cutoff_mean` lấy trung bình trên dòng hay trên cặp | Bản 4.0 ghi "trên cặp"; bản hiện tại tính trên dòng | Ghi chú: trên dòng |
 | 11 | Chương trình mới | Không còn gán `cold_start` | Đã xử lý bằng phạm vi mô hình (D13): tạm không dự báo; đề xuất: side-problem-plan mục 7 |
-| 12 | MAE và RMSE cho kết luận ngược nhau | Holdout 5.2: RMSE LightGBM tốt hơn lag-1 0,0082 nhưng MAE vẫn kém hơn (0,0980 so với 0,0972), số lịch sử. Bản 5.3: cả RMSE và MAE đều kém lag-1 *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | Đề xuất: side-problem-plan mục 2 |
-| 13 | Độ bao phủ CQR năm có cú sốc | 2020: 0,643; 2025: 0,704 *Minh chứng:* [model_training.json](../../reports/model_training.json). | Ghi chú; đề xuất: side-problem-plan mục 9 |
-| 14 | Lưới hậu kiểm xác suất | Brier 0,0720 (`RANK_GRID`) so với 0,0298 (`LOG_RANK_GRID`) trên holdout *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | Đề xuất: side-problem-plan mục 3 |
-| 15 | Thứ tự chọn đặc trưng và siêu tham số | Bản 5.3: chọn lại với tham số đã tinh chỉnh cho cùng tập (mục 6.3); bản 5.2: thêm `school_major_city`; bản 5.1: thêm `score_prior`, `school_min_lag1` | Ghi chú: giữ D10 |
-| 16 | Ngưỡng phân tầng 0,8 / 0,5 | Chưa có căn cứ dữ liệu | Giữ nguyên; đề xuất: side-problem-plan mục 1 |
-| 17 | `school_major_city` là biến phân loại mã hóa số 0/1/2 | LightGBM xử lý như biến có thứ tự | Đề xuất: side-problem-plan mục 4 |
+| 12 | MAE và RMSE cho kết luận ngược nhau | Holdout 5.2: RMSE LightGBM tốt hơn lag-1 0,0082 nhưng MAE vẫn kém hơn (0,0980 so với 0,0972), số lịch sử. Bản 5.3, 5.4: cả RMSE và MAE đều kém lag-1 *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | Đã đóng (bản 5.5): dự báo điểm là lag-1 nên MAE và RMSE không còn ngược nhau; trung vị phân phối kém lag-1 về MAE (−0,0030 [−0,0055; −0,0006]) nên giữ $\mu$ (mục 6.7) |
+| 13 | Độ bao phủ CQR năm có cú sốc | Bản 5.5: 2020: 0,718; 2025: 0,580 (bản 5.4: 2020 0,674, 2022 0,202, 2025 0,395, lịch sử) *Minh chứng:* [model_training.json](../../reports/model_training.json). | Ghi chú, đã báo cáo tách (mục 6.7, #4); hạn chế mục 8.4 |
+| 14 | Lưới hậu kiểm xác suất | Brier 0,0742 (`RANK_GRID`) so với 0,0302 (`LOG_RANK_GRID`) trên holdout (bản 5.4: 0,0872 và 0,0318, lịch sử) *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | Đã xử lý (D25): phân rã Brier cho thấy hiệu chỉnh tốt ở cả hai lưới; `RANK_GRID` là chỉ số chính (mục 6.7) |
+| 15 | Thứ tự chọn đặc trưng và siêu tham số | Bản 5.4: bước 2 không nhận lưới nên không chọn lại; bản 5.3: chọn lại với tham số đã tinh chỉnh cho cùng tập; bản 5.2: thêm `school_major_city`; bản 5.1: thêm `score_prior`, `school_min_lag1` | Ghi chú: giữ D10 |
+| 16 | Ngưỡng phân tầng 0,8 / 0,5 | Đến bản 5.4 chưa có căn cứ dữ liệu; dải 0,80–0,85 có tỷ lệ đỗ 0,873 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | Đã xử lý (D24): 0,91 / 0,31 |
+| 17 | `school_major_city` là biến phân loại mã hóa số 0/1/2 | LightGBM xử lý như biến có thứ tự. Bản 5.5: mã hóa thành hai cờ nhị phân cho cùng mức lợi vòng 1, −0,0056 [−0,0297; 0,0160] *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 5.5, mã hóa `school_major_city`). | Đã đóng: giữ mã hóa hiện tại |
 | 18 | Chương trình năm dự báo chép từ 2025 | 2026 có 1.177 chương trình trong phạm vi, 596 ghép được với dòng dự báo *Minh chứng:* [model_training.json](../../reports/model_training.json). | Đã xử lý bằng phạm vi mô hình (D13): chương trình mới của năm dự báo không được dự báo; đề xuất: side-problem-plan mục 7 |
 | 19 | Hợp đồng dữ liệu và script của Fetcher | Vùng mặc định `VI`; đọc Parquet bằng bộ đọc CSV (mục 3) | Đề xuất: side-problem-plan mục 5 |
 | 20 | Fetcher `get_topics.py` còn đọc `data-cleaned/` | Đường dẫn không còn; ghi CSV vào tệp `.parquet` | Đề xuất: side-problem-plan mục 5 |
-| 21 | **Mô hình nền kém lag-1; ngoại suy theo năm** | Bản 5.1: LightGBM {`prog_prior`} 0,1830 so với lag-1 0,1693 trên năm phát triển. Bản 5.2 (sau D19): toàn bể 0,1679, holdout tốt hơn lag-1 0,0082; nhưng nền vẫn 0,1834, mô hình rỗng (lag-1 + thay đổi trung bình) 0,1751. Bản 5.3 (sau D20): bỏ nền {`prog_prior`}; tập chọn được hơn lag-1 trên năm phát triển nhưng kém trên holdout (#24) (mục 5.1, 5.5, 6.5) *Minh chứng:* [evaluation.json](../../reports/evaluation.json), [feature_analysis.json](../../reports/feature_analysis.json). | Đã xử lý một phần: D19 (phương án 1), D20 (bỏ nền). Còn lại phương án 2 (tuyến tính cho đặc trưng mức năm) và 3 (năm phát triển từ 2020): side-problem-plan mục 6 |
-| 22 | **Cổng chất lượng chỉ xét dự báo điểm** | Holdout bản 5.2: lag-1 có log loss xác suất 0,4058 so với 0,2512 của LightGBM (số lịch sử; bản 5.3: 0,4058 so với 0,3107) *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | Đã xử lý: bỏ cổng chất lượng, luôn phát hành LightGBM kèm lịch sử dự báo (D18) |
-| 23 | **Kiểm nghiệm đặc trưng phụ thuộc bối cảnh; bộ lọc ứng viên có thể loại nhầm** | Đến bản 5.2: *thêm một* đo so với nền {`prog_prior`} (RMSE 0,1834), kém mô hình rỗng (0,1751); danh sách 7 ứng viên lọc từ kết luận quyết định bước chọn được thử gì. Bản 5.3: so với mô hình rỗng, `block_population_ratio` (bị lọc ở bản 5.2) là đặc trưng giúp nhiều nhất (mục 5.5, 6.2) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`rmse_dev`, `features`), [model_training.json](../../reports/model_training.json) (`selection_steps`). | Đã xử lý: D20 (side-problem-plan mục 8) |
-| 24 | **Đặc trưng chọn được không ổn định theo năm; CI chọn đặc trưng không tính dao động giữa các năm** | `block_population_ratio`: so với lag-1, mức lợi trên năm phát triển là 2020 +0,0363, 2021 +0,0138, 2022 −0,0291, 2023 −0,0027; holdout −0,0269 [−0,0307; −0,0225], riêng 2025 0,2253 so với 0,1791. Bootstrap lấy mẫu theo trường, không theo năm (mục 6.2, 6.5) *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`development.by_year`, `holdout`). | Ghi nhận là hạn chế (mục 8.3, 8.4); chưa xử lý |
-| 25 | **CQR có thể cho khoảng ngược** | Năm 2022: độ rộng trung bình −0,005, bao phủ 0,004, sau khi khoảng thô năm 2021 quá rộng (bao phủ 0,958) (mục 6.5) *Minh chứng:* [model_training.json](../../reports/model_training.json) (`coverage`). | Ghi nhận là hạn chế (mục 8.4); chưa xử lý |
+| 21 | **Mô hình nền kém lag-1; ngoại suy theo năm** | Bản 5.1: LightGBM {`prog_prior`} 0,1830 so với lag-1 0,1693 trên năm phát triển. Bản 5.2 (sau D19): toàn bể 0,1679, holdout tốt hơn lag-1 0,0082; nhưng nền vẫn 0,1834, mô hình rỗng (lag-1 + thay đổi trung bình) 0,1751. Bản 5.3 (sau D20): bỏ nền {`prog_prior`}; bản 5.4 (D21): xuất phát từ lag-1; tập chọn được hơn lag-1 trên năm phát triển nhưng kém trên holdout (#24) (mục 5.1, 5.5, 6.5) *Minh chứng:* [evaluation.json](../../reports/evaluation.json), [feature_analysis.json](../../reports/feature_analysis.json). | Đã xử lý một phần: D19 (phương án 1), D20 (bỏ nền), D21 (xuất phát từ lag-1). Còn lại phương án 2 (tuyến tính cho đặc trưng mức năm) và 3 (năm phát triển từ 2020): side-problem-plan mục 6 |
+| 22 | **Cổng chất lượng chỉ xét dự báo điểm** | Holdout bản 5.2: lag-1 có log loss xác suất 0,4058 so với 0,2512 của LightGBM (số lịch sử; bản 5.4: 0,4058 so với 0,3137; bản 5.5: phân phối lag-1 0,3482 so với 0,2612) *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | Đã xử lý: bản 5.2 bỏ cổng (D18); bản 5.4 đưa xác suất vào chuỗi quyết định: bước 3 so phân phối với lag-1 bằng log loss trên năm phát triển (D21) |
+| 23 | **Kiểm nghiệm đặc trưng phụ thuộc bối cảnh; bộ lọc ứng viên có thể loại nhầm** | Đến bản 5.2: *thêm một* đo so với nền {`prog_prior`} (RMSE 0,1834), kém mô hình rỗng (0,1751); danh sách 7 ứng viên lọc từ kết luận quyết định bước chọn được thử gì. Bản 5.3: so với mô hình rỗng, `block_population_ratio` (bị lọc ở bản 5.2) là đặc trưng giúp nhiều nhất (mục 5.5, 6.2) *Minh chứng:* [feature_analysis.json](../../reports/feature_analysis.json) (`rmse_dev`, `features`), [model_training.json](../../reports/model_training.json) (`selection_steps`). | Đã xử lý: D20 (bỏ bộ lọc), D21 (một mốc, một phép đo cho mô tả và quyết định) (side-problem-plan mục 8) |
+| 24 | **Đặc trưng chọn được không ổn định theo năm; CI chọn đặc trưng không tính dao động giữa các năm** | `block_population_ratio`: so với lag-1, mức lợi trên năm phát triển là 2020 +0,0336, 2021 +0,0172, 2022 −0,0317, 2023 −0,0029; holdout −0,0313 [−0,0356; −0,0263], riêng 2025 0,2323 so với 0,1791 (bản 5.4). Bootstrap lấy mẫu theo trường, không theo năm (mục 6.2, 6.5) *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`development.by_year`, `holdout`). | Đã xử lý (D23): bootstrap hai chiều theo trường × năm; CI thành [−0,0168; 0,0254] và đặc trưng không còn được nhận. Còn hạn chế: chỉ 4–5 năm để lấy mẫu (mục 8.3) |
+| 25 | **CQR có thể cho khoảng ngược** | Bản 5.3: năm 2022 có độ rộng trung bình −0,005, bao phủ 0,004 (số lịch sử). Bản 5.4 trước D22 (CQR cộng thêm, số lịch sử): $Q = -0{,}968$, 99,97% khoảng năm 2022 lẽ ra bị lật, sau khi khoảng thô năm 2021 quá rộng (bao phủ 0,955) (mục 6.5) *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.5), [model_training.json](../../reports/model_training.json) (`coverage`). | Đã xử lý (D22): nguyên nhân gốc là CQR cộng một lượng cố định trong khi độ rộng khoảng thô đổi mạnh giữa hai năm (2021: 3,95; 2022: 1,39 trên thang logit). CQR chuẩn hóa theo độ rộng: $Q \ge -0{,}5$ nên không khoảng nào bị lật; năm 2022 $Q = -0{,}245$, bao phủ 0,202 |
 
 ## 10. Thay đổi
 
-Các số của bản 5.0, 5.1 và 5.2 là lịch sử. Chúng không còn trong `reports/` hiện tại và không tái lập được từ đó.
+Các số của bản 5.0–5.4 là lịch sử. Chúng không còn trong `reports/` hiện tại và không tái lập được từ đó.
+
+### Bản 5.5 (so với 5.4)
+
+- **Bootstrap hai chiều theo trường × năm; mốc lag-1 là mô hình không đặc trưng; phát hành được mốc lag-1** (D23, #24). Mã:
+  `cluster_bootstrap` nhận thêm năm; `fit_model` trả `NoChange` khi không có đặc trưng (hằng số phân vị cho mô hình phân vị);
+  bỏ `_baseline_frame` và hai lỗi dừng `shortcut:`; `evaluation.json` thêm `predictor`, `rmse_gain_bootstrap.years`;
+  `metadata.json` ghi `predictor` và mô hình hằng số trong `model_files`. Giao diện MLOps ghi tên bộ dự báo theo `predictor`.
+  `conformal_bounds` có `assert` bảo đảm khoảng không lật (D22).
+- **Ngưỡng phân tầng 0,91 / 0,31** (D24, #16) thay 0,8 / 0,5; **`RANK_GRID` là lưới chính** (D25, #14). Thêm phân tích mục 6.7:
+  ngưỡng tầng, phân rã Brier, MAE của trung vị (#12), năm sốc (#4, #13); #17 đóng (hai cờ nhị phân không khác).
+- Kết quả: vòng 1 không ứng viên nào hơn lag-1 (5.4: 1/41), 4 kém chắc chắn (5.4: 39/41); tập đặc trưng rỗng (5.4:
+  {`block_population_ratio`}); bước 3 nhận logit/residual so với phân phối lag-1, 0,0643 [0,0269; 0,1256]. Holdout: RMSE 0,1617
+  = lag-1 (5.4: 0,1930, −0,0313); bao phủ 0,699 (5.4: 0,639); log loss 0,2612 (5.4: 0,3137). Năm 2026: MAE 1,21 điểm so với 1,19
+  (5.4: 2,27). *Minh chứng:* [evaluation.json](../../reports/evaluation.json); [model_training.json](../../reports/model_training.json); [spec_verification.json](../../reports/spec_verification.json). Bản phát hành `20261215-085609-fac391` (5.4: `20261215-022843-057080`).
+
+### Bản 5.4 (so với 5.3)
+
+- **Một quy tắc quyết định cho cả hệ thống** (D21, yêu cầu của chủ dự án): xuất phát từ mốc lag-1 thay mô hình rỗng; ba bước
+  đặc trưng, siêu tham số, phân phối cùng một quy tắc nhận (cận dưới CI 95% > 0 so với trạng thái hiện tại, cộng hai bộ seed
+  kiểm tra ở bước có huấn luyện lại); bước 1 thêm 3 ứng viên khối; bản phát hành là kết quả của chuỗi quyết định (thay D18);
+  thêm ablation. Mã: `accept`, `cluster_bootstrap`, `correlated_groups`, `NoChange` (thay `ConstantChange`), `row_log_loss`;
+  `tune` và bước chọn phân phối dùng quy tắc nhận; `evaluation.json` thêm `decisions`, `ablation`, `distribution.vs_lag1`,
+  `tuning.accepted`. Cấu hình: `model.selection_check_seeds` đổi thành `model.check_seeds`; thêm `model.group_threshold`.
+- **Mô tả đặc trưng** (mục 5): bỏ bốn nhãn, *thêm một*, *bỏ một*, *bỏ một theo nhóm*; mỗi đặc trưng còn tương quan và mức lợi
+  vòng 1 so với lag-1. Vòng 1: 1/41 ứng viên hơn lag-1 chắc chắn, 39/41 kém chắc chắn.
+- **CQR chuẩn hóa theo độ rộng** (D22, #25): điểm phù hợp chia cho độ rộng khoảng thô (`cqr_scores`, `conformal_bounds`,
+  `prototype.calibrate_cqr`); không còn khoảng lật hay độ rộng 0. Bao phủ năm 2022 từ 0 lên 0,202; hai phương án `interval`
+  đổi log loss (raw 0,4228 → 0,3920; logit 0,6550 → 0,4304), lựa chọn bước 3 không đổi.
+- Kết quả: tập {`block_population_ratio`} (như 5.3); lưới siêu tham số **không được nhận**, dùng `model.params` 15 / 40 / 400
+  (5.3: 7 / 20 / 200); logit/residual được nhận. Năm phát triển: 0,1687 so với lag-1 0,1694 (5.3: 0,1681). Holdout: RMSE 0,1930
+  so với lag-1 0,1617, −0,0313 [−0,0356; −0,0263] (5.3: −0,0269); độ bao phủ 0,639 (5.3: 0,601); log loss 0,3137 (5.3:
+  0,3107). Đối chiếu 2026: MAE 2,27 điểm so với 1,19 khi giữ nguyên điểm 2025 (5.3: 2,18). *Minh chứng:* [evaluation.json](../../reports/evaluation.json); [model_training.json](../../reports/model_training.json). Bản phát hành
+  `20261215-022843-057080`.
 
 ### Bản 5.3 (so với 5.2)
 

@@ -11,29 +11,30 @@ Hệ thống gồm ba module dữ liệu: **Fetcher** (thu thập, `data-raw/`),
 và **Modeler** (Spark cho phổ điểm, nhãn, đặc trưng ở `lakehouse/gold/`; LightGBM cho huấn luyện, đánh giá, phát hành).
 Sau đó là BE (API) và FE (web).
 
-## Kết quả chính (bản 5.3, holdout 2024–2025, n = 6.954 chương trình-năm trong phạm vi mô hình)
+## Kết quả chính (bản 5.4, holdout 2024–2025, n = 6.954 chương trình-năm trong phạm vi mô hình)
 
 Tại thời điểm dự báo chỉ dùng điểm chuẩn các năm trước, phổ điểm năm nay (hoặc gần nhất) và Google Trends; không dùng dữ liệu
 đề án năm nay. Chỉ dự báo chương trình có điểm chuẩn năm trước và ít nhất 2 năm lịch sử. Mô hình học phần thay đổi so với
 lag-1 (điểm chuẩn năm trước tính theo phân vị).
 
-| | LightGBM | Mốc lag-1 |
+| Holdout 2024–2025 | Bản phát hành (lag-1 + logit/residual) | Phân phối của mốc lag-1 (raw/interval) |
 | --- | --- | --- |
-| RMSE của $	ext{cutoff\_rank}$ | 0,1886 | **0,1617** |
-| MAE của $	ext{cutoff\_rank}$ | 0,1268 | **0,0972** |
-| R² | 0,714 | **0,790** |
-| Log loss của xác suất | **0,311** | 0,406 |
-| ECE của xác suất | 0,056 | **0,055** |
-| Độ bao phủ khoảng 80% | 0,601 | **0,727** |
+| RMSE của $\text{cutoff\_rank}$ | 0,1617 | 0,1617 |
+| MAE của $\text{cutoff\_rank}$ | 0,0972 | 0,0972 |
+| Brier của xác suất | **0,0742** | 0,0778 |
+| Log loss của xác suất | **0,261** | 0,348 |
+| ECE của xác suất | **0,033** | 0,051 |
+| Độ bao phủ khoảng 80% | 0,699 | **0,754** |
 
-- Chênh lệch RMSE: −0,0269, CI 95% [−0,0307; −0,0225] (bootstrap theo trường): **mô hình kém lag-1 trên holdout**, chủ yếu ở
-  năm 2025 (năm điểm gãy chương trình 2018). Trên năm phát triển 2020–2023 mô hình hơn lag-1 (RMSE 0,1681 so với 0,1694) nhưng
-  mức lợi đổi dấu giữa các năm (`docs/draft/problem-specification.md`, mục 6.5, 8.3).
-- Không có cổng chất lượng: LightGBM luôn được phát hành. Mỗi dự báo kèm lịch sử điểm chuẩn và **lịch sử dự báo ngoài mẫu**
-  (mô hình đã dự báo các năm 2020–2025 thế nào, đặt cạnh điểm chuẩn thật).
-- Đặc trưng: `block_population_ratio` (chọn tiến dần từ mô hình rỗng trên cả 38 đặc trưng).
-- Đối chiếu với điểm chuẩn thật năm 2026 (596 chương trình): LightGBM sai trung bình 2,18 điểm, kém mốc giữ nguyên điểm chuẩn
-  2025 (1,19 điểm).
+- **Một quy tắc cho mọi quyết định** (đặc tả D21): xuất phát từ lag-1; đặc trưng, siêu tham số và phân phối chỉ được đổi khi
+  tốt hơn trạng thái hiện tại một cách chắc chắn trên năm phát triển 2019–2023 (cận dưới CI 95% bootstrap hai chiều theo
+  trường và năm > 0, D23). Kết quả: **không đặc trưng nào được nhận**, nên dự báo điểm là lag-1; nhận phân phối logit/residual.
+- Bản 5.4 (bootstrap chỉ theo trường) đã nhận `block_population_ratio` và kém lag-1 trên holdout (RMSE 0,1930 so với 0,1617,
+  số lịch sử); lấy mẫu cả năm đưa rủi ro đổi dấu giữa các năm vào CI (`docs/draft/problem-specification.md`, mục 6, 8.3).
+- Phân tầng: An toàn ≥ 0,91, Cạnh tranh [0,31; 0,91), Rủi ro cao < 0,31, chọn theo tỷ lệ đỗ trên nhãn thay thế (D24).
+- Mỗi dự báo kèm lịch sử điểm chuẩn và **lịch sử dự báo ngoài mẫu** (mô hình đã dự báo các năm 2020–2025 thế nào, đặt cạnh
+  điểm chuẩn thật).
+- Đối chiếu với điểm chuẩn thật 2026 (596 chương trình): MAE 1,21 điểm, mốc giữ nguyên điểm 2025 là 1,19; phần chênh là sai số quy đổi qua phổ điểm 2025.
 
 Nguồn số liệu: `reports/evaluation.json` (pipeline) và `reports/model_training.json` (notebook), hai bản trùng nhau.
 

@@ -6,12 +6,12 @@
 \beamer@sectionintoc {2}{Phát biểu bài toán}{8}{0}{2}
 \beamer@sectionintoc {3}{Kiến trúc hệ thống}{11}{0}{3}
 \beamer@sectionintoc {4}{Phân tích đặc trưng}{16}{0}{4}
-\beamer@sectionintoc {5}{Xây dựng mô hình}{34}{0}{5}
-\beamer@subsectionintoc {5}{1}{Mô hình phân phối và xác suất}{35}{0}{5}
-\beamer@subsectionintoc {5}{2}{Kết quả thực nghiệm}{37}{0}{5}
-\beamer@sectionintoc {6}{Triển khai hệ thống}{42}{0}{6}
-\beamer@sectionintoc {7}{Kết luận}{44}{0}{7}
-\beamer@subsectionintoc {7}{1}{Hạn chế}{45}{0}{7}
-\beamer@subsectionintoc {7}{2}{Đóng góp}{46}{0}{7}
-\beamer@subsectionintoc {7}{3}{Hướng phát triển}{47}{0}{7}
-\beamer@sectionintoc {8}{Tài liệu tham khảo}{48}{0}{8}
+\beamer@sectionintoc {5}{Xây dựng mô hình}{31}{0}{5}
+\beamer@subsectionintoc {5}{1}{Mô hình phân phối và xác suất}{32}{0}{5}
+\beamer@subsectionintoc {5}{2}{Kết quả thực nghiệm}{34}{0}{5}
+\beamer@sectionintoc {6}{Triển khai hệ thống}{39}{0}{6}
+\beamer@sectionintoc {7}{Kết luận}{41}{0}{7}
+\beamer@subsectionintoc {7}{1}{Hạn chế}{42}{0}{7}
+\beamer@subsectionintoc {7}{2}{Đóng góp}{43}{0}{7}
+\beamer@subsectionintoc {7}{3}{Hướng phát triển}{44}{0}{7}
+\beamer@sectionintoc {8}{Tài liệu tham khảo}{45}{0}{8}

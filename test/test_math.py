@@ -4,9 +4,11 @@ import pandas as pd
 import pytest
 from scipy.stats import norm
 
-from admission_core.probability import admission_probability, calibration_table, decision_tier, sigma_from_interval
-from admission_core.modeler.training import (SeedEnsemble, fit_model, bootstrap_rmse_gain, calibrate, conformal_quantile,
-                                             expanding_predictions, predict_model, to_space)
+from admission_core.probability import (admission_probability, calibration_table, decision_tier, row_log_loss,
+                                        sigma_from_interval)
+from admission_core.modeler.training import (SeedEnsemble, accept, fit_model, bootstrap_rmse_gain, calibrate,
+                                             cluster_bootstrap, conformal_bounds, conformal_quantile, correlated_groups,
+                                             cqr_scores, expanding_predictions, predict_model, to_space)
 
 
 def test_probability_formula_matches_phi():
@@ -42,10 +44,10 @@ def test_probability_rejects_invalid(bad):
 
 
 def test_tiers_do_not_overlap():
-    assert decision_tier(0.80)["code"] == "safe"
-    assert decision_tier(0.7999)["code"] == "competitive"
-    assert decision_tier(0.50)["code"] == "competitive"
-    assert decision_tier(0.4999)["code"] == "risky"
+    assert decision_tier(0.91)["code"] == "safe"
+    assert decision_tier(0.9099)["code"] == "competitive"
+    assert decision_tier(0.31)["code"] == "competitive"
+    assert decision_tier(0.3099)["code"] == "risky"
 
 
 def test_sigma_from_interval_recovers_normal_sd():
@@ -76,8 +78,7 @@ def test_conformal_interval_reaches_nominal_coverage_on_exchangeable_years():
                                     "q10": y + rng.normal(0, 0.1, y.size) - 0.02,
                                     "q90": y + rng.normal(0, 0.1, y.size) + 0.02}))
     calibrated = calibrate(pd.concat(frames, ignore_index=True), 0.8)
-    coverage = ((calibrated.cutoff_rank >= calibrated.q10 - calibrated.conformal_q) &
-                (calibrated.cutoff_rank <= calibrated.q90 + calibrated.conformal_q)).mean()
+    coverage = ((calibrated.cutoff_rank >= calibrated.lo) & (calibrated.cutoff_rank <= calibrated.hi)).mean()
     raw = ((calibrated.cutoff_rank >= calibrated.q10) & (calibrated.cutoff_rank <= calibrated.q90)).mean()
     assert raw < 0.5 and abs(coverage - 0.8) < 0.02
 
@@ -85,10 +86,35 @@ def test_conformal_interval_reaches_nominal_coverage_on_exchangeable_years():
 def test_bootstrap_gain_sign():
     rng = np.random.default_rng(2)
     y = rng.uniform(0, 1, 2000)
-    frame = pd.DataFrame({"school_id": rng.integers(0, 80, y.size).astype(str), "cutoff_rank": y,
-                          "prog_prior": y + rng.normal(0, 0.2, y.size), "mu": y + rng.normal(0, 0.1, y.size)})
+    frame = pd.DataFrame({"school_id": rng.integers(0, 80, y.size).astype(str),
+                          "score_year": rng.integers(2019, 2024, y.size), "cutoff_rank": y, "prog_prior": y + rng.normal(0, 0.2, y.size), "mu": y + rng.normal(0, 0.1, y.size)})
     result = bootstrap_rmse_gain(frame, 200, 0)
-    assert result["ci_low"] > 0
+    assert result["ci_low"] > 0 and result["years"] == 5
+
+
+def test_two_way_bootstrap_widens_ci_when_gain_flips_sign_between_years():
+    # Đặc tả #24, D23: ứng viên tốt hơn ở hai năm, kém hơn ở hai năm. Bootstrap chỉ theo trường thấy CI hẹp quanh
+    # mức lợi trung bình; lấy mẫu lại cả năm phải cho CI chứa 0.
+    rng = np.random.default_rng(6)
+    n = 8000
+    year = rng.integers(2020, 2024, n)
+    school = rng.integers(0, 200, n)
+    loss_a = rng.gamma(2.0, 0.01, n)
+    loss_b = loss_a * np.where(np.isin(year, [2020, 2021]), 0.6, 1.3)
+    two_way = cluster_bootstrap(school, year, loss_a, loss_b, 500, 0)
+    one_way = cluster_bootstrap(school, np.zeros(n), loss_a, loss_b, 500, 0)
+    assert one_way["ci_low"] > 0 and two_way["ci_low"] < 0 < two_way["ci_high"]
+
+
+def test_no_feature_model_is_lag1_with_constant_quantiles():
+    # D23: không đặc trưng thì mô hình điểm là lag-1, mô hình phân vị là phân vị thực nghiệm của phần thay đổi.
+    rng = np.random.default_rng(7)
+    prior = rng.uniform(0.2, 0.8, 1000)
+    data = pd.DataFrame({"prog_prior": prior, "cutoff_rank": np.clip(prior + rng.normal(0, 0.1, 1000), 0, 1)})
+    point = fit_model(data, [], {})
+    q90 = fit_model(data, [], {}, "quantile", 0.9)
+    assert np.allclose(predict_model(point, data, []), prior)
+    assert np.isclose(q90.value, np.quantile(data.cutoff_rank - prior, 0.9))
 
 
 def test_expanding_predictions_never_train_on_test_or_future_year():
@@ -131,3 +157,30 @@ def test_target_is_change_from_lag1_so_null_model_is_lag1():
     for space in ("raw", "logit"):
         model = fit_model(data, ["prog_prior", "x"], settings, space=space)
         assert np.allclose(predict_model(model, test, ["prog_prior", "x"], space), to_space(test.prog_prior, space))
+
+
+def test_normalized_cqr_never_inverts_when_calibration_year_is_wider():
+    # Đặc tả #25, D22: năm hiệu chỉnh có khoảng rộng gấp 3 lần năm áp dụng; Q cộng thêm sẽ làm khoảng lật.
+    rng = np.random.default_rng(3)
+    y = rng.normal(0, 0.5, 2000)
+    scores = cqr_scores(np.full(y.size, -1.5), np.full(y.size, 1.5), y)
+    q_hat = conformal_quantile(scores, 0.8)
+    assert scores.min() >= -0.5 and q_hat < 0
+    lo, hi = conformal_bounds(np.full(5, -0.5), np.full(5, 0.5), q_hat)
+    assert (lo < hi).all()
+
+
+def test_row_log_loss_matches_calibration_table():
+    rng = np.random.default_rng(4)
+    mu = rng.uniform(0.1, 0.9, 300)
+    actual = np.clip(mu + rng.normal(0, 0.05, mu.size), 0, 1)
+    sigma = np.full(mu.size, 0.07)
+    assert np.isclose(row_log_loss(mu, sigma, actual).mean(), calibration_table(mu, sigma, actual)["log_loss"])
+
+
+def test_correlated_groups_and_accept_rule():
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=500)
+    frame = pd.DataFrame({"a": x, "b": x + rng.normal(0, 0.01, x.size), "c": rng.normal(size=500)})
+    assert correlated_groups(frame, ["a", "b", "c"], 0.9) == [["a", "b"]]
+    assert accept({"ci_low": 0.01}, [{"ci_low": 0.02}]) and not accept({"ci_low": 0.01}, [{"ci_low": -0.01}])

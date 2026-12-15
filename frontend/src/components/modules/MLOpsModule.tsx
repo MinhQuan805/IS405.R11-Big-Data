@@ -17,6 +17,8 @@ export function MLOpsModule() {
   if (!data) return <Loading />;
   const ev = data.evaluation;
   const hold = ev.holdout.lightgbm;
+  // Bộ dự báo là kết quả của chuỗi quyết định (D21, D23): LightGBM, hoặc mốc lag-1 khi không đặc trưng nào được nhận.
+  const model = ev.predictor === "lag1" ? "mốc lag-1" : "LightGBM";
   const gain = ev.holdout.rmse_gain_bootstrap;
   const yearRows = [...Object.entries(ev.development.by_year), ...Object.entries(hold.by_year)].map(([year, v]) => ({
     year, lightgbm: v.model.rmse, baseline: v.baseline.rmse,
@@ -28,22 +30,22 @@ export function MLOpsModule() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="RMSE holdout (LightGBM)" value={f4(hold.model.rmse)} hint={`R² ${hold.model.r2.toFixed(3)} · ρ ${hold.model.spearman.toFixed(3)}`} />
+        <Stat label={`RMSE holdout (${model})`} value={f4(hold.model.rmse)} hint={`R² ${hold.model.r2.toFixed(3)} · ρ ${hold.model.spearman.toFixed(3)}`} />
         <Stat label="RMSE holdout (mốc lag-1)" value={f4(hold.baseline.rmse)} hint={`R² ${hold.baseline.r2.toFixed(3)}`} />
         <Stat label="Chênh lệch RMSE (CI 95%)" value={`${gain.gain >= 0 ? "+" : ""}${f4(gain.gain)}`}
-          hint={`[${f4(gain.ci_low)}, ${f4(gain.ci_high)}] · ${gain.clusters} cụm trường`}
+          hint={`[${f4(gain.ci_low)}, ${f4(gain.ci_high)}] · ${gain.clusters} trường × ${gain.years} năm`}
           tone={gain.ci_low > 0 ? "#34c759" : "#ff9500"} />
-        <Stat label="Bộ dự báo đang phục vụ" value={ev.release ? "lightgbm" : "không có"} hint={ev.release?.version ?? "chưa phát hành"} />
+        <Stat label="Bộ dự báo đang phục vụ" value={ev.release ? model : "không có"} hint={ev.release?.version ?? "chưa phát hành"} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card title="Đánh giá holdout" subtitle={`Đánh giá một lần trên holdout ${ev.protocol.holdout_years.join(", ")}; chọn đặc trưng và siêu tham số chỉ trên ${ev.protocol.development_years.join(", ")}.`}>
-          <Note>Không có cổng chất lượng: LightGBM luôn được phát hành. Các số ở đây chỉ để báo cáo; mỗi dự báo đi kèm lịch sử
+          <Note>Bản phát hành là kết quả của chuỗi quyết định trên năm phát triển, không xem holdout. Các số ở đây chỉ để báo cáo; mỗi dự báo đi kèm lịch sử
             điểm chuẩn và lịch sử dự báo ngoài mẫu để người dùng tự đánh giá.</Note>
           <p className="text-[12px] text-[#86868b]">Log loss xác suất: {Object.entries(ev.holdout.probability).map(([k, v]) => `${k} ${v.log_loss.toFixed(4)}`).join(" · ")}.</p>
           <p className="text-[12px] text-[#86868b]">Phân phối của cutoff_rank chọn trên năm phát triển theo log loss: <b>{ev.distribution.chosen}</b>
             {" "}({Object.entries(ev.distribution.development).map(([k, v]) => `${k} ${v.log_loss.toFixed(4)}`).join(" · ")}).</p>
-          <p className="text-[12px] text-[#86868b]">Độ bao phủ holdout: LightGBM {pct(hold.interval?.coverage_calibrated ?? NaN)} ·
+          <p className="text-[12px] text-[#86868b]">Độ bao phủ holdout: {model} {pct(hold.interval?.coverage_calibrated ?? NaN)} ·
             mốc lag-1 {pct(ev.holdout.baseline_interval.coverage_calibrated)} (mục tiêu {pct(ev.protocol.interval_level, 0)}).</p>
         </Card>
         <Card title="RMSE ngoài mẫu theo năm" subtitle="Mỗi năm được dự báo bằng mô hình chỉ học từ các năm trước.">
@@ -55,7 +57,7 @@ export function MLOpsModule() {
                 <YAxis domain={["auto", "auto"]} fontSize={11} width={44} />
                 <Tooltip formatter={(v) => Number(v).toFixed(4)} />
                 <Legend />
-                <Line dataKey="lightgbm" stroke="#af52de" name="LightGBM" />
+                <Line dataKey="lightgbm" stroke="#af52de" name={model} />
                 <Line dataKey="baseline" stroke="#86868b" strokeDasharray="4 4" name="Mốc lag-1" />
               </LineChart>
             </ResponsiveContainer>
@@ -64,10 +66,10 @@ export function MLOpsModule() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Card title="Chọn đặc trưng tiến dần theo nhóm" subtitle="Nhận nhóm khi cận dưới CI 95% (bootstrap theo trường) của mức giảm RMSE > 0.">
+        <Card title="Bước 1: chọn đặc trưng tiến dần từ mốc lag-1" subtitle="Nhận ứng viên khi cận dưới CI 95% (bootstrap theo trường) của mức giảm RMSE so với trạng thái hiện tại > 0 (đặc tả D21).">
           <ol className="space-y-1.5 text-[13px]">
             {ev.feature_selection.steps.map((s, i) => (
-              <li key={i}>{s.added ? <>+ <b>{s.added}</b> → RMSE {s.rmse?.toFixed(4)}</> : <span className="text-[#86868b]">Dừng: {s.reason}</span>}</li>
+              <li key={i}>{s.added ? <>+ <b>{s.added}</b> → RMSE {s.rmse?.toFixed(4)}</> : <span className="text-[#86868b]">Dừng: ứng viên tốt nhất {s.best} có cận dưới CI {s.ci_low?.toFixed(4)}, không được nhận</span>}</li>
             ))}
           </ol>
           <p className="text-[12px] text-[#86868b]">Đặc trưng cuối: {ev.features.join(", ")}</p>

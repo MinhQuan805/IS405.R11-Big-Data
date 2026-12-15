@@ -459,14 +459,18 @@ Giải thích:
 
 ---
 
-### 5.2 Bootstrap theo cụm
+### 5.2 Bootstrap theo cụm (hai chiều: trường × năm)
 
 **Mục đích**: Tính khoảng tin cậy khi các quan sát không độc lập
 
-**Quy trình** (500 lần):
-1. Lấy mẫu lại theo **cụm trường** (các chương trình cùng trường có tương quan)
-2. Tính chỉ số (RMSE, gain, ...)
+**Quy trình** (500 lần, bản 5.5, D23):
+1. Lấy mẫu lại có hoàn lại các **trường** (các chương trình cùng trường có tương quan) và, độc lập, các **năm** (mức lợi
+   của một đặc trưng có thể đổi dấu giữa các năm; năm dự báo luôn là năm mới)
+2. Trọng số mỗi dòng = (số lần trường của dòng được rút) × (số lần năm của dòng được rút); tính chỉ số có trọng số (RMSE,
+   gain, ...)
 3. Lấy phân vị 2.5% và 97.5% → CI 95%
+
+Đến bản 5.4 chỉ lấy mẫu theo trường; với `block_population_ratio` CI là [0,0012; 0,0079], còn hai chiều là [−0,0168; 0,0254].
 
 **Giải thích**: Nếu CI chứa 0 → không có ý nghĩa thống kê
 
@@ -709,7 +713,11 @@ Tập đặc trưng được chọn bằng bước chọn tiến dần
 **RMSE**: bản 5.0 chọn 8 đặc trưng, RMSE 0,1900. Bản 5.1 không chọn thêm đặc trưng nào ngoài `prog_prior` (RMSE 0,1830).
 Bản 5.2 chọn {`prog_prior`, `cutoff_floor_lag1`} (RMSE 0,1774 với tham số chọn đặc trưng). Bản 5.3 bắt đầu từ mô hình rỗng
 (lag-1 cộng mức thay đổi trung bình) và thử cả 38 đặc trưng; chọn {`block_population_ratio`} (RMSE 0,1647, hơn lag-1 trên năm
-phát triển nhưng kém trên holdout). Từ bản 5.2 không có cổng chất lượng: LightGBM luôn được phát hành.
+phát triển nhưng kém trên holdout). Bản 5.4 dùng một quy tắc cho mọi quyết định (D21): xuất phát từ lag-1, đặc trưng, siêu
+tham số và phân phối chỉ được đổi khi cận dưới CI 95% của mức lợi > 0. Tập vẫn là {`block_population_ratio`} (hơn lag-1
+0,0046 [0,0012; 0,0079] trên năm phát triển); lưới siêu tham số không được nhận; bản phát hành là kết quả của chuỗi quyết
+định. Bản 5.5 dùng bootstrap hai chiều theo trường × năm (D23): không đặc trưng nào được nhận (`block_population_ratio`
+0,0046 [−0,0168; 0,0254]), nên bản phát hành là mốc lag-1 cho dự báo điểm, cộng phân phối logit/residual.
 
 ---
 

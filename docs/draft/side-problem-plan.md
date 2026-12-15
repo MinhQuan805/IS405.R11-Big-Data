@@ -2,8 +2,9 @@
 
 Tài liệu đề xuất giải pháp cho các điểm nghi vấn được giao ở mục 9.2 của [đặc tả](problem-specification.md). Mỗi mục gồm
 **thực trạng** (số liệu lấy từ kết quả chạy thật, có ghi nguồn), **đề xuất** và **cách kiểm chứng** trước khi áp dụng.
-Khi cài đặt, quyết định và kết quả được ghi vào mục 9.1 của đặc tả. Đã cài đặt ở bản 5.2: mục 6, phương án 1 (D19). Đã cài đặt ở bản 5.3: mục 8, đề xuất 1–4 (D20). #22
-(cổng chất lượng) đã xử lý bằng cách bỏ cổng (D18), không cần mục riêng.
+Khi cài đặt, quyết định và kết quả được ghi vào mục 9.1 của đặc tả. Đã cài đặt ở bản 5.2: mục 6, phương án 1 (D19). Đã cài đặt ở bản 5.3: mục 8, đề xuất 1–4 (D20); bản
+5.4 thay bằng một quy tắc quyết định chung (D21, xem cuối mục 8). #22 (cổng chất lượng) đã xử lý (D18, rồi D21), không cần mục
+riêng. Bản 5.5: mục 1 (D24), 2, 3 (D25), 4, 8 (D23) và đề xuất 1 của mục 9 đã xử lý; kết quả ghi cuối từng mục.
 
 Các mục 1, 3, 7, 8, 9 có đoạn **Căn cứ từ tài liệu tham khảo**, lấy từ bốn bài trong
 [docs/references](../references/CLAUDE.md) (tóm tắt và ánh xạ ở tệp đó). Các bài chỉ gợi ý phương pháp; chúng không kiểm
@@ -11,15 +12,15 @@ chứng phương pháp trên dữ liệu của đề tài.
 
 | # (mục 9.2) | Vấn đề | Mục |
 | --- | --- | --- |
-| 16 | Ngưỡng phân tầng 0,8 / 0,5 chưa có căn cứ | 1 |
-| 12 | MAE và RMSE cho kết luận ngược nhau | 2 |
-| 14 | Chỉ số xác suất phụ thuộc lưới hậu kiểm | 3 |
-| 17 | Mã hóa `school_major_city` | 4 |
+| 16 | Ngưỡng phân tầng 0,8 / 0,5 chưa có căn cứ (đã xử lý, D24) | 1 |
+| 12 | MAE và RMSE cho kết luận ngược nhau (đã đóng, bản 5.5) | 2 |
+| 14 | Chỉ số xác suất phụ thuộc lưới hậu kiểm (đã xử lý, D25) | 3 |
+| 17 | Mã hóa `school_major_city` (đã đóng, bản 5.5) | 4 |
 | 7, 19, 20 | Thu thập Google Trends | 5 |
 | 21 | Mô hình nền kém lag-1; ngoại suy theo năm (phương án 1 đã cài đặt) | 6 |
 | 11, 18 | Chương trình mới, chương trình thiếu lịch sử | 7 |
-| 2, 3, 23 | Phương pháp kiểm nghiệm đặc trưng phụ thuộc bối cảnh (đã cài đặt, D20; phát sinh #24) | 8 |
-| 4, 13 | Năm có cú sốc | 9 |
+| 2, 3, 23, 24 | Phương pháp kiểm nghiệm đặc trưng phụ thuộc bối cảnh (đã cài đặt, D20, D21; #24 xử lý bằng D23) | 8 |
+| 4, 13 | Năm có cú sốc (đề xuất 1 đã làm, bản 5.5) | 9 |
 
 ## 1. Ngưỡng phân tầng (#16)
 
@@ -57,10 +58,15 @@ xác suất **và** `passes_even_competitive`, để nhãn "an toàn" không ph�
 **Giới hạn.** Nhãn thay thế giả định thí sinh đỗ khi phân vị của mình không lớn hơn phân vị điểm chuẩn. Giả định này bỏ
 qua thứ tự nguyện vọng và chỉ tiêu, nên "tỷ lệ đỗ" ở đây là cận trên của tỷ lệ đỗ thật.
 
+**Kết quả (bản 5.5, D24).** Theo dải xác suất rộng 0,05, CI hai chiều theo trường × năm, trên năm phát triển: ngưỡng An toàn
+0,91 (dải 0,80–0,85 có tỷ lệ đỗ 0,873 [0,806; 0,949], không đạt), ngưỡng Rủi ro cao 0,31. Cách tính theo trung bình cả tầng
+cho 0,64 nhưng hứa sai với thí sinh ở biên tầng nên bị loại. Holdout (chỉ báo cáo): tầng An toàn 0,979 (2024), 0,939 (2025)
+*(minh chứng: [spec_verification.json](../../reports/spec_verification.json), mục 6.7; đặc tả mục 6.7)*.
+
 ## 2. MAE và RMSE cho kết luận ngược nhau (#12)
 
 **Thực trạng** (bản 5.1, `reports/out_of_time_predictions.parquet`; mô hình LightGBM {`prog_prior`}, logit/residual; gain =
-sai số lag-1 − sai số mô hình, CI 95% bootstrap theo trường 500 lần; trung vị là $g^{-1}(\widehat{	ext{quantile}}_{0.5})$).
+sai số lag-1 − sai số mô hình, CI 95% bootstrap theo trường 500 lần; trung vị là $g^{-1}(\widehat{\text{quantile}}_{0.5})$).
 
 | Tập | n | RMSE lag-1 | RMSE $\mu$ | MAE lag-1 | MAE $\mu$ | MAE trung vị | MAE gain của $\mu$ [CI 95%] | MAE gain của trung vị [CI 95%] |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -86,7 +92,7 @@ suất trúng tuyển dùng cả phân phối ($\mu$, $\sigma$), không chỉ d�
 1. **Báo cáo cả MAE bên cạnh RMSE** với cùng CI bootstrap, và tiêu chí "không kém hơn về MAE" (cận dưới CI của MAE gain
    > $-\delta$, $\delta$ = 0,005, khoảng 5% MAE của lag-1). Từ bản 5.2 không có cổng chất lượng (D18), nên tiêu chí này chỉ để
    báo cáo; với số liệu trên, bản 5.1 không đạt.
-2. **Dự báo điểm hiển thị là trung vị** ($g^{-1}(\widehat{	ext{quantile}}_{0.5})$, đã là `median` trong API), vì trung vị tối ưu
+2. **Dự báo điểm hiển thị là trung vị** ($g^{-1}(\widehat{\text{quantile}}_{0.5})$, đã là `median` trong API), vì trung vị tối ưu
    cho sai số tuyệt đối. Báo cáo MAE của trung vị bên cạnh MAE của $\mu$.
 3. **Báo cáo theo nhóm ổn định và biến động** (ví dụ theo `prog_std_lag13`), để thấy mô hình được lợi ở đâu.
 4. Phương án gốc rễ là học phần thay đổi so với lag-1 (mục 6): khi đó mô hình rỗng trùng lag-1 và chỉ dịch dự báo khi có bằng
@@ -95,6 +101,10 @@ suất trúng tuyển dùng cả phân phối ($\mu$, $\sigma$), không chỉ d�
 
 **Kiểm chứng.** Tính lại bảng trên cho bản 5.2 và các phương án còn lại của mục 6 trên năm phát triển; chốt $\delta$ trước
 lần đánh giá holdout kế tiếp.
+
+**Kết quả (bản 5.5).** Bản phát hành có dự báo điểm là lag-1 (D23), nên MAE và RMSE trùng lag-1 và không còn ngược nhau.
+Trung vị phân phối kém lag-1 về MAE trên holdout (0,1002 so với 0,0972; −0,0030 [−0,0055; −0,0006]), nên giữ $\mu$ làm dự
+báo điểm *(minh chứng: [spec_verification.json](../../reports/spec_verification.json), mục 6.7)*.
 
 ## 3. Lưới hậu kiểm xác suất (#14)
 
@@ -132,6 +142,11 @@ lập luận là đúng.
 **Kiểm chứng.** Chạy lại bước chọn phân phối (model-training mục 3) với chỉ số chính. Nếu không gian và cách tính
 $\sigma$ được chọn không đổi, chỉ cần đổi báo cáo; nếu đổi, ghi thành quyết định mới ở mục 9.1.
 
+**Kết quả (bản 5.5, D25).** Phân rã Brier: phần độ tin cậy nhỏ ở cả hai lưới (năm phát triển 0,0008 trên `RANK_GRID`,
+0,0003 trên `LOG_RANK_GRID`; holdout 0,0021 và 0,0001); chênh lệch nằm ở độ bất định và độ phân giải. `RANK_GRID` là chỉ số
+chính; bước 3 không đổi. Chỉ số vùng quyết định: Brier 0,1083 trên năm phát triển, 0,1226 trên holdout *(minh chứng: [spec_verification.json](../../reports/spec_verification.json),
+mục 6.7)*.
+
 ## 4. Mã hóa `school_major_city` (#17)
 
 **Thực trạng.** Đặc trưng nhận 0 (tỉnh khác), 1 (Hà Nội), 2 (TP Hồ Chí Minh). LightGBM coi đây là biến số có thứ tự,
@@ -148,6 +163,10 @@ Thứ tự "TP Hồ Chí Minh > Hà Nội > tỉnh khác" không có căn cứ.
 
 Đề xuất **A** làm mặc định vì đơn giản, không cần thay đổi cách phát hành mô hình; thử **C** nếu muốn khai thác thông tin
 địa bàn ngoài hai đô thị.
+
+**Kết quả (bản 5.5).** Đã thử **A** ở vòng 1: mã hóa 0/1/2 và hai cờ nhị phân cho cùng mức lợi −0,0056 [−0,0297; 0,0160]
+(cây tách được cả hai cách như nhau với ba giá trị). Giữ mã hóa hiện tại; #17 đóng *(minh chứng: [spec_verification.json](../../reports/spec_verification.json), mục 5.5, mã hóa
+`school_major_city`)*.
 
 **Kiểm chứng.** Thêm đặc trưng mới vào `FEATURE_SOURCES`, chạy lại `feature-analysis.ipynb` và bước chọn tiến dần. Chỉ thay
 khi kết luận kiểm nghiệm khác "không đo được tác dụng".
@@ -366,10 +385,22 @@ cộng sự (2026, Scientific Reports) cho thấy đặc trưng tương quan che
   số năm phát triển, hoặc bootstrap theo năm × trường). Điều kiện này được đề xuất sau khi đã thấy holdout bản 5.3, nên nếu
   áp dụng phải ghi rõ holdout không còn độc lập.
 
+**Thay đổi ở bản 5.4 (D21).** Sau bản 5.3, phần mô tả đặc trưng vẫn trình bày *thêm một* (so với mô hình rỗng) và *bỏ một*
+(so với mô hình đủ), trong khi quyết định do chọn tiến dần đưa ra: ba mốc khác nhau cho cùng một câu hỏi. Bản 5.4 gom mọi quyết
+định (đặc trưng, siêu tham số, phân phối) vào một quy tắc nhận chung, xuất phát từ lag-1 thay mô hình rỗng; bỏ bốn nhãn,
+*thêm một*, *bỏ một*, *bỏ một theo nhóm*; thay *bỏ một theo nhóm* bằng ứng viên khối trong chính bước chọn. Đề xuất 1 và 4 còn
+nguyên ý; đề xuất 2 và 3 không còn áp dụng. Kết quả: tập vẫn là {`block_population_ratio`}; lưới siêu tham số không được nhận;
+holdout RMSE 0,1930 so với lag-1 0,1617 (đặc tả mục 6). Việc còn lại ở trên (ổn định theo năm, #24) không đổi.
+
+**Thay đổi ở bản 5.5 (D23).** Điều kiện ổn định theo năm được cài bằng **bootstrap hai chiều theo trường × năm** thay cho
+một điều kiện riêng: CI của `block_population_ratio` thành [−0,0168; 0,0254], không ứng viên nào được nhận, bản phát hành là
+mốc lag-1 cộng phân phối logit/residual. Đề xuất này được viết sau khi đã thấy holdout bản 5.3–5.4, nên holdout không còn độc
+lập (đặc tả mục 6.5, 8.4).
+
 ## 9. Năm có cú sốc (#4, #13)
 
 **Thực trạng.** Năm 2025 có điểm gãy (tỷ lệ thí sinh A02 2025/2024 là 0,017, D07 là 0,077) và là năm cuối có nhãn, nằm trong
-holdout (#4). Khoảng 80% thiếu bao phủ ở năm có cú sốc: 2020 là 0,643, 2025 là 0,704 (#13) *(minh chứng:
+holdout (#4). Khoảng 80% thiếu bao phủ ở năm có cú sốc (bản 5.5: 2020 là 0,718, 2025 là 0,580) (#13) *(minh chứng:
 [feature_analysis.json](../../reports/feature_analysis.json), [model_training.json](../../reports/model_training.json))*.
 
 **Căn cứ từ tài liệu tham khảo.** `phung2026` đánh giá độ bền bằng **kịch bản sốc**: giảm 15% số hồ sơ, dịch chuyển phổ điểm,
@@ -384,3 +415,7 @@ và cả hai; báo cáo mức suy giảm của từng chỉ số. Bài cũng nê
    xa năm trước; ghi quyết định ở mục 9.1.
 
 **Kiểm chứng.** Chỉ dùng năm phát triển để chọn cách nới; holdout chỉ báo cáo.
+
+**Kết quả (bản 5.5).** Đề xuất 1 đã làm: năm sốc (2020, 2025) có RMSE 0,1773 và độ bao phủ 0,638, năm thường (2021–2024)
+0,1610 và 0,825 *(minh chứng: [spec_verification.json](../../reports/spec_verification.json), mục 6.7; đặc tả mục 6.7)*. Đề xuất 2–3 chưa làm: cần một đặc trưng phổ điểm được nhận
+vào mô hình, mà ở bản 5.5 không đặc trưng nào qua quy tắc chung.

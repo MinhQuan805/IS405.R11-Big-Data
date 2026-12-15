@@ -97,7 +97,7 @@ export function StudentModule() {
       </div>
 
       <div className="lg:col-span-2 space-y-5">
-        <Card title="Danh sách nguyện vọng" subtitle="Phân tầng chỉ dựa trên P: An toàn ≥ 80%, Cạnh tranh 50–80%, Rủi ro < 50%.">
+        <Card title="Danh sách nguyện vọng" subtitle="Phân tầng chỉ dựa trên P: An toàn ≥ 91%, Cạnh tranh 31–91%, Rủi ro < 31% (ngưỡng theo tỷ lệ đỗ thực tế các năm trước).">
           {!wishlist.length && <p className="text-[13px] text-[#86868b]">Chưa có nguyện vọng. Thêm từ kết quả dự báo.</p>}
           {wishlist.map((w, index) => (
             <div key={`${w.school_id}-${w.score_code}-${w.block}`} className="apple-list-row flex items-center justify-between gap-3">

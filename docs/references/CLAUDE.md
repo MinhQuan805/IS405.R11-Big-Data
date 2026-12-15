@@ -102,8 +102,8 @@ một rủi ro mà đề tài đã tránh hoặc cần tránh.
 | Chọn đặc trưng bằng gain RMSE ngoài mẫu (đặc tả 5.5, 6.2) | `sharma2026`, `dasgupta2026` | Khác | Hai bài chọn bằng độ quan trọng, ANOVA, SHAP trên dữ liệu chia ngẫu nhiên. Không bài nào dùng *thêm một / bỏ một* |
 | Đặc trưng trùng lặp, *bỏ một* bị che (#3, #23) | `dasgupta2026` | Cùng hướng | Độ quan trọng có điều kiện cho thấy hai biến xếp hạng trùng thông tin (side-problem-plan mục 8) |
 | Phân phối dự báo, khoảng tin cậy, xác suất | `phung2026`, `dasgupta2026` | Cùng hướng | `phung2026` dùng khoảng theo phân vị của phần dư; `dasgupta2026` báo cáo xác suất có hiệu chỉnh. Không bài nào dùng CQR |
-| Hậu kiểm xác suất, Brier, lưới (#14) | `dasgupta2026` | Phương án | Phân rã Brier; chỉ số gộp vô nghĩa ở vùng dự báo gần hằng (side-problem-plan mục 3) |
-| Ngưỡng phân tầng 0,8 / 0,5 (#16) | `sharma2026`, `civan2026` | Đối chứng | `sharma2026` dùng đúng 80% / 50% mà không kiểm định; `civan2026`: tên tầng và cách giới thiệu ảnh hưởng niềm tin (side-problem-plan mục 1) |
+| Hậu kiểm xác suất, Brier, lưới (#14, D25) | `dasgupta2026` | Phương án | Phân rã Brier (đã áp dụng ở bản 5.5); chỉ số gộp vô nghĩa ở vùng dự báo gần hằng (side-problem-plan mục 3) |
+| Ngưỡng phân tầng (#16; bản 5.5: 0,91 / 0,31, D24) | `sharma2026`, `civan2026` | Đối chứng | `sharma2026` dùng đúng 80% / 50% mà không kiểm định (đề tài đã bỏ 0,8 / 0,5); `civan2026`: tên tầng và cách giới thiệu ảnh hưởng niềm tin (side-problem-plan mục 1) |
 | RMSE và MAE ngược nhau; bỏ cổng chất lượng (#12, D18) | `phung2026` | Cùng hướng | Giá trị đánh giá bằng kết quả quyết định, không chỉ chỉ số dự báo |
 | Năm có cú sốc, bao phủ CQR (#4, #13) | `phung2026` | Phương án | Phân tích kịch bản sốc (side-problem-plan mục 9) |
 | Lưu seed, phiên bản dữ liệu, metadata bản phát hành; lịch sử dự báo cho người dùng tự đánh giá (D18) | `phung2026`, `civan2026` | Cùng hướng | Kiểm toán được, minh bạch cho người dùng cuối |
@@ -121,7 +121,7 @@ một rủi ro mà đề tài đã tránh hoặc cần tránh.
 
 Không trích dẫn bốn bài này cho các nội dung sau:
 
-- Phương pháp *thêm một / bỏ một* và bốn nhãn kết luận (đặc tả 5.5): không bài nào đề xuất. Nguồn phù hợp nằm ngoài thư mục
+- Phương pháp *thêm một / bỏ một* và bốn nhãn kết luận (đặc tả 5.5 đến bản 5.3; bỏ ở bản 5.4, D21): không bài nào đề xuất. Nguồn phù hợp nằm ngoài thư mục
   (lý thuyết liên quan mạnh / yếu của John, Kohavi & Pfleger 1994; wrapper của Kohavi & John 1997; LOCO của Lei và cộng sự
   2018), chủ dự án quyết định có thêm hay không.
 - Bootstrap theo cụm, CQR, LightGBM, thang phân vị của điểm chuẩn.
@@ -152,5 +152,5 @@ Chi tiết ở [side-problem-plan.md](../draft/side-problem-plan.md):
 | #16 Ngưỡng phân tầng | 1 | `sharma2026`, `civan2026`, `dasgupta2026` |
 | #14 Lưới hậu kiểm xác suất | 3 | `dasgupta2026` |
 | #11, #18 Chương trình mới | 7 | `dasgupta2026`, `phung2026` |
-| #2, #3, #23 Phương pháp kiểm nghiệm đặc trưng (đã cài đặt ở bản 5.3, D20) | 8 | `dasgupta2026` |
+| #2, #3, #23 Phương pháp kiểm nghiệm đặc trưng (đã cài đặt ở bản 5.3, D20; bản 5.4 thay bằng quy tắc quyết định chung, D21) | 8 | `dasgupta2026` |
 | #4, #13 Năm có cú sốc | 9 | `phung2026` |

@@ -8,8 +8,8 @@ code = lambda s: cells.append(nbf.v4.new_code_cell(s.strip()))
 md(r"""
 # Phân tích dữ liệu và kiểm nghiệm đặc trưng (Modeler)
 
-Notebook kiểm nghiệm bằng dữ liệu các giả định và **từng đặc trưng ứng viên** của Modeler trước khi cài đặt bằng Spark.
-Kết quả được ghi vào mục "Kết quả kiểm nghiệm thực tế" của `docs/problem-specification.md`.
+Notebook kiểm nghiệm bằng dữ liệu các giả định của Modeler và **mô tả từng đặc trưng ứng viên** trước khi cài đặt bằng Spark.
+Việc chọn đặc trưng thuộc `model-training.ipynb` (đặc tả D21). Kết quả được ghi vào mục 5 của `docs/draft/problem-specification.md`.
 
 - **Đầu vào:** các bảng Silver do Cleaner sinh ra (`python -m admission_core clean`).
 - **Cài đặt tham chiếu:** `prototype.py` (pandas + duckdb) dựng phổ điểm, nhãn `cutoff_rank` và 38 đặc trưng ứng viên.
@@ -274,31 +274,19 @@ sau năm dự báo. Dùng chúng làm đặc trưng sẽ rò rỉ thông tin tư
 
 # ------------------------------------------------------------------ 5. kiểm nghiệm từng đặc trưng
 md(r"""
-## 5. Kiểm nghiệm từng đặc trưng
+## 5. Mô tả từng đặc trưng
 
-Bốn phép đo cho **mọi** đặc trưng trong bể 38 ứng viên, trên năm phát triển:
+Phần này **chỉ mô tả**; nó không quyết định đặc trưng nào vào mô hình. Quyết định thuộc bước 1 của chuỗi quyết định ở
+`model-training.ipynb` (chọn tiến dần từ mốc lag-1, đặc tả D21), nơi mức lợi vòng đầu của từng đặc trưng so với lag-1 được đo.
 
 1. **Mô tả:** tỷ lệ khuyết; tương quan Spearman với nhãn và với phần nhãn chưa được quán tính giải thích
-   (`cutoff_rank − prog_prior`).
-2. **Thêm một (add-one):** mô hình chỉ có đặc trưng đó, so với **mô hình rỗng** (lag-1 cộng mức thay đổi trung bình của các
-   năm học); mức giảm RMSE ngoài mẫu. Đo **tín hiệu riêng** của đặc trưng so với quán tính.
-3. **Bỏ một (drop-one):** mô hình với toàn bộ bể, bỏ đặc trưng đó; mức tăng RMSE. Đo **đóng góp không thay thế được**.
-4. **Bỏ một theo nhóm:** gom các đặc trưng có |Spearman| > 0,9 thành nhóm và bỏ cả nhóm một lần, vì khi bỏ từng đặc trưng thì
-   đặc trưng trùng với nó bù lại và mức tăng RMSE bị che.
-
-**Vai trò của kết luận** (đặc tả D20): các nhãn ở đây chỉ mô tả từng đặc trưng. Chúng **không** lọc ứng viên: bước chọn tiến
-dần ở `model-training.ipynb` thử cả 38 đặc trưng, bắt đầu từ mô hình rỗng.
-
-**Mục tiêu học** (đặc tả D19): mọi mô hình học phần thay đổi so với lag-1, `cutoff_rank − prog_prior`, và dự báo
-`prog_prior` + phần thay đổi. Mô hình rỗng chính là lag-1, nên mỗi mức giảm RMSE đo đúng phần cải thiện so với lag-1.
-
-Khoảng tin cậy 95% bằng bootstrap theo cụm trường (500 lần). Siêu tham số là giá trị mặc định trong cấu hình; tinh chỉnh
-thuộc `model-training.ipynb`.
-
-**Mỗi "mô hình" là trung bình dự báo của 5 LightGBM chỉ khác `random_state`** (`model.seeds`). Lý do: mô hình có lấy mẫu
-con dòng và cột (`subsample`, `colsample_bytree` = 0,8); một lần huấn luyện đơn lẻ dao động theo seed, và với các đặc trưng
-có tác dụng cỡ 0,001 RMSE, dao động này làm kết luận đổi khi dữ liệu chỉ đổi rất ít. Khoảng tin cậy bootstrap theo trường
-không đo được dao động đó. Ô ngay dưới đo trực tiếp độ dao động giữa các seed.
+   (`cutoff_rank − prog_prior`), trên các năm đến năm phát triển cuối.
+2. **Tương quan giữa các đặc trưng:** các cặp |Spearman| > `model.group_threshold` và các nhóm (thành phần liên thông) mà bước 1
+   thử như một ứng viên khối.
+3. **Độ dao động do seed:** lý do mỗi "mô hình" là trung bình của 5 LightGBM chỉ khác `random_state` (`model.seeds`). Mô hình có
+   lấy mẫu con dòng và cột (`subsample`, `colsample_bytree` = 0,8); một lần huấn luyện đơn lẻ dao động theo seed, và với các
+   đặc trưng có tác dụng cỡ 0,001 RMSE, dao động này làm kết luận đổi khi dữ liệu chỉ đổi rất ít. Khoảng tin cậy bootstrap theo
+   trường không đo được dao động đó.
 """)
 code(r"""
 # Độ dao động do seed: RMSE của từng mô hình đơn lẻ so với RMSE của trung bình 5 seed, cho {prog_prior} và toàn bể.
@@ -320,31 +308,6 @@ seed_check = pd.DataFrame(seed_check)
 display(seed_check.round(5))
 """)
 code(r"""
-data = train_view.reset_index(drop=True)
-dev = data.score_year.isin(DEV)
-y, clusters = data.loc[dev, "cutoff_rank"], data.loc[dev, "school_id"]
-cache = {}
-def oof(features):
-    key = tuple(sorted(features))
-    if key not in cache:
-        cache[key] = P.expanding_oof(data, features, PARAMS, DEV).loc[dev]
-    return cache[key]
-started = time.perf_counter()
-# Mô hình rỗng của mục tiêu "thay đổi so với lag-1": lag-1 + mức thay đổi trung bình của các năm học.
-const = oof([])
-results = []
-full = oof(P.ALL_FEATURES)
-for name in P.ALL_FEATURES:
-    add = P.cluster_bootstrap_gain(y, const, oof([name]), clusters, REPS, SEED)
-    drop = P.cluster_bootstrap_gain(y, oof([f for f in P.ALL_FEATURES if f != name]), full, clusters, REPS, SEED)
-    results.append({"feature": name, "add_gain": add["gain"], "add_ci_low": add["ci_low"], "add_ci_high": add["ci_high"],
-                    "drop_gain": drop["gain"], "drop_ci_low": drop["ci_low"], "drop_ci_high": drop["ci_high"]})
-tests = pd.DataFrame(results).set_index("feature")
-print(f"Số mô hình đã huấn luyện: {len(cache) * len(DEV) * len(P.SEEDS)} ({len(P.SEEDS)} seed mỗi lần) | thời gian: {time.perf_counter() - started:.0f} s")
-print(f"RMSE ngoài mẫu (năm phát triển): lag-1 {P.rmse(y, data.loc[dev, 'prog_prior']):.5f} | mô hình rỗng {P.rmse(y, const):.5f} | "
-      f"toàn bộ bể {P.rmse(y, full):.5f}")
-""")
-code(r"""
 desc = []
 residual = train_view.cutoff_rank - train_view.prog_prior
 for name in P.ALL_FEATURES:
@@ -356,47 +319,18 @@ for name in P.ALL_FEATURES:
                  "tỷ lệ khuyết": float(1 - ok.mean()),
                  "Spearman với nhãn": stats.spearmanr(x[ok], train_view.cutoff_rank[ok]).statistic if x[ok].nunique() > 1 else np.nan,
                  "Spearman với phần dư": stats.spearmanr(x[ok], residual[ok]).statistic if x[ok].nunique() > 1 else np.nan})
-desc = pd.DataFrame(desc).set_index("feature")
-
-def verdict(r):
-    if r.drop_ci_low > 0:
-        return "đóng góp riêng"
-    if r.drop_ci_high < 0 or r.add_ci_high < 0:
-        return "gây hại"
-    if r.add_ci_low > 0:
-        return "có tín hiệu, trùng lặp"
-    return "không đo được tác dụng"
-
-table = desc.join(tests)
-table["kết luận"] = table.apply(verdict, axis=1)
-display(table.round(5).sort_values(["nguồn", "drop_gain"], ascending=[True, False]))
-print(table["kết luận"].value_counts().to_dict())
+table = pd.DataFrame(desc).set_index("feature")
+display(table.round(4))
 """)
 code(r"""
+from admission_core.modeler.training import correlated_groups
+THRESHOLD = float(config["model"]["group_threshold"])
 corr = train_view[P.ALL_FEATURES].corr(method="spearman")
 pairs = corr.where(np.triu(np.ones(corr.shape, dtype=bool), 1)).stack()
-print("Các cặp đặc trưng có |Spearman| > 0,9:")
-print(pairs[pairs.abs() > 0.9].round(3).sort_values(ascending=False).to_string())
-
-# Bỏ một theo nhóm: nhóm = thành phần liên thông của đồ thị nối hai đặc trưng có |Spearman| > 0,9.
-group_of = {f: f for f in P.ALL_FEATURES}
-def root(f):
-    while group_of[f] != f:
-        f = group_of[f]
-    return f
-for a, b in pairs[pairs.abs() > 0.9].index:
-    group_of[root(a)] = root(b)
-groups = {}
-for f in P.ALL_FEATURES:
-    groups.setdefault(root(f), []).append(f)
-group_tests = []
-for members in (g for g in groups.values() if len(g) > 1):
-    drop = P.cluster_bootstrap_gain(y, oof([f for f in P.ALL_FEATURES if f not in members]), full, clusters, REPS, SEED)
-    single = table.loc[members, "drop_gain"]
-    group_tests.append({"nhóm": members, "drop_gain nhóm": drop["gain"], "ci_low": drop["ci_low"], "ci_high": drop["ci_high"],
-                        "drop_gain từng đặc trưng (lớn nhất)": float(single.max())})
-group_tests = pd.DataFrame(group_tests)
-display(group_tests.round(5))
+print(f"Các cặp đặc trưng có |Spearman| > {THRESHOLD}:")
+print(pairs[pairs.abs() > THRESHOLD].round(3).sort_values(ascending=False).to_string())
+groups = correlated_groups(train_view, list(P.ALL_FEATURES), THRESHOLD)
+print("Nhóm (ứng viên khối ở bước 1):", groups)
 """)
 
 # ------------------------------------------------------------------ 6. quyết định dữ liệu
@@ -429,7 +363,7 @@ ex_pred = P.expanding_oof(gold_ex, P.ALL_FEATURES, PARAMS, DEV)
 a = gold_keep.assign(p=keep_pred).merge(common, on=keys)
 b = gold_ex.assign(p=ex_pred).merge(common, on=keys)
 m = a.merge(b, on=keys, suffixes=("_keep", "_ex"))
-weighted_test = P.cluster_bootstrap_gain(m.cutoff_rank_keep, m.p_ex, m.p_keep, m.school_id, REPS, SEED)
+weighted_test = P.cluster_bootstrap_gain(m.cutoff_rank_keep, m.p_ex, m.p_keep, m.school_id, m.score_year, REPS, SEED)
 print("Chương trình-năm có dòng hệ số (năm phát triển):", int((gold_keep.loc[in_dev, "weighted_subject"] == 1).sum()),
       "| tập đánh giá chung:", len(m), "| nhãn trùng nhau trên tập chung:", bool(np.allclose(m.cutoff_rank_keep, m.cutoff_rank_ex)))
 print(f"RMSE(loại) − RMSE(giữ) = {weighted_test['gain']:.5f}, CI 95% [{weighted_test['ci_low']:.5f}; {weighted_test['ci_high']:.5f}]")
@@ -457,17 +391,15 @@ summary = {
                        "series_at_100_per_batch": {int(k): int(v) for k, v in per_batch.at_100.value_counts().items()},
                        "non_leader_peak_median": float(others.median()), "non_leader_peak_le_5": float((others <= 5).mean())},
     "pacf": pacf.round(4).to_dict("records"), "persistence": persist.to_dict("records"),
-    "rmse_dev": {"lag1": P.rmse(y, data.loc[dev, "prog_prior"]), "null_model": P.rmse(y, const),
-                 "full_pool": P.rmse(y, full)},
-    "group_drop": group_tests.to_dict("records"),
+    "correlated_pairs": [{"a": a, "b": b, "spearman": float(v)} for (a, b), v in pairs[pairs.abs() > THRESHOLD].items()],
+    "groups": groups,
     "weighted_subject_test": weighted_test,
     "seed_check": seed_check.to_dict("records"),
     "features": table.reset_index().replace({np.nan: None}).to_dict("records"),
 }
 out = config.path("reports") / "feature_analysis.json"
 out.write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
-for v, g in table.groupby("kết luận"):
-    print(f"- {v} ({len(g)}): {', '.join(g.index)}")
+print(f"- {len(table)} đặc trưng được mô tả; {len(groups)} nhóm tương quan: {groups}.")
 print(f"- Lag-1 phân vị: PACF bậc 1..3 = {', '.join(f'{v:.3f}' for v in pacf.PACF)}.")
 print(f"- Dòng hệ số: RMSE(loại) − RMSE(giữ) = {weighted_test['gain']:.5f} [{weighted_test['ci_low']:.5f}; {weighted_test['ci_high']:.5f}].")
 print("Đã ghi", out)

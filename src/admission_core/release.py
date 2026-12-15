@@ -68,8 +68,9 @@ def publish_release(config, report, features, models, forecast, backtest, q_hat,
 
     model_files = {}
     for name, ensemble in models.items():
-        # Mỗi mô hình là một SeedEnsemble: lưu từng thành viên; dự báo = trung bình các thành viên.
-        model_files[name] = []
+        # Mỗi mô hình là một SeedEnsemble: lưu từng thành viên; dự báo = trung bình các thành viên. Mô hình không đặc
+        # trưng (NoChange, mốc lag-1) chỉ là một hằng số, ghi thẳng vào metadata.
+        model_files[name] = {"constant": ensemble.value} if hasattr(ensemble, "value") else []
         for seed, member in zip(ensemble.seeds, ensemble.models):
             filename = f"lightgbm_{name}_seed{seed}.txt"
             member.booster_.save_model(str(target / filename))
@@ -91,7 +92,7 @@ def publish_release(config, report, features, models, forecast, backtest, q_hat,
 
     holdout = report["holdout"]
     metadata = {
-        "schema_version": SCHEMA_VERSION, "version": version, "predictor": "lightgbm",
+        "schema_version": SCHEMA_VERSION, "version": version, "predictor": report["predictor"],
         "target": "thay đổi so với lag-1: g(cutoff_rank) - g(prog_prior), g theo không gian của từng mô hình",
         "created_at": report["created_at"], "forecast_year": config.scope["forecast_year"],
         "training_years": [config.scope["first_training_year"], config.scope["last_year"]],

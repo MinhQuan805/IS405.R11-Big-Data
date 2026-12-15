@@ -187,54 +187,103 @@
       "RMSE điểm chuẩn năm trước tra phổ năm nay": 0.1602
     }
   ],
-  "rmse_dev": {
-    "lag1": 0.16933073750847394,
-    "null_model": 0.17513096279870824,
-    "full_pool": 0.16791430836919524
-  },
-  "group_drop": [
+  "correlated_pairs": [
     {
-      "nhóm": [
-        "prog_prior",
-        "prog_lag2",
-        "prog_lag3",
-        "prog_mean_lag13",
-        "score_prior",
-        "school_mean_lag1",
-        "school_median_lag1",
-        "inter_prior_school",
-        "inter_school_major"
-      ],
-      "drop_gain nhóm": -0.0004255214717411582,
-      "ci_low": -0.0019141735431552475,
-      "ci_high": 0.0008417343553972658,
-      "drop_gain từng đặc trưng (lớn nhất)": 0.0009041090211947822
+      "a": "prog_prior",
+      "b": "prog_mean_lag13",
+      "spearman": 0.9481829131788937
     },
     {
-      "nhóm": [
-        "major_mean_lag1",
-        "major_median_lag1"
-      ],
-      "drop_gain nhóm": -0.0002404289554022998,
-      "ci_low": -0.0006406433748883001,
-      "ci_high": 0.00014592263244067802,
-      "drop_gain từng đặc trưng (lớn nhất)": -0.00021327792951184033
+      "a": "prog_prior",
+      "b": "score_prior",
+      "spearman": 0.9421821333623336
     },
     {
-      "nhóm": [
-        "trend_major_yoy",
-        "trend_major_yoy_clean"
-      ],
-      "drop_gain nhóm": -0.0006476107513625207,
-      "ci_low": -0.0010703427638953053,
-      "ci_high": -0.0002671999882219348,
-      "drop_gain từng đặc trưng (lớn nhất)": -0.000498367292734031
+      "a": "prog_prior",
+      "b": "inter_prior_school",
+      "spearman": 0.9664625261761528
+    },
+    {
+      "a": "prog_lag2",
+      "b": "prog_mean_lag13",
+      "spearman": 0.9666817887183838
+    },
+    {
+      "a": "prog_lag3",
+      "b": "prog_mean_lag13",
+      "spearman": 0.9309133864482408
+    },
+    {
+      "a": "prog_mean_lag13",
+      "b": "inter_prior_school",
+      "spearman": 0.9254365201506368
+    },
+    {
+      "a": "score_prior",
+      "b": "inter_prior_school",
+      "spearman": 0.9087829305278262
+    },
+    {
+      "a": "school_mean_lag1",
+      "b": "school_median_lag1",
+      "spearman": 0.9778052023101922
+    },
+    {
+      "a": "school_mean_lag1",
+      "b": "inter_prior_school",
+      "spearman": 0.9417957433845813
+    },
+    {
+      "a": "school_mean_lag1",
+      "b": "inter_school_major",
+      "spearman": 0.9017122274585946
+    },
+    {
+      "a": "school_median_lag1",
+      "b": "inter_prior_school",
+      "spearman": 0.9222788869159361
+    },
+    {
+      "a": "inter_prior_school",
+      "b": "inter_school_major",
+      "spearman": 0.9309129764662606
+    },
+    {
+      "a": "major_mean_lag1",
+      "b": "major_median_lag1",
+      "spearman": 0.95653758088189
+    },
+    {
+      "a": "trend_major_yoy",
+      "b": "trend_major_yoy_clean",
+      "spearman": 1.0
     }
+  ],
+  "groups": [
+    [
+      "prog_prior",
+      "prog_lag2",
+      "prog_lag3",
+      "prog_mean_lag13",
+      "score_prior",
+      "school_mean_lag1",
+      "school_median_lag1",
+      "inter_prior_school",
+      "inter_school_major"
+    ],
+    [
+      "major_mean_lag1",
+      "major_median_lag1"
+    ],
+    [
+      "trend_major_yoy",
+      "trend_major_yoy_clean"
+    ]
   ],
   "weighted_subject_test": {
     "gain": -0.00011190190408175149,
-    "ci_low": -0.000733356169499616,
-    "ci_high": 0.0005891031894972598
+    "ci_low": -0.001649050647137195,
+    "ci_high": 0.0013369759691273277
   },
   "seed_check": [
     {
@@ -259,14 +308,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.8808846324347758,
-      "Spearman với phần dư": -0.09590230684095942,
-      "add_gain": -0.00826656451420446,
-      "add_ci_low": -0.011320669525671153,
-      "add_ci_high": -0.005952170651282033,
-      "drop_gain": -0.00034812704158851404,
-      "drop_ci_low": -0.0008313591065469243,
-      "drop_ci_high": 0.00014585044602262356,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.09590230684095942
     },
     {
       "feature": "prog_lag2",
@@ -274,14 +316,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.05796913500194523,
       "Spearman với nhãn": 0.7998286948787192,
-      "Spearman với phần dư": -0.04834418788509379,
-      "add_gain": 4.128268184008799e-05,
-      "add_ci_low": -0.0014333584500644946,
-      "add_ci_high": 0.0017658897076479943,
-      "drop_gain": -0.0007226352040227979,
-      "drop_ci_low": -0.001164575220254798,
-      "drop_ci_high": -0.0001903161504136117,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.04834418788509379
     },
     {
       "feature": "prog_lag3",
@@ -289,14 +324,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2925042147581377,
       "Spearman với nhãn": 0.733464927730588,
-      "Spearman với phần dư": -0.003769892064690102,
-      "add_gain": -0.0012718935683903032,
-      "add_ci_low": -0.0025774026022559954,
-      "add_ci_high": -1.86387996370263e-05,
-      "drop_gain": 0.00031140751070399264,
-      "drop_ci_low": -6.957525517491402e-05,
-      "drop_ci_high": 0.000759748593219024,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.003769892064690102
     },
     {
       "feature": "prog_mean_lag13",
@@ -304,14 +332,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.8564759057945963,
-      "Spearman với phần dư": -0.05567371579996207,
-      "add_gain": -0.0020704976167534583,
-      "add_ci_low": -0.0035149663600028726,
-      "add_ci_high": -0.0005305902672981549,
-      "drop_gain": -0.00046944796238374,
-      "drop_ci_low": -0.0010091942451731727,
-      "drop_ci_high": 2.8830607446440886e-05,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.05567371579996207
     },
     {
       "feature": "prog_change_lag12",
@@ -319,14 +340,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.05796913500194523,
       "Spearman với nhãn": 0.2973744879327705,
-      "Spearman với phần dư": -0.02482316144002247,
-      "add_gain": -0.004400892977157178,
-      "add_ci_low": -0.006791522831115917,
-      "add_ci_high": -0.002090402962105141,
-      "drop_gain": 0.0010155144661753712,
-      "drop_ci_low": 0.0003118926234664185,
-      "drop_ci_high": 0.001762043355672914,
-      "kết luận": "đóng góp riêng"
+      "Spearman với phần dư": -0.02482316144002247
     },
     {
       "feature": "prog_std_lag13",
@@ -334,14 +348,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.011347425755414364,
       "Spearman với nhãn": 0.23733066383382015,
-      "Spearman với phần dư": 0.004673816871752209,
-      "add_gain": -0.0060219610188397,
-      "add_ci_low": -0.007278883654114829,
-      "add_ci_high": -0.004875885763997415,
-      "drop_gain": 0.0002667474027198413,
-      "drop_ci_low": -0.00021061214679363172,
-      "drop_ci_high": 0.0008182743045848782,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.004673816871752209
     },
     {
       "feature": "prog_history_years",
@@ -349,14 +356,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.06552866124776426,
-      "Spearman với phần dư": -0.22181172822938933,
-      "add_gain": -0.002513680462029322,
-      "add_ci_low": -0.004337938719649279,
-      "add_ci_high": -0.0004179347657142924,
-      "drop_gain": 0.0006347346443453528,
-      "drop_ci_low": 0.00016560953219215416,
-      "drop_ci_high": 0.0010601247684131258,
-      "kết luận": "đóng góp riêng"
+      "Spearman với phần dư": -0.22181172822938933
     },
     {
       "feature": "cutoff_lag1",
@@ -364,14 +364,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": -0.8239424204790451,
-      "Spearman với phần dư": -0.15930102429319598,
-      "add_gain": -0.0052199479087775,
-      "add_ci_low": -0.007061622863856136,
-      "add_ci_high": -0.0035349740689044847,
-      "drop_gain": 0.0006049829273727381,
-      "drop_ci_low": -5.3938700641281e-05,
-      "drop_ci_high": 0.0013219582976702461,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.15930102429319598
     },
     {
       "feature": "cutoff_floor_lag1",
@@ -379,14 +372,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.7233834250429731,
-      "Spearman với phần dư": 0.15492370668754746,
-      "add_gain": 0.0007104247665466745,
-      "add_ci_low": -0.0002682010613981149,
-      "add_ci_high": 0.0016467401893414594,
-      "drop_gain": 0.00017509579078120452,
-      "drop_ci_low": -0.00020252424075518013,
-      "drop_ci_high": 0.0005730990399048714,
-      "kết luận": "không đo được tác dụng"
+      "Spearman với phần dư": 0.15492370668754746
     },
     {
       "feature": "cutoff_rows_lag1",
@@ -394,14 +380,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": -0.17193956809194752,
-      "Spearman với phần dư": 0.011659059043756675,
-      "add_gain": -4.782701852287796e-05,
-      "add_ci_low": -0.000529631036331435,
-      "add_ci_high": 0.0005389160933644229,
-      "drop_gain": 0.00033538916567577015,
-      "drop_ci_low": -5.4055188651681845e-05,
-      "drop_ci_high": 0.0007486834756832732,
-      "kết luận": "không đo được tác dụng"
+      "Spearman với phần dư": 0.011659059043756675
     },
     {
       "feature": "score_prior",
@@ -409,14 +388,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.8901793863191914,
-      "Spearman với phần dư": 0.03472442250220309,
-      "add_gain": -0.025900144427111166,
-      "add_ci_low": -0.028993581417567138,
-      "add_ci_high": -0.022675918104236248,
-      "drop_gain": -0.0010338433445140627,
-      "drop_ci_low": -0.0014748894412287758,
-      "drop_ci_high": -0.0005861860616780399,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.03472442250220309
     },
     {
       "feature": "score_prior_delta",
@@ -424,14 +396,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.10674748184475162,
-      "Spearman với phần dư": 0.31884742055618037,
-      "add_gain": -0.0005888956792419742,
-      "add_ci_low": -0.0033906995519448757,
-      "add_ci_high": 0.0020779632469465066,
-      "drop_gain": 0.01053228193997452,
-      "drop_ci_low": 0.00804845345472787,
-      "drop_ci_high": 0.013209731898304131,
-      "kết luận": "đóng góp riêng"
+      "Spearman với phần dư": 0.31884742055618037
     },
     {
       "feature": "score_density_at_prior",
@@ -439,14 +404,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": -0.1989803963111255,
-      "Spearman với phần dư": 0.006775357694826532,
-      "add_gain": -0.006129015827185336,
-      "add_ci_low": -0.007544893461397159,
-      "add_ci_high": -0.004901600212713859,
-      "drop_gain": -0.0009011803818346209,
-      "drop_ci_low": -0.0014620280921001302,
-      "drop_ci_high": -0.0003694966852059614,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.006775357694826532
     },
     {
       "feature": "block_population_ratio",
@@ -454,14 +412,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": -0.04474067756516713,
-      "Spearman với phần dư": -0.35797843099620097,
-      "add_gain": 0.010423732620179677,
-      "add_ci_low": 0.006399439832571042,
-      "add_ci_high": 0.014245595404950868,
-      "drop_gain": 0.0019678093886318637,
-      "drop_ci_low": -0.0003737300867371035,
-      "drop_ci_high": 0.004297532641855436,
-      "kết luận": "có tín hiệu, trùng lặp"
+      "Spearman với phần dư": -0.35797843099620097
     },
     {
       "feature": "school_mean_lag1",
@@ -469,14 +420,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.7520478619755625,
-      "Spearman với phần dư": -0.06672909019989239,
-      "add_gain": -0.0077575657659805786,
-      "add_ci_low": -0.0108430223485293,
-      "add_ci_high": -0.00525225579492937,
-      "drop_gain": -8.190485932721425e-05,
-      "drop_ci_low": -0.0005730748430859675,
-      "drop_ci_high": 0.00040585155012234746,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.06672909019989239
     },
     {
       "feature": "school_median_lag1",
@@ -484,14 +428,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.7406287999878672,
-      "Spearman với phần dư": -0.0725569510249837,
-      "add_gain": -0.00500595561771322,
-      "add_ci_low": -0.009394826164539955,
-      "add_ci_high": -0.0014039717988238378,
-      "drop_gain": -0.000555787607706526,
-      "drop_ci_low": -0.0009665736762435428,
-      "drop_ci_high": -0.00014234104700327143,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.0725569510249837
     },
     {
       "feature": "school_min_lag1",
@@ -499,14 +436,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.61697646647281,
-      "Spearman với phần dư": 0.06552175218467013,
-      "add_gain": -0.003757899670442655,
-      "add_ci_low": -0.00741223005634039,
-      "add_ci_high": -0.00041091121422506187,
-      "drop_gain": 0.00044769949277279064,
-      "drop_ci_low": -0.00012861459317534683,
-      "drop_ci_high": 0.0010154977956395622,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.06552175218467013
     },
     {
       "feature": "school_max_lag1",
@@ -514,14 +444,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.5499213971360828,
-      "Spearman với phần dư": -0.2472227147525911,
-      "add_gain": -0.009124039937461442,
-      "add_ci_low": -0.01637050707233493,
-      "add_ci_high": -0.003832158580017869,
-      "drop_gain": 0.0014135441926647063,
-      "drop_ci_low": -0.0006078976658285141,
-      "drop_ci_high": 0.0031171748065144246,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.2472227147525911
     },
     {
       "feature": "school_std_lag1",
@@ -529,14 +452,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.007651407080793704,
       "Spearman với nhãn": -0.04039673889046638,
-      "Spearman với phần dư": -0.12308838767889832,
-      "add_gain": -0.014279324316112785,
-      "add_ci_low": -0.01925597146081366,
-      "add_ci_high": -0.008139871831824392,
-      "drop_gain": 0.0002334096549621023,
-      "drop_ci_low": -0.0003766786545488968,
-      "drop_ci_high": 0.0009398696301176101,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.12308838767889832
     },
     {
       "feature": "school_n_lag1",
@@ -544,14 +460,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": -0.1267552538934607,
-      "Spearman với phần dư": -0.07827021864934205,
-      "add_gain": -0.00497280425545743,
-      "add_ci_low": -0.008441303650257416,
-      "add_ci_high": -0.0013858479813157356,
-      "drop_gain": 0.00019627074602393546,
-      "drop_ci_low": -0.0004885169361878189,
-      "drop_ci_high": 0.0008988587566986496,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.07827021864934205
     },
     {
       "feature": "school_change_lag12",
@@ -559,14 +468,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.035014913759564226,
       "Spearman với nhãn": 0.2159407898580487,
-      "Spearman với phần dư": 0.05531053268053904,
-      "add_gain": -0.012370748253390657,
-      "add_ci_low": -0.016599229125739964,
-      "add_ci_high": -0.008736122984991964,
-      "drop_gain": -0.0011253913182263098,
-      "drop_ci_low": -0.0023401045357068044,
-      "drop_ci_high": 0.00024101029065345315,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.05531053268053904
     },
     {
       "feature": "school_major_city",
@@ -574,14 +476,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": -0.32078546835749505,
-      "Spearman với phần dư": -0.0394983532491835,
-      "add_gain": 0.00020365173046471563,
-      "add_ci_low": -0.0008072128434528445,
-      "add_ci_high": 0.0014043258501527818,
-      "drop_gain": 0.0018107954441710372,
-      "drop_ci_low": 0.0008623582525830106,
-      "drop_ci_high": 0.002877814711631714,
-      "kết luận": "đóng góp riêng"
+      "Spearman với phần dư": -0.0394983532491835
     },
     {
       "feature": "delta_prog_school",
@@ -589,14 +484,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.5255767310302774,
-      "Spearman với phần dư": -0.0426175891289252,
-      "add_gain": -0.004575121344506716,
-      "add_ci_low": -0.00635135946662098,
-      "add_ci_high": -0.002641667467689581,
-      "drop_gain": 0.003608366957654624,
-      "drop_ci_low": 0.0024893527242437867,
-      "drop_ci_high": 0.004922909344929953,
-      "kết luận": "đóng góp riêng"
+      "Spearman với phần dư": -0.0426175891289252
     },
     {
       "feature": "inter_prior_school",
@@ -604,14 +492,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.0,
       "Spearman với nhãn": 0.8623249627820133,
-      "Spearman với phần dư": -0.07358121337685183,
-      "add_gain": -0.00691062414218227,
-      "add_ci_low": -0.009534836050529965,
-      "add_ci_high": -0.004655374772561882,
-      "drop_gain": 0.0009041090211947822,
-      "drop_ci_low": 0.00017436700857950614,
-      "drop_ci_high": 0.001666913032444672,
-      "kết luận": "đóng góp riêng"
+      "Spearman với phần dư": -0.07358121337685183
     },
     {
       "feature": "major_mean_lag1",
@@ -619,14 +500,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": 0.568664956718101,
-      "Spearman với phần dư": -0.08765274343839712,
-      "add_gain": -0.005316739378890406,
-      "add_ci_low": -0.0062746489820203494,
-      "add_ci_high": -0.004335697284642931,
-      "drop_gain": -0.00021327792951184033,
-      "drop_ci_low": -0.0005963465080932824,
-      "drop_ci_high": 0.00019693145726370391,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.08765274343839712
     },
     {
       "feature": "major_median_lag1",
@@ -634,14 +508,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": 0.5375818592145404,
-      "Spearman với phần dư": -0.11761195880864769,
-      "add_gain": -0.005333517854960029,
-      "add_ci_low": -0.0061674738013032665,
-      "add_ci_high": -0.00447147781218251,
-      "drop_gain": -0.0006218538068855917,
-      "drop_ci_low": -0.0010167751193035242,
-      "drop_ci_high": -0.00024271108032943175,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.11761195880864769
     },
     {
       "feature": "major_n_lag1",
@@ -649,14 +516,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": 0.08315792720633666,
-      "Spearman với phần dư": 0.004062476319969584,
-      "add_gain": -0.0033963480124919454,
-      "add_ci_low": -0.004130493546144897,
-      "add_ci_high": -0.002639032577901146,
-      "drop_gain": -0.000543681656248407,
-      "drop_ci_low": -0.0009882678990455764,
-      "drop_ci_high": -2.1502474540814025e-05,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.004062476319969584
     },
     {
       "feature": "major_std_lag1",
@@ -664,14 +524,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.27246790299572043,
       "Spearman với nhãn": 0.007344667640050691,
-      "Spearman với phần dư": -0.2068495669435537,
-      "add_gain": -0.0038716142652247543,
-      "add_ci_low": -0.005200946815522818,
-      "add_ci_high": -0.0027405179486532415,
-      "drop_gain": -5.2331488271745163e-05,
-      "drop_ci_low": -0.0006870027013151882,
-      "drop_ci_high": 0.0005976152342496903,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.2068495669435537
     },
     {
       "feature": "major_change_lag12",
@@ -679,14 +532,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.2576838282972377,
       "Spearman với nhãn": 0.12444706576551282,
-      "Spearman với phần dư": 0.06582321089905642,
-      "add_gain": -0.006949346337451923,
-      "add_ci_low": -0.008066555927756036,
-      "add_ci_high": -0.00596554232969405,
-      "drop_gain": -0.0004105263193152353,
-      "drop_ci_low": -0.000885687887306974,
-      "drop_ci_high": 0.00010744511017906406,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.06582321089905642
     },
     {
       "feature": "group_mean_lag1",
@@ -694,14 +540,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": 0.48635893978123584,
-      "Spearman với phần dư": -0.10671296547777796,
-      "add_gain": -0.005960939588036757,
-      "add_ci_low": -0.007306690313198689,
-      "add_ci_high": -0.004651764663455121,
-      "drop_gain": -7.504601525828991e-05,
-      "drop_ci_low": -0.0004294078873439272,
-      "drop_ci_high": 0.0003266658245370059,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.10671296547777796
     },
     {
       "feature": "group_n_lag1",
@@ -709,14 +548,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": -0.196976066119521,
-      "Spearman với phần dư": -0.10701201209755229,
-      "add_gain": -0.011805971158297401,
-      "add_ci_low": -0.014088366118026371,
-      "add_ci_high": -0.009756619472459887,
-      "drop_gain": 0.0004931732917322629,
-      "drop_ci_low": -6.605347308687862e-05,
-      "drop_ci_high": 0.0010951817418520839,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.10701201209755229
     },
     {
       "feature": "delta_prog_major",
@@ -724,14 +556,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": 0.6759147099486793,
-      "Spearman với phần dư": -0.05910124302480269,
-      "add_gain": -0.002142327609885003,
-      "add_ci_low": -0.0035870399676799377,
-      "add_ci_high": -0.0007470108076117525,
-      "drop_gain": -0.0008979263112515179,
-      "drop_ci_low": -0.0014768022734353062,
-      "drop_ci_high": -0.00025812194243054765,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.05910124302480269
     },
     {
       "feature": "delta_major_group",
@@ -739,14 +564,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": 0.2814797911528852,
-      "Spearman với phần dư": 0.012482815817595931,
-      "add_gain": -0.005465123043192244,
-      "add_ci_low": -0.006473498067744579,
-      "add_ci_high": -0.0045553964278872835,
-      "drop_gain": -0.00031303981747024534,
-      "drop_ci_low": -0.0007783797121668823,
-      "drop_ci_high": 0.0001848383702236977,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.012482815817595931
     },
     {
       "feature": "inter_school_major",
@@ -754,14 +572,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.2563869796394761,
       "Spearman với nhãn": 0.8105375234253872,
-      "Spearman với phần dư": -0.06868781176649053,
-      "add_gain": -0.0022998761940797863,
-      "add_ci_low": -0.003320876085281669,
-      "add_ci_high": -0.0009093093185638441,
-      "drop_gain": -0.0007465845744719368,
-      "drop_ci_low": -0.001179114048890173,
-      "drop_ci_high": -0.0003034122298585268,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.06868781176649053
     },
     {
       "feature": "trend_school_yoy",
@@ -769,14 +580,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.22331733886655425,
       "Spearman với nhãn": -0.030092450682863706,
-      "Spearman với phần dư": -0.12511023298034163,
-      "add_gain": -0.009602078946733872,
-      "add_ci_low": -0.013090308311665817,
-      "add_ci_high": -0.005941619509966317,
-      "drop_gain": -0.0007035104744013976,
-      "drop_ci_low": -0.0012426309700572526,
-      "drop_ci_high": -0.00011187533409672698,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.12511023298034163
     },
     {
       "feature": "trend_major_yoy",
@@ -784,14 +588,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.576643755673713,
       "Spearman với nhãn": 0.0014130029861834756,
-      "Spearman với phần dư": 0.008786900308411916,
-      "add_gain": -0.0034577866850399597,
-      "add_ci_low": -0.0041343450749683625,
-      "add_ci_high": -0.0027573065988008866,
-      "drop_gain": -0.0005006470608135138,
-      "drop_ci_low": -0.0009043067907478975,
-      "drop_ci_high": -3.2479993535192375e-05,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.008786900308411916
     },
     {
       "feature": "trend_group_yoy",
@@ -799,14 +596,7 @@
       "mới": false,
       "tỷ lệ khuyết": 0.5659447542471794,
       "Spearman với nhãn": 0.017519695387304496,
-      "Spearman với phần dư": -0.057767041812770266,
-      "add_gain": -0.005362927784175436,
-      "add_ci_low": -0.0065712142718202474,
-      "add_ci_high": -0.00418473235095078,
-      "drop_gain": -0.0004895266418621369,
-      "drop_ci_low": -0.0009166510570439684,
-      "drop_ci_high": -6.553530009072595e-05,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": -0.057767041812770266
     },
     {
       "feature": "trend_major_yoy_clean",
@@ -814,14 +604,7 @@
       "mới": true,
       "tỷ lệ khuyết": 0.598171443392556,
       "Spearman với nhãn": 0.006937153837048197,
-      "Spearman với phần dư": 0.02060502526193237,
-      "add_gain": -0.0034869236638224166,
-      "add_ci_low": -0.004224184701805122,
-      "add_ci_high": -0.0028154607598431178,
-      "drop_gain": -0.000498367292734031,
-      "drop_ci_low": -0.0009294052327282642,
-      "drop_ci_high": 2.9142586278763383e-06,
-      "kết luận": "gây hại"
+      "Spearman với phần dư": 0.02060502526193237
     }
   ]
 }

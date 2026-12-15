@@ -11,7 +11,7 @@ def main(argv=None):
     Lệnh:
         clean: Cleaner (Spark): data-raw/ -> lakehouse/silver/, in báo cáo kiểm toán làm sạch.
         data: Modeler (Spark): Silver -> Gold (phổ điểm, phạm vi, nhãn cutoff_rank, Trends, đặc trưng).
-        train: Modeler: chọn đặc trưng, tinh chỉnh, kiểm định theo năm, cổng chất lượng, phát hành; in tóm tắt.
+        train: Modeler: chuỗi quyết định (đặc trưng, siêu tham số, phân phối), kiểm định theo năm, phát hành; in tóm tắt.
         run: clean, data rồi train.
         serve: Khởi chạy HTTP API (--host, --port).
 
@@ -27,7 +27,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("clean", help="Cleaner: data-raw -> lakehouse/silver")
     commands.add_parser("data", help="Modeler: lakehouse/silver -> lakehouse/gold")
-    commands.add_parser("train", help="chọn đặc trưng, kiểm định theo năm, cổng chất lượng, phát hành")
+    commands.add_parser("train", help="chuỗi quyết định, kiểm định theo năm, phát hành")
     commands.add_parser("run", help="clean + data + train")
     serve = commands.add_parser("serve", help="khởi chạy API")
     serve.add_argument("--host", default="127.0.0.1")
