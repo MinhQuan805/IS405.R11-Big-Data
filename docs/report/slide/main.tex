@@ -393,7 +393,7 @@ Có môn nhân hệ số & 608\\
 %=========================================================
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm (1/5): Một quy tắc chung}
+\frametitle{Phương pháp kiểm nghiệm}
 \centering
 \begin{tikzpicture}[
   st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.8pt,
@@ -410,78 +410,80 @@ Có môn nhân hệ số & 608\\
 
 \vspace{0.35cm}
 \begin{block}{Quy tắc}
-\small Mỗi quyết định so \textbf{ứng viên} với \textbf{trạng thái hiện tại} trên năm phát triển 2019--2023, bằng sai số ngoài mẫu theo năm. Mức lợi có CI 95\% từ bootstrap hai chiều theo trường và năm (500 lần). \textbf{Nhận chỉ khi cận dưới CI $> 0$}; bước phải huấn luyện lại còn phải đạt điều kiện này với 2 bộ seed khác. Không nhận thì giữ trạng thái hiện tại.
+\small Mỗi quyết định so \textbf{ứng viên} với \textbf{trạng thái hiện tại} trên năm phát triển 2019--2023, bằng sai số ngoài mẫu theo năm. Gain có CI 95\% từ bootstrap hai chiều theo trường và năm (500 lần). \textbf{Nhận chỉ khi cận dưới CI $> 0$}; bước phải huấn luyện lại còn phải đạt điều kiện này với 2 bộ seed khác. Không nhận thì giữ trạng thái hiện tại.
 \end{block}
 \raggedright
 \begin{itemize}\small\setlength{\itemsep}{0.3em}
-  \item Mốc khởi đầu là \textbf{lag-1} (năm nay giống năm ngoái), nên mọi mức lợi đều nói ``hơn lag-1 bao nhiêu''.
+  \item Dự báo $= \text{prog\_prior} + \hat f(S)$. Nền có $S = \varnothing$ (0 đặc trưng) $\Rightarrow \hat f = 0 \Rightarrow$ dự báo $=$ \code{prog\_prior}, tức \textbf{lag-1} (năm nay giống năm ngoái). Vì vậy mọi Gain đều nói ``hơn lag-1 bao nhiêu''.
   \item Holdout 2024--2025 không dùng cho quyết định nào, chỉ để báo cáo.
 \end{itemize}
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm (2/5): Cửa sổ mở rộng}
+\frametitle{Phương pháp kiểm nghiệm: B1 -- Tổng quan}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.7pt,
+             minimum height=1.2cm, text width=2.1cm, align=center, font=\scriptsize, inner sep=3pt},
+  dec/.style={diamond, aspect=1.6, draw=MainColor, fill=white, line width=0.7pt, align=center, font=\scriptsize, inner sep=0pt, text width=1.3cm},
+  arr/.style={-{Stealth[length=1.8mm]}, line width=0.7pt, draw=TextSoft},
+  node distance=0.32cm]
+\node[st, fill=TextSoft!10, draw=TextSoft] (a) {\textbf{Tập hiện tại $S$}\\ (vòng 1: $\varnothing$ = lag-1)};
+\node[st, right=of a] (b) {\textbf{Thử từng $f$} còn lại: học $\hat f$ trên $S + f$};
+\node[st, right=of b] (c) {\textbf{Đo} Gain$(f)$ =\\ RMSE$(S)$ $-$ RMSE$(S + f)$};
+\node[st, right=of c] (d) {\textbf{Chọn} $f^{*}$ Gain lớn nhất, \textbf{bootstrap} $\rightarrow$ CI 95\%};
+\node[dec, right=of d] (e) {cận dưới\\ CI $> 0$?};
+\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
+\draw[arr, draw=GoodGreen] (e.north) -- ++(0,0.55) -| node[pos=0.25, above, font=\scriptsize, text=GoodGreen] {có: $S \leftarrow S + f^{*}$, sang vòng sau} (a.north);
+\node[st, below=0.55cm of e, minimum height=0.7cm, fill=BadRed!8, draw=BadRed] (z) {\textbf{dừng}: phát hành $S$};
+\draw[arr, draw=BadRed] (e) -- node[right, font=\scriptsize, text=BadRed] {không} (z);
+\end{tikzpicture}
+
+\vspace{0.25cm}
+\raggedright
+\begin{itemize}\small\setlength{\itemsep}{0.25em}
+  \item \textbf{Học}: cửa sổ mở rộng 2019--2023, 5 seed. \textbf{Đo}: RMSE trên 14.000 dự báo ngoài mẫu; bootstrap trường $\times$ năm 500 lần.
+  \item \textbf{Nhận} khi cận dưới CI $> 0$ và vẫn đúng với 2 bộ seed khác. Một vòng nhận \textbf{tối đa một} ứng viên; các ứng viên còn lại thử lại ở vòng sau, trên nền $S + f^{*}$.
+  \item Ứng viên luôn so với \textbf{trạng thái hiện tại} $S$; chỉ ở vòng 1, $S$ mới là lag-1.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm: B1 -- Cửa sổ mở rộng}
 \begin{columns}[T]
 \begin{column}{0.56\textwidth}
 \centering
-\begin{tikzpicture}[cell/.style={minimum width=0.6cm, minimum height=0.36cm, inner sep=0pt, draw=white},
-  tr/.style={fill=MainColor!40}, pr/.style={fill=GoodGreen!70}, ho/.style={pattern=north east lines, pattern color=TextSoft!50, draw=TextSoft!30}, no/.style={fill=TextSoft!8}]
-\node[font=\tiny, text=TextSoft] at (0.330,0.3) {2018};
-\node[font=\tiny, text=TextSoft] at (0.990,0.3) {2019};
-\node[font=\tiny, text=TextSoft] at (1.650,0.3) {2020};
-\node[font=\tiny, text=TextSoft] at (2.310,0.3) {2021};
-\node[font=\tiny, text=TextSoft] at (2.970,0.3) {2022};
-\node[font=\tiny, text=TextSoft] at (3.630,0.3) {2023};
-\node[font=\tiny, text=TextSoft] at (4.290,0.3) {2024};
-\node[font=\tiny, text=TextSoft] at (4.950,0.3) {2025};
+\begin{tikzpicture}[cell/.style={minimum width=0.5cm, minimum height=0.36cm, inner sep=0pt, draw=white},
+  tr/.style={fill=MainColor!40}, pr/.style={fill=GoodGreen!70}, lg/.style={pattern=dots, pattern color=MainColor!70, draw=MainColor!25},
+  ho/.style={pattern=north east lines, pattern color=TextSoft!50, draw=TextSoft!30}, fc/.style={fill=TextSoft!8, draw=GoodGreen, dashed}, no/.style={fill=TextSoft!8}]
+% Năm 2016-2017 chỉ làm nguồn đặc trưng trễ; 2018 là năm học đầu tiên (cần >= 2 năm nhãn trước); 2026 là năm dự báo phát hành
+\node[font=\tiny, text=TextSoft] at (0.250,0.3) {16};
+\node[font=\tiny, text=TextSoft] at (0.800,0.3) {17};
+\node[font=\tiny, text=TextSoft] at (1.350,0.3) {18};
+\node[font=\tiny, text=TextSoft] at (1.900,0.3) {19};
+\node[font=\tiny, text=TextSoft] at (2.450,0.3) {20};
+\node[font=\tiny, text=TextSoft] at (3.000,0.3) {21};
+\node[font=\tiny, text=TextSoft] at (3.550,0.3) {22};
+\node[font=\tiny, text=TextSoft] at (4.100,0.3) {23};
+\node[font=\tiny, text=TextSoft] at (4.650,0.3) {24};
+\node[font=\tiny, text=TextSoft] at (5.200,0.3) {25};
+\node[font=\tiny, text=TextSoft] at (5.750,0.3) {26};
 \node[font=\scriptsize, anchor=east] at (-0.08,-0.210) {chấm 2019};
-\node[cell,tr] at (0.330,-0.210) {};
-\node[cell,pr] at (0.990,-0.210) {};
-\node[cell,no] at (1.650,-0.210) {};
-\node[cell,no] at (2.310,-0.210) {};
-\node[cell,no] at (2.970,-0.210) {};
-\node[cell,no] at (3.630,-0.210) {};
-\node[cell,ho] at (4.290,-0.210) {};
-\node[cell,ho] at (4.950,-0.210) {};
+\node[cell,lg] at (0.250,-0.210) {}; \node[cell,lg] at (0.800,-0.210) {}; \node[cell,tr] at (1.350,-0.210) {}; \node[cell,pr] at (1.900,-0.210) {}; \node[cell,no] at (2.450,-0.210) {}; \node[cell,no] at (3.000,-0.210) {}; \node[cell,no] at (3.550,-0.210) {}; \node[cell,no] at (4.100,-0.210) {}; \node[cell,ho] at (4.650,-0.210) {}; \node[cell,ho] at (5.200,-0.210) {}; \node[cell,fc] at (5.750,-0.210) {};
 \node[font=\scriptsize, anchor=east] at (-0.08,-0.630) {chấm 2020};
-\node[cell,tr] at (0.330,-0.630) {};
-\node[cell,tr] at (0.990,-0.630) {};
-\node[cell,pr] at (1.650,-0.630) {};
-\node[cell,no] at (2.310,-0.630) {};
-\node[cell,no] at (2.970,-0.630) {};
-\node[cell,no] at (3.630,-0.630) {};
-\node[cell,ho] at (4.290,-0.630) {};
-\node[cell,ho] at (4.950,-0.630) {};
+\node[cell,lg] at (0.250,-0.630) {}; \node[cell,lg] at (0.800,-0.630) {}; \node[cell,tr] at (1.350,-0.630) {}; \node[cell,tr] at (1.900,-0.630) {}; \node[cell,pr] at (2.450,-0.630) {}; \node[cell,no] at (3.000,-0.630) {}; \node[cell,no] at (3.550,-0.630) {}; \node[cell,no] at (4.100,-0.630) {}; \node[cell,ho] at (4.650,-0.630) {}; \node[cell,ho] at (5.200,-0.630) {}; \node[cell,fc] at (5.750,-0.630) {};
 \node[font=\scriptsize, anchor=east] at (-0.08,-1.050) {chấm 2021};
-\node[cell,tr] at (0.330,-1.050) {};
-\node[cell,tr] at (0.990,-1.050) {};
-\node[cell,tr] at (1.650,-1.050) {};
-\node[cell,pr] at (2.310,-1.050) {};
-\node[cell,no] at (2.970,-1.050) {};
-\node[cell,no] at (3.630,-1.050) {};
-\node[cell,ho] at (4.290,-1.050) {};
-\node[cell,ho] at (4.950,-1.050) {};
+\node[cell,lg] at (0.250,-1.050) {}; \node[cell,lg] at (0.800,-1.050) {}; \node[cell,tr] at (1.350,-1.050) {}; \node[cell,tr] at (1.900,-1.050) {}; \node[cell,tr] at (2.450,-1.050) {}; \node[cell,pr] at (3.000,-1.050) {}; \node[cell,no] at (3.550,-1.050) {}; \node[cell,no] at (4.100,-1.050) {}; \node[cell,ho] at (4.650,-1.050) {}; \node[cell,ho] at (5.200,-1.050) {}; \node[cell,fc] at (5.750,-1.050) {};
 \node[font=\scriptsize, anchor=east] at (-0.08,-1.470) {chấm 2022};
-\node[cell,tr] at (0.330,-1.470) {};
-\node[cell,tr] at (0.990,-1.470) {};
-\node[cell,tr] at (1.650,-1.470) {};
-\node[cell,tr] at (2.310,-1.470) {};
-\node[cell,pr] at (2.970,-1.470) {};
-\node[cell,no] at (3.630,-1.470) {};
-\node[cell,ho] at (4.290,-1.470) {};
-\node[cell,ho] at (4.950,-1.470) {};
+\node[cell,lg] at (0.250,-1.470) {}; \node[cell,lg] at (0.800,-1.470) {}; \node[cell,tr] at (1.350,-1.470) {}; \node[cell,tr] at (1.900,-1.470) {}; \node[cell,tr] at (2.450,-1.470) {}; \node[cell,tr] at (3.000,-1.470) {}; \node[cell,pr] at (3.550,-1.470) {}; \node[cell,no] at (4.100,-1.470) {}; \node[cell,ho] at (4.650,-1.470) {}; \node[cell,ho] at (5.200,-1.470) {}; \node[cell,fc] at (5.750,-1.470) {};
 \node[font=\scriptsize, anchor=east] at (-0.08,-1.890) {chấm 2023};
-\node[cell,tr] at (0.330,-1.890) {};
-\node[cell,tr] at (0.990,-1.890) {};
-\node[cell,tr] at (1.650,-1.890) {};
-\node[cell,tr] at (2.310,-1.890) {};
-\node[cell,tr] at (2.970,-1.890) {};
-\node[cell,pr] at (3.630,-1.890) {};
-\node[cell,ho] at (4.290,-1.890) {};
-\node[cell,ho] at (4.950,-1.890) {};
-\node[font=\tiny, text=TextSoft] at (4.620,-2.300) {holdout, không dùng};
-\node[cell,tr] at (0.3,-2.75) {}; \node[font=\tiny, anchor=west] at (0.65,-2.75) {học};
-\node[cell,pr] at (1.7,-2.75) {}; \node[font=\tiny, anchor=west] at (2.05,-2.75) {dự báo, chấm};
+\node[cell,lg] at (0.250,-1.890) {}; \node[cell,lg] at (0.800,-1.890) {}; \node[cell,tr] at (1.350,-1.890) {}; \node[cell,tr] at (1.900,-1.890) {}; \node[cell,tr] at (2.450,-1.890) {}; \node[cell,tr] at (3.000,-1.890) {}; \node[cell,tr] at (3.550,-1.890) {}; \node[cell,pr] at (4.100,-1.890) {}; \node[cell,ho] at (4.650,-1.890) {}; \node[cell,ho] at (5.200,-1.890) {}; \node[cell,fc] at (5.750,-1.890) {};
+\node[cell,lg] at (0.25,-2.45) {}; \node[font=\tiny, anchor=west] at (0.57,-2.45) {chỉ làm đặc trưng trễ};
+\node[cell,tr] at (3.25,-2.45) {}; \node[font=\tiny, anchor=west] at (3.57,-2.45) {học};
+\node[cell,pr] at (0.25,-2.83) {}; \node[font=\tiny, anchor=west] at (0.57,-2.83) {dự báo, chấm};
+\node[cell,ho] at (3.25,-2.83) {}; \node[font=\tiny, anchor=west] at (3.57,-2.83) {holdout, không dùng};
+\node[cell,fc] at (0.25,-3.21) {}; \node[font=\tiny, anchor=west] at (0.57,-3.21) {năm dự báo phát hành};
 \end{tikzpicture}
 \end{column}
 \begin{column}{0.42\textwidth}
@@ -511,13 +513,13 @@ Có môn nhân hệ số & 608\\
 \vspace{0.15cm}
 \raggedright
 \begin{itemize}\small\setlength{\itemsep}{0.3em}
-  \item Mỗi hàng là một lần huấn luyện, chỉ học từ các năm \textbf{trước} năm được chấm. Mỗi ứng viên đi qua đủ 5 hàng.
-  \item Mỗi lần học: \textbf{5 seed}, lấy trung bình dự báo. Tham số cố định: 400 cây, \texttt{num\_leaves} 15, \texttt{learning\_rate} 0,03.
+  \item Mỗi lần học: \textbf{5 seed}, lấy trung bình dự báo.
+  \item Tham số cố định: 400 cây, \texttt{num\_leaves} 15, \texttt{learning\_rate} 0,03.
 \end{itemize}
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm (3/5): Tính mức lợi}
+\frametitle{Phương pháp kiểm nghiệm: B1 -- Gain}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
 {\footnotesize\textbf{Bảng dự báo} (\textit{minh họa} 4 trong 14.000 dòng)}\\[0.1cm]
@@ -536,8 +538,9 @@ W-2023 & T3 & 0,08 & 0,09 & 0,10\\
 \vspace{0.25cm}
 \small
 $\text{RMSE} = \sqrt{\text{trung bình}(\text{thật} - \text{dự báo})^2}$ trên mọi dòng.\\[0.1cm]
-$\text{mức lợi} = \text{RMSE}(\text{hiện tại}) - \text{RMSE}(\text{ứng viên})$.\\[0.1cm]
-Mức lợi $> 0$: ứng viên sai ít hơn trạng thái hiện tại.
+$\text{Gain} = \text{RMSE}(\text{hiện tại}) - \text{RMSE}(\text{ứng viên})$.\\[0.1cm]
+Gain $> 0$: ứng viên sai ít hơn trạng thái hiện tại.\\[0.1cm]
+{\scriptsize B2 tính cùng cách; B3 thay RMSE bằng log loss.}
 \end{column}
 \begin{column}{0.48\textwidth}
 \centering
@@ -553,13 +556,13 @@ Mức lợi $> 0$: ứng viên sai ít hơn trạng thái hiện tại.
 \end{tikzpicture}
 
 \vspace{0.2cm}
-{\footnotesize $f$ = \code{block\_population\_ratio}. Mức lợi \good{+0,0046}: đặc trưng tốt nhất trong 41 ứng viên của vòng 1. Ví dụ này dùng tiếp ở slide sau.}
+{\footnotesize $f$ = \code{block\_population\_ratio}. Gain \good{+0,0046}: đặc trưng tốt nhất trong 41 ứng viên của vòng 1. Ví dụ này dùng tiếp ở slide sau.}
 \end{column}
 \end{columns}
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm (4/5): Bootstrap theo trường và năm}
+\frametitle{Phương pháp kiểm nghiệm: B1 -- Bootstrap}
 \begin{columns}[T]
 \begin{column}{0.46\textwidth}
 {\footnotesize\textbf{Bốc lại trường và năm} (\textit{minh họa}, 4 trường)}\\[0.1cm]
@@ -582,7 +585,7 @@ Mức lợi $> 0$: ứng viên sai ít hơn trạng thái hiện tại.
 \centering
 {\footnotesize\textbf{CI 95\% của} \code{block\_population\_ratio} (vòng 1, thật)}\\[0.2cm]
 \begin{tikzpicture}
-\draw[->, TextSoft] (1.0,0) -- (6.0,0) node[right, font=\tiny] {mức lợi};
+\draw[->, TextSoft] (1.0,0) -- (6.0,0) node[right, font=\tiny] {Gain};
 \draw[BadRed, dashed, line width=0.8pt] (3.0,-0.15) -- (3.0,1.55) node[above, font=\tiny] {0};
 \draw[GoodGreen, line width=2pt] (3.12,1.1) -- (3.79,1.1); \fill[GoodGreen] (3.46,1.1) circle (2pt);
 \node[font=\tiny, anchor=west, text=GoodGreen] at (3.85,1.1) {chỉ theo trường (bản 5.4)};
@@ -601,49 +604,16 @@ trường $\times$ năm & [$-$0,0168; 0,0254] & \bad{dừng}\\
 \bottomrule
 \end{tabular}}
 
-{\tiny Mức lợi theo năm (bản 5.4): 2020 +0,034; 2022 $-$0,032.}
+{\tiny Gain theo năm (bản 5.4): 2020 +0,034; 2022 $-$0,032.}
 \end{column}
 \end{columns}
 
 \vspace{0.15cm}
 \raggedright
 \begin{itemize}\small\setlength{\itemsep}{0.25em}
-  \item \textbf{Theo trường}: các ngành cùng trường lên xuống cùng nhau. \textbf{Theo năm}: đặc trưng có thể giúp năm này, hại năm khác; năm dự báo luôn là năm mới. Không huấn luyện lại, chỉ tính lại mức lợi trên bảng dự báo.
+  \item \textbf{Theo trường}: các ngành cùng trường lên xuống cùng nhau. \textbf{Theo năm}: đặc trưng có thể giúp năm này, hại năm khác; năm dự báo luôn là năm mới. Không huấn luyện lại, chỉ tính lại Gain trên bảng dự báo.
   \item Cận dưới CI $\le 0$ $\Rightarrow$ không nhận; chỉ ứng viên qua được mới phải kiểm thêm 2 bộ seed.
 \end{itemize}
-\end{frame}
-
-\begin{frame}
-\frametitle{Phương pháp kiểm nghiệm (5/5): B1 -- Chọn tiến dần}
-\begin{columns}[T]
-\begin{column}{0.44\textwidth}
-\textbf{Thủ tục}
-\begin{enumerate}\small\setlength{\itemsep}{0.3em}
-  \item Bắt đầu từ lag-1, tập đặc trưng $S = \varnothing$.
-  \item Mỗi vòng, thử thêm \textbf{từng} ứng viên còn lại vào $S$, đo mức lợi so với $S$.
-  \item Ứng viên tốt nhất qua quy tắc thì $S \leftarrow S + f$, sang vòng sau; không qua thì \textbf{dừng}.
-\end{enumerate}
-\vspace{0.1cm}
-\textbf{Ứng viên khối}: đặc trưng tương quan mạnh ($|\rho_{\text{Spearman}}| > 0{,}9$) có thể chỉ có ích khi đi cùng nhau. Gom thành \textbf{3 nhóm}, mỗi nhóm thử như một ứng viên: 38 đơn lẻ + 3 nhóm = 41.
-\end{column}
-\begin{column}{0.54\textwidth}
-\textbf{Đường đi thật}\\[0.1cm]
-{\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{clr}
-\toprule
-Vòng & Tốt nhất & Mức lợi [CI 95\%]\\
-\midrule
-1 & \code{block\_population\_ratio} & 0,0046 [$-$0,0168; 0,0254]\\
-\bottomrule
-\end{tabular}}
-
-\vspace{0.1cm}
-{\footnotesize Vòng 1 không qua $\Rightarrow$ dừng, mô hình dùng \textbf{0} đặc trưng: dự báo điểm chính là lag-1.}
-
-\vspace{0.1cm}
-{\footnotesize Nhóm tốt nhất ở vòng 1 (9 đặc trưng lịch sử, mặt bằng trường): $-$0,0021 [$-$0,0140; 0,0117], không nhận.}
-\end{column}
-\end{columns}
 \end{frame}
 
 \begin{frame}
@@ -783,7 +753,7 @@ D01 & 2025 & 360.248 & 3,8\%\\
 \vspace{0.2cm}
 \justifying
 \begin{block}{Ứng viên mạnh nhất nằm ở đây, nhưng không ổn định theo năm}
-\small \code{block\_population\_ratio} là đặc trưng duy nhất có mức lợi dương ($+0{,}0046$), nhưng CI chứa 0 nên không được chọn. Nó gần như hằng trong một năm; cây quyết định chỉ trả về mức đã thấy, nên năm có mức mới (điểm gãy 2025) bị dự báo sai. \code{score\_prior} kém lag-1 nhiều nhất trong 38 đặc trưng ($-0{,}0317$).
+\small \code{block\_population\_ratio} là đặc trưng duy nhất có Gain dương ($+0{,}0046$), nhưng CI chứa 0 nên không được chọn. Nó gần như hằng trong một năm; cây quyết định chỉ trả về mức đã thấy, nên năm có mức mới (điểm gãy 2025) bị dự báo sai. \code{score\_prior} kém lag-1 nhiều nhất trong 38 đặc trưng ($-0{,}0317$).
 \end{block}
 \vfill
 {\tiny\color{TextSoft} Vòng 1: RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
@@ -875,7 +845,7 @@ D01 & 2025 & 360.248 & 3,8\%\\
 
 \vspace{0.1cm}
 \justifying
-{\small Cả 20 đặc trưng cấp trường, ngành có mức lợi âm, 2 kém chắc chắn; không đặc trưng nào được chọn.}
+{\small Cả 20 đặc trưng cấp trường, ngành có Gain âm, 2 kém chắc chắn; không đặc trưng nào được chọn.}
 \vfill
 {\tiny\color{TextSoft} Vòng 1: RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
 \end{frame}
@@ -964,7 +934,7 @@ Chuỗi bằng 0 toàn bộ & 19,1\%\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Kết quả tổng hợp: 38 đặc trưng}
+\frametitle{Phương pháp kiểm nghiệm: B1 -- Kết quả, dừng ở vòng 1}
 \centering
 \footnotesize
 \begin{tabular}{lrcc}
@@ -981,7 +951,7 @@ Google Trends & 4 & 0 & 0\\
 \textbf{Tổng} & \textbf{38} & \textbf{0} & \textbf{4}\\
 \bottomrule
 \end{tabular}\\[0.05cm]
-{\scriptsize Vòng 1 của B1; ``hơn'', ``kém'': CI 95\% (trường $\times$ năm) không chứa 0. Chỉ bốc theo trường thì là 1 và 37.}
+{\scriptsize Vòng 1 của B1; ``hơn'', ``kém'': CI 95\% (trường $\times$ năm) không chứa 0. Bản 5.4 chỉ bốc theo trường: 1 và 37 (số lịch sử).}
 
 \vspace{0.2cm}
 \justifying
@@ -1000,6 +970,9 @@ lag-1 + \code{block\_population\_ratio} & 0,1647\\
 \end{block}
 \end{column}
 \end{columns}
+
+\vspace{0.1cm}
+{\small Tốt nhất ở vòng 1 là \code{block\_population\_ratio}: $+0{,}0046$ [$-0{,}0168$; $0{,}0254$], CI chứa 0 $\Rightarrow$ \textbf{dừng}. Tập đặc trưng rỗng, dự báo điểm vẫn là lag-1; chuyển sang B2.}
 \end{frame}
 
 %=========================================================
@@ -1056,71 +1029,37 @@ top 16\% & $\Phi(-1) \approx 0{,}16$ & rủi ro cao\\
 
 \subsection{Kết quả thực nghiệm}
 \begin{frame}
-\frametitle{Sổ quyết định}
-\centering
-\footnotesize
-\begin{tabular}{llll}
-\toprule
-Bước & Ứng viên tốt nhất & Mức lợi [CI 95\%] & Kết quả\\
-\midrule
-B1 & \code{block\_population\_ratio} & 0,0046 [$-$0,0168; 0,0254] & \bad{dừng}\\
-B2 & (không có đặc trưng) & 0 & \bad{không nhận}\\
-B3 & logit / residual & 0,0643 [0,0269; 0,1256] & \good{nhận}\\
-\bottomrule
-\end{tabular}\\[0.05cm]
-{\scriptsize B1, B2: RMSE; B3: log loss so với phân phối của lag-1 (raw / interval). CI: bootstrap trường $\times$ năm.}
-
-\vspace{0.3cm}
-\raggedright
-\begin{itemize}\small
-  \item \textbf{Năm phát triển} 2019--2023: dùng cho mọi quyết định.
-  \item \textbf{Năm holdout} 2024--2025: chỉ đánh giá một lần, sau khi mọi quyết định đã xong.
-  \item \textbf{K-fold ngẫu nhiên lạc quan giả}: RMSE 0,1145 so với 0,1679 khi chia theo năm (lạc quan hơn 32\%), vì mô hình “thấy tương lai” của chính chương trình.
-\end{itemize}
-\end{frame}
-
-\begin{frame}
-\frametitle{B1 đặc trưng và B2 siêu tham số}
-\textbf{B1}: chọn tiến dần từ lag-1 trên 41 ứng viên (38 đặc trưng, 3 nhóm tương quan).
-
-\vspace{0.1cm}
-\centering
-\footnotesize
-\begin{tabular}{lll}
-\toprule
-Vòng & Mức lợi [CI 95\%] & RMSE\\
-\midrule
-khởi đầu: lag-1 & & 0,1693\\
-dừng: tốt nhất là \code{block\_population\_ratio} & 0,0046 [$-$0,0168; 0,0254] & 0,1647\\
-\bottomrule
-\end{tabular}
-
-\vspace{0.25cm}
-\justifying
+\frametitle{Phương pháp kiểm nghiệm: B2 -- Siêu tham số}
 \begin{columns}[T]
-\begin{column}{0.47\textwidth}
-\small
-\textbf{Tập phát hành}: rỗng, dự báo điểm là lag-1. Bản 5.4 chỉ bốc theo trường nên nhận \code{block\_population\_ratio}; holdout của nó kém lag-1 (0,1930 so với 0,1617).
-
-\vspace{0.1cm}
-\textbf{Ablation}: không có thay đổi nào được nhận ở B1, B2.
+\begin{column}{0.48\textwidth}
+\textbf{Thủ tục}
+\begin{enumerate}\small\setlength{\itemsep}{0.3em}
+  \item Đầu vào: tập đặc trưng do B1 chọn.
+  \item Mỗi cấu hình là một ứng viên: số lá $\{7, 15, 31\}$ $\times$ lá tối thiểu $\{20, 80\}$ $\times$ số cây $\{200, 400, 800\}$ = \textbf{18}.
+  \item Chấm như B1 (cửa sổ mở rộng, RMSE, bootstrap), so với cấu hình mặc định 15 / 40 / 400. Cấu hình tốt nhất qua quy tắc thì nhận.
+\end{enumerate}
 \end{column}
-\begin{column}{0.49\textwidth}
-\textbf{B2: lưới 18 cấu hình}
-
-\vspace{0.05cm}
-\small Số lá $\{7, 15, 31\}$ $\times$ lá tối thiểu $\{20, 80\}$ $\times$ số cây $\{200, 400, 800\}$. Không có đặc trưng thì mọi cấu hình cho cùng dự báo lag-1: mức lợi 0, \bad{không nhận}, giữ mặc định 15 / 40 / 400.
+\begin{column}{0.48\textwidth}
+\textbf{Kết quả}
+\begin{itemize}\small\setlength{\itemsep}{0.3em}
+  \item B1 chọn \textbf{0} đặc trưng, nên cây không có gì để chia: mọi cấu hình cho cùng dự báo lag-1. Gain 0, \bad{không nhận}, giữ mặc định.
+  \item \textbf{Ablation}: không có thay đổi nào được nhận ở B1, B2.
+  \item \textit{Lịch sử}: bản 5.4 chỉ bốc theo trường nên nhận \code{block\_population\_ratio}; holdout của nó kém lag-1 (0,1930 so với 0,1617).
+\end{itemize}
 \end{column}
 \end{columns}
 \end{frame}
 
 \begin{frame}
-\frametitle{Không gian phân phối và độ bao phủ khoảng 80\%}
+\frametitle{Phương pháp kiểm nghiệm: B3 -- Phân phối}
 \begin{columns}[T]
 \begin{column}{0.44\textwidth}
-\textbf{B3, năm phát triển} (log loss)
+{\scriptsize\textbf{Ứng viên} 2 $\times$ 2. Không gian: \code{raw} (phân vị gốc) hoặc \code{logit} ($g$). $\sigma$: \code{residual} (sai số năm trước, chung) hoặc \code{interval} (suy từ khoảng 80\%, riêng từng chương trình). Chấm bằng log loss, so với phân phối của lag-1.\par}
 
 \vspace{0.1cm}
+\textbf{Năm phát triển}
+
+\vspace{0.05cm}
 \footnotesize
 \setlength{\tabcolsep}{4pt}\begin{tabular}{lrrr}
 \toprule
@@ -1158,6 +1097,31 @@ Năm & Tập & Thô & Sau CQR & Độ rộng\\
 {\scriptsize Năm sốc (2020: đề dễ; 2025: điểm gãy CT2018) bao phủ 0,638, năm thường 2021--2024 0,825. Năm 2025: mức nới học từ 2024 âm ($-$0,106) nên khoảng hẹp lại. Nới theo tỷ lệ độ rộng nên không khoảng nào bị lật.}
 \end{column}
 \end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm: Phát hành -- Sổ quyết định}
+\centering
+\footnotesize
+\begin{tabular}{llll}
+\toprule
+Bước & Ứng viên tốt nhất & Gain [CI 95\%] & Kết quả\\
+\midrule
+B1 & \code{block\_population\_ratio} & 0,0046 [$-$0,0168; 0,0254] & \bad{dừng}\\
+B2 & (không có đặc trưng) & 0 & \bad{không nhận}\\
+B3 & logit / residual & 0,0643 [0,0269; 0,1256] & \good{nhận}\\
+\bottomrule
+\end{tabular}\\[0.05cm]
+{\scriptsize B1, B2: RMSE; B3: log loss so với phân phối của lag-1 (raw / interval). CI: bootstrap trường $\times$ năm.}
+
+\vspace{0.3cm}
+\raggedright
+\begin{itemize}\small
+  \item \textbf{Bản phát hành}: lag-1 (0 đặc trưng) + siêu tham số mặc định + phân phối \textbf{logit / residual}.
+  \item \textbf{Năm phát triển} 2019--2023: dùng cho mọi quyết định.
+  \item \textbf{Năm holdout} 2024--2025: chỉ đánh giá một lần, sau khi mọi quyết định đã xong.
+  \item \textbf{K-fold ngẫu nhiên lạc quan giả}: RMSE 0,1145 so với 0,1679 khi chia theo năm (lạc quan hơn 32\%), vì mô hình “thấy tương lai” của chính chương trình.
+\end{itemize}
 \end{frame}
 
 \begin{frame}

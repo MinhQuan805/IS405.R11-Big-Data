@@ -43,8 +43,11 @@ khi đã xem kết quả holdout sẽ làm mất tính độc lập của đánh
 ## 4. Notebook
 Chạy sau `python -m admission_core clean`. Hai notebook đọc các bảng Silver và dùng bản tham chiếu
 `scripts-processing/notebooks/prototype.py` (pandas/duckdb, cùng định nghĩa với Modeler):
-- `feature-analysis.ipynb` → `reports/feature_analysis.json` (kiểm nghiệm từng đặc trưng, khoảng 6 phút);
-- `model-training.ipynb` → `reports/model_training.json` (hiệu chỉnh mô hình, đọc kết quả của notebook trên).
+- `feature-analysis.ipynb` → `reports/feature_analysis.json` (kiểm nghiệm từng đặc trưng; lần chạy gần nhất khoảng 82 giây);
+- `model-training.ipynb` → `reports/model_training.json` (hiệu chỉnh mô hình, đọc kết quả của notebook trên; lần chạy gần
+  nhất khoảng 148 giây).
+
+Thời gian lấy từ `metadata.execution` của các ô trong notebook (từ ô đầu đến ô cuối).
 
 Nội dung hai notebook được sinh từ `scripts-processing/notebooks/builders/` (sửa ở đó rồi sinh lại, không sửa tay notebook):
 

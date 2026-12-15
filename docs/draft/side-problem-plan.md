@@ -65,7 +65,7 @@ cho 0,64 nhưng hứa sai với thí sinh ở biên tầng nên bị loại. Hol
 
 ## 2. MAE và RMSE cho kết luận ngược nhau (#12)
 
-**Thực trạng** (bản 5.1, `reports/out_of_time_predictions.parquet`; mô hình LightGBM {`prog_prior`}, logit/residual; gain =
+**Thực trạng** (bản 5.1, số lịch sử: tính từ `reports/out_of_time_predictions.parquet` của bản 5.1, tệp này nay đã được sinh lại theo bản phát hành lag-1; mô hình LightGBM {`prog_prior`}, logit/residual; gain =
 sai số lag-1 − sai số mô hình, CI 95% bootstrap theo trường 500 lần; trung vị là $g^{-1}(\widehat{\text{quantile}}_{0.5})$).
 
 | Tập | n | RMSE lag-1 | RMSE $\mu$ | MAE lag-1 | MAE $\mu$ | MAE trung vị | MAE gain của $\mu$ [CI 95%] | MAE gain của trung vị [CI 95%] |
@@ -363,16 +363,16 @@ cộng sự (2026, Scientific Reports) cho thấy đặc trưng tương quan che
 4. **Độ bất định có cả huấn luyện lại**: với vòng cuối của chọn tiến dần (gain sát 0), lặp lại với các bộ seed khác và chỉ nhận
    khi cận dưới CI dương ở mọi lần lặp.
 
-**Chi phí.** Mỗi vòng của đề xuất 1 cần 38 mô hình × 5 năm × 5 seed. Lần kiểm nghiệm hiện tại chạy 1.925 lần huấn luyện trong
-779 giây (đặc tả 5.5), nên mỗi vòng khoảng 6–7 phút.
+**Chi phí.** Mỗi vòng của đề xuất 1 cần 38 mô hình × 5 năm × 5 seed. Lần kiểm nghiệm của bản 5.2 chạy 1.925 lần huấn luyện trong
+779 giây (số lịch sử, không còn trong `reports/`), nên mỗi vòng khoảng 6–7 phút.
 
 **Kiểm chứng.** Chạy trên năm phát triển, không chạm holdout. So tập chọn được và RMSE với tập của bản 5.2 {`prog_prior`,
 `cutoff_floor_lag1`}. Nếu khác, ghi quyết định mới ở mục 9.1, chạy lại `model-training.ipynb` và đồng bộ đặc tả, báo cáo, slide.
 
 **Kết quả cài đặt (bản 5.3, D20).** Cả bốn đề xuất đã cài đặt (`ConstantChange`, `forward_feature_selection`,
-`model.selection_check_seeds`, `group_drop` trong `feature-analysis.ipynb`). *Minh chứng:*
-[model_training.json](../../reports/model_training.json) (`selection_steps`), [feature_analysis.json](../../reports/feature_analysis.json)
-(`group_drop`), [evaluation.json](../../reports/evaluation.json).
+`model.selection_check_seeds`, `group_drop` trong `feature-analysis.ipynb`; các tên này đã bỏ ở bản 5.4). Số dưới đây là
+**số lịch sử**: `reports/` hiện tại đã được sinh lại theo bản 5.5. Holdout của bản 5.3 kiểm lại được từ bản phát hành
+`20261215-002537-d2148d` (`metadata.json`, `holdout_summary`).
 - Tập chọn được **khác** tập của bản 5.2: {`block_population_ratio`}, đặc trưng mà bộ lọc cũ đã loại. Trên năm phát triển:
   0,1647, hơn mô hình rỗng 0,0104 [0,0064; 0,0142] và hơn lag-1 0,0046 [0,0012; 0,0079]; hai bộ seed kiểm tra cho cùng kết quả.
   Vậy bộ lọc cũ **có** loại nhầm (#23 được xác nhận).

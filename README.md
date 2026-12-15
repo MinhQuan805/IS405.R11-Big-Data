@@ -11,7 +11,7 @@ Hệ thống gồm ba module dữ liệu: **Fetcher** (thu thập, `data-raw/`),
 và **Modeler** (Spark cho phổ điểm, nhãn, đặc trưng ở `lakehouse/gold/`; LightGBM cho huấn luyện, đánh giá, phát hành).
 Sau đó là BE (API) và FE (web).
 
-## Kết quả chính (bản 5.4, holdout 2024–2025, n = 6.954 chương trình-năm trong phạm vi mô hình)
+## Kết quả chính (bản 5.5, holdout 2024–2025, n = 6.954 chương trình-năm trong phạm vi mô hình)
 
 Tại thời điểm dự báo chỉ dùng điểm chuẩn các năm trước, phổ điểm năm nay (hoặc gần nhất) và Google Trends; không dùng dữ liệu
 đề án năm nay. Chỉ dự báo chương trình có điểm chuẩn năm trước và ít nhất 2 năm lịch sử. Mô hình học phần thay đổi so với
@@ -23,7 +23,7 @@ lag-1 (điểm chuẩn năm trước tính theo phân vị).
 | MAE của $\text{cutoff\_rank}$ | 0,0972 | 0,0972 |
 | Brier của xác suất | **0,0742** | 0,0778 |
 | Log loss của xác suất | **0,261** | 0,348 |
-| ECE của xác suất | **0,033** | 0,051 |
+| ECE của xác suất | **0,033** | 0,050 |
 | Độ bao phủ khoảng 80% | 0,699 | **0,754** |
 
 - **Một quy tắc cho mọi quyết định** (đặc tả D21): xuất phát từ lag-1; đặc trưng, siêu tham số và phân phối chỉ được đổi khi

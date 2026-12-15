@@ -111,7 +111,10 @@
     "labelled_programs_per_school_year_median": 10.0,
     "labelled_programs_per_school_year_max": 99,
     "labelled_program_years": 22376,
-    "labelled_program_years_score_year_le_2023": 15422
+    "labelled_program_years_score_year_le_2023": 15422,
+    "programs_single_cutoff_row": 36434,
+    "programs_multi_cutoff_rows": 2385,
+    "programs_multi_cutoff_rows_max": 31
   },
   "mục 4.3 (Danh mục)": {
     "majors_rows": 506,

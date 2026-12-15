@@ -69,6 +69,12 @@ def cutoff_checks() -> dict:
     # 2025 is the last labelled year; persistence/PACF are in feature_analysis.json
     out["labelled_program_years"] = int(len(lab))
     out["labelled_program_years_score_year_le_2023"] = int((lab.score_year <= 2023).sum())
+    # Số dòng điểm chuẩn của mỗi chương trình-năm có nhãn (2016–2025), đặc tả mục 8.1 và #9.
+    rows = pd.read_parquet(GOLD / "programs", columns=["cutoff_rows"]).cutoff_rows
+    multi = rows[rows >= 2]
+    out["programs_single_cutoff_row"] = int((rows == 1).sum())
+    out["programs_multi_cutoff_rows"] = int(len(multi))
+    out["programs_multi_cutoff_rows_max"] = int(multi.max())
     return out
 
 

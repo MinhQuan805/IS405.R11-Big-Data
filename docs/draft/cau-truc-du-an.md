@@ -57,6 +57,8 @@ IS405.R11-Big-Data/
 │   └── releases/<version>/      bản phát hành bất biến (mô hình .txt, forecast, backtest, phổ điểm, Trends, manifest)
 │
 ├── frontend/                    giao diện Next.js (mục 5)
+├── video/                       video Remotion (React) giải thích đồ án; README riêng
+├── .tours/                      CodeTour cho người mới (xem mục 7)
 └── docs/                        tài liệu (mục 6)
 ```
 
@@ -174,7 +176,8 @@ Giao diện không chứa dữ liệu tĩnh. Mọi số liệu đến từ API (
 ## 7. Tệp chưa đồng bộ
 
 - `scripts-fetching/unit-scripts/get_topics.py` (Fetcher) còn đọc `data-cleaned/`, đầu ra của các script làm sạch pandas
-  đã xóa. Các tệp đó vẫn còn trên đĩa; nên chuyển script sang đọc `lakehouse/silver/` khi thiết kế lại Fetcher.
+  đã xóa. Thư mục `data-cleaned/` cũng không còn, nên script này không chạy được; cần chuyển sang đọc `lakehouse/silver/`
+  khi thiết kế lại Fetcher.
 - `.tours/new-joiner-get-trends.tour` mô tả mỗi lần gọi Google Trends chỉ một truy vấn, trong khi `get_trends.py` gọi theo lô
   5 truy vấn.
 - `docs/decuong-KLTN.md` mô tả kiến trúc nhiều công nghệ (Pandas, DuckDB, Airflow) và lọc đặc trưng bằng ANOVA. Hệ thống hiện

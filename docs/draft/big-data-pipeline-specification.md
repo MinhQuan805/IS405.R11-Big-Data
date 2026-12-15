@@ -8,13 +8,13 @@ Tài liệu này mô tả cách các quy tắc đó được cài đặt.
   thí sinh–tổ hợp), điểm chuẩn, Google Trends và bảng đặc trưng. Không có lớp trừu tượng hay backend thay thế.
 - **Ba module dữ liệu theo trách nhiệm:** Fetcher (thu thập, ngoài Spark) → Cleaner (tính hợp lệ, `lakehouse/silver/`) →
   Modeler (phạm vi bài toán, nhãn, đặc trưng ở `lakehouse/gold/`; huấn luyện và phát hành).
-- **Huấn luyện trên driver.** Bảng Gold khoảng 42 nghìn dòng nên LightGBM chạy trên pandas sau khi Spark ghi Parquet. Spark
+- **Huấn luyện trên driver.** Bảng đặc trưng Gold `program_features` có 26.675 dòng (`modeler_audit.json`, `gold_by_year`) nên LightGBM chạy trên pandas sau khi Spark ghi Parquet. Spark
   MLlib không có hàm mất mát phân vị.
 - **Phục vụ không phụ thuộc Spark.** Dự báo năm dự báo được tính sẵn lúc phát hành; API chỉ tra phổ điểm và áp công thức xác
   suất.
 - **Bản tham chiếu.** Bảng Gold trùng từng bit (sau khi làm tròn 10 chữ số thập phân) với
-  [prototype.py](../scripts-processing/notebooks/prototype.py), bản pandas/duckdb dùng cho hai notebook.
-- **Cấu hình duy nhất:** [config/pipeline.yaml](../config/pipeline.yaml).
+  [prototype.py](../../scripts-processing/notebooks/prototype.py), bản pandas/duckdb dùng cho hai notebook.
+- **Cấu hình duy nhất:** [config/pipeline.yaml](../../config/pipeline.yaml).
 
 ## 2. Luồng dữ liệu
 
@@ -75,8 +75,8 @@ làm tròn 9 chữ số thập phân, để trung bình điểm chuẩn như `24
 - Cuối cùng mọi cột số thực được làm tròn 10 chữ số thập phân: thứ tự cộng của Spark khác pandas (lệch ~1e-15), và lệch
   đó đủ làm đổi ngưỡng chia của LightGBM.
 
-Kết quả ghi `reports/modeler_audit.json`. Thời gian tham khảo (`local[4]`): Cleaner khoảng 76 giây, Modeler dữ liệu khoảng
-75–110 giây.
+Kết quả ghi `reports/modeler_audit.json`. Thời gian của lần chạy gần nhất (`local[4]`): Cleaner 70,9 giây (`clean_audit.json`, `seconds`), Modeler dữ liệu
+61,0 giây (`modeler_audit.json`, `seconds`), huấn luyện và phát hành 323,6 giây (`evaluation.json`, `seconds`).
 
 ## 5. Modeler: huấn luyện (`python -m admission_core train`)
 0. Gold sắp theo `(school_id, score_code, score_year)`; mỗi mô hình là `SeedEnsemble` của `model.seeds`, học phần thay đổi

@@ -202,246 +202,124 @@ $$\rho_{\text{Spearman}} = \text{tương quan hạng}(\text{feature}, \text{cuto
 - **Thấp** (<0,2): Hầu như không liên quan
 - **Âm** (-0,8): Đảo chiều - khi feature tăng, nhãn giảm
 
-**Ví dụ**:
-| Feature | Spearman | Giải thích |
+**Ví dụ** (số thật, năm phát triển; *minh chứng:* `reports/feature_analysis.json`, `features`):
+| Feature | Spearman với nhãn | Giải thích |
 |---------|----------|-----------|
-| `score_prior` | 0,884 | Rất mạnh ✓ |
-| `prog_prior` | 0,822 | Mạnh ✓ |
-| `score_density_at_prior` | -0,134 | Yếu, âm |
-| `weighted_subject` | — | Không có biến thiên |
+| `score_prior` | 0,890 | Rất mạnh |
+| `prog_prior` | 0,881 | Rất mạnh (quán tính năm trước) |
+| `cutoff_lag1` | −0,824 | Mạnh, âm: điểm thô năm trước cao thì phân vị (top %) nhỏ |
+| `score_density_at_prior` | −0,199 | Yếu, âm |
 
 ---
 
 ### 5.1b Spearman với phần dư
 
-**Định nghĩa**: Tương quan giữa đặc trưng và **phần sai số chưa giải thích**
+**Định nghĩa**: Tương quan giữa đặc trưng và **phần lag-1 chưa giải thích**
 
 $$\text{phần dư} = \text{cutoff\_rank} - \text{prog\_prior}$$
 
 $$\rho_{\text{Spearman}} = \text{tương quan hạng}(\text{feature}, \text{phần dư})$$
 
-**Ý nghĩa**: Feature này có thể giải thích **phần lỗi** mà quán tính chưa bắt được không?
+Phần dư chính là mục tiêu mà mô hình học ($\hat f$, D19). Spearman với phần dư cho biết đặc trưng có liên quan tới phần thay
+đổi so với năm trước hay không.
 
-**Giải thích**:
-- **Cao** (0,2+): Feature này **có thể thêm thông tin** vào nền quán tính
-- **Thấp** (<0,1): Feature này không giải thích phần dư → thông tin đã có ở prog_prior rồi
+**So sánh với Spearman với nhãn** (số thật; cột cuối là Gain vòng 1 của bước chọn đặc trưng, mục 6.3 dưới đây):
 
-**So sánh với Spearman với nhãn**:
-
-| Feature | Spearman nhãn | Spearman phần dư | Kết luận |
+| Feature | Spearman nhãn | Spearman phần dư | Gain vòng 1 [CI 95%] |
 |---------|---------------|------------------|----------|
-| `score_prior` | 0,884 | 0,035 | Tương quan nhãn cao nhưng phần dư thấp → quán tính `prog_prior` đã bắt được phần lớn rồi |
-| `score_prior_delta` | 0,105 | 0,333 | Tương quan nhãn thấp nhưng phần dư cao → **có ích giải thích lỗi!** |
-| `block_population_ratio` | -0,117 | -0,234 | Phần dư cao → **có tiềm năng** |
+| `score_prior` | 0,890 | 0,035 | −0,0317 [−0,0612; −0,0016] |
+| `score_prior_delta` | 0,107 | 0,319 | −0,0064 [−0,0281; 0,0174] |
+| `block_population_ratio` | −0,045 | −0,358 | +0,0046 [−0,0168; 0,0254] |
+
+*Minh chứng:* `reports/feature_analysis.json` (`features`); `reports/evaluation.json` (`feature_selection.steps[1].candidates`).
 
 ---
 
-### 5.1c Ứng dụng: Chọn đặc trưng
+### 5.1c Spearman chỉ dùng để mô tả, không dùng để chọn
 
-**Quy trình**:
-1. **Spearman với nhãn** → feature có liên quan với nhãn không?
-2. **Spearman với phần dư** → feature có giải thích được lỗi không?
+Bảng trên cho thấy tương quan không quyết định đặc trưng có ích hay không: `score_prior_delta` có Spearman với phần dư 0,319
+nhưng Gain vòng 1 âm; `score_prior` tương quan với nhãn mạnh nhất nhưng kém lag-1 chắc chắn. Lý do: tương quan đo quan hệ
+**đơn điệu** trên toàn bộ dữ liệu, còn Gain đo sai số **ngoài mẫu theo năm** khi mô hình phải dự báo một năm chưa thấy.
 
-**Kịch bản 1**: Feature A có Spearman nhãn = 0,8, Spearman phần dư = 0,05
-```
-→ Tương quan nhãn cao, nhưng phần dư thấp
-→ Thông tin của A đã có trong baseline
-→ Thêm A sẽ ít ích hoặc gây trùng lặp
-```
-
-**Kịch bản 2**: Feature B có Spearman nhãn = 0,3, Spearman phần dư = 0,25
-```
-→ Tương quan nhãn thấp, nhưng phần dư cao
-→ B không liên quan trực tiếp nhãn, nhưng bắt được lỗi
-→ B có thể thêm thông tin độc lập vào model
-→ **Thêm B vào sẽ có ích!**
-```
-
----
-
-### 5.1d Ví dụ từ thực tế
-
-Từ bảng kiểm nghiệm đặc trưng mục 5.1:
-
-**`score_prior_delta`**:
-- Spearman nhãn: 0,105 (yếu)
-- Spearman phần dư: 0,333 ⭐ (cao)
-- **Kết luận**: "đóng góp riêng" ✓
-- **Giải thích**: Mặc dù liên quan nhãn không trực tiếp, nhưng lại bắt được lỗi mà `prog_prior` bỏ sót → thêm vào model giúp giảm RMSE
-
-**`score_density_at_prior`**:
-- Spearman nhãn: -0,134 (âm, yếu)
-- Spearman phần dư: -0,005 (rất thấp)
-- **Kết luận**: "đóng góp riêng" ✓
-- **Giải thích**: Không tương quan riêng lẻ, nhưng có **tương tác** với các feature khác → chỉ thấy ích khi kết hợp trong model cây
+Vì vậy từ bản 5.4 (D21), Spearman chỉ dùng để mô tả đặc trưng. Quyết định nhận hay không dựa trên Gain và CI 95% (mục 5.1e,
+6.3). Các nhãn cũ ("đóng góp riêng", "gây hại", "có tín hiệu, trùng lặp", "không đo được tác dụng") đã bỏ.
 
 ---
 
 ### 5.1e Khoảng tin cậy (Confidence Interval - CI)
 
-**Định nghĩa**: Khoảng giá trị mà ta **tin chắc** (với mức tin cậy nào đó) rằng tham số thực sự nằm trong đó.
+**Định nghĩa**: Khoảng ước lượng cho một tham số chưa biết (ở đây là Gain thật), kèm mức tin cậy.
 
-**Ký hiệu**: `CI 95%` hoặc `95% CI` hoặc `[cận dưới; cận trên]`
+**Ký hiệu**: `CI 95%` hoặc `[cận dưới; cận trên]`
 
-**Ví dụ**:
-$$\text{gain} = 0,0063 \quad \text{CI 95\%}: [0,0047; 0,0079]$$
+**Ví dụ thật**: `block_population_ratio` ở vòng 1 có Gain $= 0{,}0046$, CI 95% $= [-0{,}0168;\ 0{,}0254]$.
 
-**Giải thích**: "Nếu lặp lại thí nghiệm 100 lần, 95 lần **true gain** sẽ nằm trong khoảng [0,0047; 0,0079]"
-
----
-
-### 5.1e' True gain là gì, và CI ước lượng nó như thế nào?
-
-**Observed gain** (giá trị tính toán từ dữ liệu hiện tại):
-$$\text{gain}_{\text{observed}} = \text{RMSE}(\text{nền}) - \text{RMSE}(\text{nền} + \text{feature}) = 0,0063$$
-
-**True gain** (tham số của phân phối tổng quát):
-$$\text{gain}_{\text{true}} = \text{tham số (parameter) của quần thể mà dữ liệu được lấy từ đó}$$
-
-**Khác biệt quan trọng**:
-- **KHÔNG PHẢI**: "nếu ta có vô số dữ liệu" (điều này không thể kiểm chứng)
-- **MÀ LÀ**: "nếu ta chạy bootstrap 500 lần lấy mẫu lại từ dữ liệu hiện tại"
-
-**Ví dụ cụ thể**:
-
-Dữ liệu hiện tại: 36,383 chương trình-năm (2016–2025)
-
-**Bootstrap quy trình**:
-```
-Lần 1: Lấy mẫu ngẫu nhiên 36,383 chương trình-năm (có thay thế)
-       → Tính RMSE nền, RMSE nền+feature
-       → Tính gain_1 = 0,0062
-
-Lần 2: Lấy mẫu ngẫu nhiên 36,383 chương trình-năm (có thay thế)
-       → Tính gain_2 = 0,0065
-
-Lần 3: Lấy mẫu ngẫu nhiên 36,383 chương trình-năm (có thay thế)
-       → Tính gain_3 = 0,0061
-
-...
-
-Lần 500: Lấy mẫu ngẫu nhiên 36,383 chương trình-năm (có thay thế)
-         → Tính gain_500 = 0,0064
-
-Kết quả 500 giá trị: [0,0062; 0,0065; 0,0061; ...; 0,0064]
-Lấy phân vị 2.5% và 97.5%:
-  → CI 95% = [0,0047; 0,0079]
-```
-
-**Ý nghĩa CI**:
-- Những mẫu "giống như" dữ liệu hiện tại (cùng phân phối)
-- Nếu chạy 100 lần CI như vậy
-- **95 lần** CI chứa true_gain
-- **5 lần** CI bỏ sót true_gain
-
-**Vì sao bootstrap hoạt động?**
-- Lấy mẫu lại từ dữ liệu hiện tại → mô phỏng "dữ liệu tương tự từ cùng quần thể"
-- Giống như: nếu ta chạy lại thí nghiệm với dữ liệu tuyển sinh của các năm khác (nhưng chưa xảy ra)
-- Bootstrap ước lượng **độ phân tán** của true_gain quanh observed_gain
-- Từ đó xây dựng CI
+**Cách hiểu đúng**: Nếu lặp lại toàn bộ quy trình (lấy dữ liệu mới, tính CI) nhiều lần, khoảng 95% số khoảng tạo ra sẽ chứa
+Gain thật. Gain thật là một số cố định; cái thay đổi giữa các lần là khoảng. Không nói "Gain thật nằm trong khoảng này với xác
+suất 95%".
 
 ---
 
-### 5.1f Tại sao CI chứa 0 là "yếu"?
+### 5.1e' Gain quan sát, Gain thật và bootstrap
 
-**Nếu CI KHÔNG chứa 0** (toàn bộ > 0 hoặc toàn bộ < 0):
+**Gain quan sát** (tính từ dữ liệu đang có, 14.000 dự báo ngoài mẫu của năm phát triển):
+$$\text{gain}_{\text{quan sát}} = \text{RMSE}(S) - \text{RMSE}(S + f)$$
+
+**Gain thật**: Gain nếu áp dụng mô hình cho mọi trường và mọi năm có thể gặp, kể cả năm tương lai. Không tính trực tiếp được.
+
+**Bootstrap ước lượng độ dao động** của Gain quan sát khi đổi bộ trường và bộ năm (quy trình ở mục 5.2):
 ```
-Ví dụ: Gain = 0,0063, CI 95% = [0,0047; 0,0079]
-       ↑ Mọi giá trị trong CI đều dương (> 0)
-
-→ Chắc chắn: Feature có ích, sai số GIẢM
-→ Độ tin cậy: 95%
-→ Kết luận mạnh: "đóng góp riêng" ✓
+Lần 1:   bốc lại có hoàn lại các trường (ví dụ T1, T1, T3, T4, …) và, độc lập, các năm (ví dụ 2020, 2020, 2021, 2023, 2023)
+         → trọng số mỗi dòng = số lần trường được bốc × số lần năm được bốc
+         → tính lại Gain trên bảng dự báo có sẵn (không huấn luyện lại) → gain_1
+Lần 2:   … → gain_2
+…
+Lần 500: … → gain_500
+CI 95% = [phân vị 2,5%; phân vị 97,5%] của 500 giá trị
 ```
-
-**Nếu CI CHỨA 0** (vượt qua mốc 0):
-```
-Ví dụ: Gain = 0,0025, CI 95% = [-0,0010; 0,0064]
-       ↑ Khoảng này bao gồm giá trị âm, 0, và dương
-
-→ Không chắc: Feature có ích hay hại?
-  - Có thể gain dương (giảm sai số)
-  - Có thể gain âm (tăng sai số)
-  - Có thể không có hiệu quả (= 0)
-
-→ Độ tin cậy: Chỉ 95% rằng true gain nằm trong [−0,0010; 0,0064]
-  nhưng có thể là giá trị âm (hại feature)!
-
-→ Kết luận yếu: "có tín hiệu, trùng lặp" hoặc "không đo được tác dụng" ⚠️
-```
+Với `block_population_ratio`: CI 95% $= [-0{,}0168;\ 0{,}0254]$.
 
 ---
 
-### 5.1g Các trường hợp gain < 0, = 0, > 0
+### 5.1f Tại sao CI chứa 0 thì không nhận?
 
-**Gain = RMSE(A) - RMSE(B)** (tổng thể) hay **RMSE(nền) - RMSE(nền + feature)**
+**Cận dưới > 0**: ngay cả ở các kịch bản xấu (2,5% thấp nhất), Gain vẫn dương → ứng viên hơn trạng thái hiện tại một cách
+chắc chắn → **nhận** (còn phải đạt điều kiện này với 2 bộ seed khác).
 
-#### Trường hợp 1: Gain > 0 ✓
+**CI chứa 0**: có kịch bản ứng viên tốt hơn, có kịch bản kém hơn → chưa đủ chứng cứ → **không nhận**. Ví dụ thật:
+`block_population_ratio` [−0,0168; 0,0254]. Gain theo năm (bản 5.4, số lịch sử): 2020 +0,0336, 2022 −0,0317.
 
-```
-Ví dụ: Gain = 0,0063 (dương)
+**Cận trên < 0**: ứng viên kém chắc chắn. Ví dụ thật: `prog_prior` −0,0141 [−0,0273; −0,0028].
 
-Ý nghĩa:
-  RMSE(nền) > RMSE(nền + feature)
-  → Thêm feature → sai số GIẢM
-  → Feature GIÚP model tốt hơn
-  
-Hồi quy: "đóng góp riêng"
-```
+---
 
-#### Trường hợp 2: Gain = 0 (gần 0)
+### 5.1g Các trường hợp Gain < 0, ≈ 0, > 0
 
-```
-Ví dụ: Gain = 0,0001 (rất nhỏ)
+**Gain = RMSE(S) − RMSE(S + f)**: $S$ là tập đặc trưng hiện tại (vòng 1: $S = \varnothing$, dự báo là lag-1).
 
-Ý nghĩa:
-  RMSE(nền) ≈ RMSE(nền + feature)
-  → Thêm feature → sai số HẦU NHƯ KHÔNG ĐỔI
-  → Feature không đóng góp
-  
-Hồi quy: "không đo được tác dụng"
-```
+| Gain | Ý nghĩa |
+|------|---------|
+| > 0 | Thêm $f$ làm sai số giảm |
+| ≈ 0 | Thêm $f$ hầu như không đổi sai số |
+| < 0 | Thêm $f$ làm sai số tăng (cây học theo nhiễu của $f$) |
 
-#### Trường hợp 3: Gain < 0 ✗
-
-```
-Ví dụ: Gain = -0,0040 (âm)
-
-Ý nghĩa:
-  RMSE(nền) < RMSE(nền + feature)
-  → Thêm feature → sai số TĂNG
-  → Feature GÂY HẠI model
-  
-Hồi quy: "gây hại"
-```
-
-**Ví dụ thực tế**:
+**Ví dụ thật** (vòng 1; *minh chứng:* `reports/evaluation.json`, `feature_selection.steps[1].candidates`):
 
 | Đặc trưng | Gain | CI 95% | Diễn giải |
 |-----------|------|--------|----------|
-| `score_prior` | +0,0128 | [+0,0091; +0,0164] | Toàn bộ dương → **giảm sai số CHẮC CHẮN** ✓ |
-| `prog_change_lag12` | +0,0007 | [-0,0008; +0,0022] | Chứa 0 → **không chắc, có thể hại** ⚠️ |
-| `school_max_lag1` | -0,0086 | [-0,0125; -0,0039] | Toàn bộ âm → **tăng sai số CHẮC CHẮN** ✗ |
-| `weighted_subject` | 0,0000 | [0,0000; 0,0000] | Hằng bằng 0 → **không có biến thiên** |
+| `block_population_ratio` | +0,0046 | [−0,0168; 0,0254] | Gain dương lớn nhất trong 41 ứng viên, nhưng CI chứa 0 → không nhận |
+| `prog_change_lag12` | −0,0102 | [−0,0320; 0,0111] | CI chứa 0 → không nhận |
+| `school_max_lag1` | −0,0149 | [−0,0311; −0,0003] | Cận trên < 0 → kém lag-1 chắc chắn |
+| `score_prior` | −0,0317 | [−0,0612; −0,0016] | Kém lag-1 nhiều nhất |
 
 ---
 
 ### 5.1h Khoảng "sát ngưỡng"
 
-**Khái niệm**: CI rất gần mốc 0, tuy có ý nghĩa nhưng lợi ích không rõ ràng
+**Khái niệm**: Một đầu của CI rất gần 0. Kết luận có thể đổi khi dữ liệu đổi rất ít (#2 ở đặc tả mục 9.2).
 
-```
-Ví dụ: RMSE_loại - RMSE_giữ = -0,00121
-       CI 95% = [-0,00303; -0,00003]
-       
-Giải thích:
-  ✓ Toàn bộ CI âm → loại tốt hơn (có ý nghĩa)
-  ⚠️ Cận trên = -0,00003 ≈ 0 → rất sát ngưỡng
-     Nếu chạy lại, có thể xuyên qua 0 (mất ý nghĩa)
-  
-→ Kết luận: "Có ý nghĩa nhưng sát ngưỡng"
-  Cần bằng chứng bổ sung (ví dụ: chạy 4 lần thêm)
-```
+Ví dụ thật: `school_max_lag1` có CI $[-0{,}0311;\ -0{,}0003]$. Cận trên chỉ cách 0 là 0,0003, nên "kém lag-1 chắc chắn" là kết
+luận sát ngưỡng. Vì vậy quy tắc nhận yêu cầu thêm 2 bộ seed khác: ứng viên phải qua điều kiện ở cả ba lần huấn luyện.
 
 ---
 
@@ -482,7 +360,8 @@ Giải thích:
 
 **Ứng dụng**: Phát hiện bậc (lag) quan trọng trong chuỗi
 
-**Ví dụ**: PACF bậc 1 = 0,871 → phụ thuộc mạnh vào năm trước
+**Ví dụ thật**: PACF bậc 1 = 0,878 (bậc 2: 0,111; bậc 3: 0,116) → phụ thuộc mạnh vào năm trước *(minh chứng:
+`reports/feature_analysis.json`, `pacf`)*
 
 ---
 
@@ -506,17 +385,13 @@ $$\text{MAE} = \frac{1}{n} \sum_{i=1}^{n} |\text{thực tế}_i - \text{dự bá
 
 ---
 
-### 6.3 Gain (Lợi ích của đặc trưng)
+### 6.3 Gain (Lợi ích của ứng viên)
 
-**Thêm một**:
-$$\text{gain}_{\text{add}} = \text{RMSE}(\text{nền}) - \text{RMSE}(\text{nền} + \text{feature})$$
+$$\text{Gain} = \text{RMSE}(S) - \text{RMSE}(S + f)$$
 
-**Giải thích**: Giảm sai số bao nhiêu khi thêm feature?
-
-**Bỏ một**:
-$$\text{gain}_{\text{remove}} = \text{RMSE}(\text{toàn bộ} - \text{feature}) - \text{RMSE}(\text{toàn bộ})$$
-
-**Giải thích**: Tăng sai số bao nhiêu khi bỏ feature?
+Tính trên 14.000 dự báo ngoài mẫu của năm phát triển 2019–2023 (cửa sổ mở rộng). $S$ là trạng thái hiện tại, $f$ là ứng viên.
+Bước siêu tham số dùng cùng công thức; bước phân phối thay RMSE bằng log loss. Các phép đo *thêm một* (so với nền cố định) và
+*bỏ một* (so với mô hình đủ) của bản 5.3 trở về trước đã bỏ ở bản 5.4 (D21).
 
 ---
 

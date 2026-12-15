@@ -1,8 +1,8 @@
-# Hợp đồng dữ liệu (schema 5.0)
+# Hợp đồng dữ liệu (schema 5.2, `SCHEMA_VERSION` trong `contracts.py`)
 
 Tài liệu định nghĩa schema và bất biến của mọi bảng do pipeline sinh ra, của bản phát hành mô hình và của API.
-Hằng số dùng chung nằm trong [src/admission_core/contracts.py](../src/admission_core/contracts.py).
-Kiểm thử tự động cho các bất biến nằm trong [test/](../test/).
+Hằng số dùng chung nằm trong [src/admission_core/contracts.py](../../src/admission_core/contracts.py).
+Kiểm thử tự động cho các bất biến nằm trong [test/](../../test/).
 
 ## 1. Nguồn đầu vào (đầu ra của Fetcher)
 
@@ -72,7 +72,7 @@ scope.min_history_years`. Dòng năm dự báo có `cutoff_rank = null`, sao ch�
 `offering_carried_forward = 1`. Định danh `school_name`, `program_name`, `province_name`, `major_name`, `major_group_name`,
 `blocks` lấy từ bản ghi năm `year-1` của chương trình (`LATEST_ATTRIBUTES`).
 Cột: định danh, `cutoff_rank`, `cutoff_mean`, `prog_lag1`, `cutoff_lag1`, `prog_history_years`, `score_prior_proxy_cdf` và 38 đặc trưng của `FEATURE_SOURCES`
-([modeler/features.py](../src/admission_core/modeler/features.py)); định nghĩa ở đặc tả mục 5.1–5.4.
+([modeler/features.py](../../src/admission_core/modeler/features.py)); định nghĩa ở đặc tả mục 5.1–5.4.
 
 **Bất biến thời gian:** mọi đặc trưng dựa trên nhãn chỉ dùng `cutoff_rank` của năm $\le \text{year}-1$. Thông tin năm
 $\text{year}$ chỉ gồm phổ điểm năm $\text{year}$ và Trends tháng 1–6; không dùng dữ liệu đề án năm $\text{year}$. Năm chưa có
@@ -98,7 +98,7 @@ Mỗi lần huấn luyện tạo thư mục mới, bất biến: `models/release
 | Tệp | Nội dung |
 | --- | --- |
 | `metadata.json` | `predictor` (`lightgbm`, hoặc `lag1` khi không có đặc trưng; mô hình hằng số lưu trong `model_files` dạng `{"constant": giá trị}`), `target` (phần thay đổi so với lag-1), `features`, `params`, `distribution.space` (`raw`/`logit`), `distribution.sigma_method`, `conformal_q` (mức nới CQR tính bằng tỷ lệ độ rộng khoảng thô, D22), `holdout_summary` (kèm `backtest_years`), `cdf_years`, `forecast_year` |
-| `lightgbm_*.txt` | Mô hình LightGBM dạng văn bản (không dùng pickle) |
+| `lightgbm_*.txt` | Mô hình LightGBM dạng văn bản (không dùng pickle); chỉ có khi `predictor = lightgbm`. Bản `lag1` hiện tại không có tệp này: các mô hình là hằng số trong `model_files` |
 | `forecast.parquet` | Mỗi chương trình năm dự báo: `mu`, `dist_mu`, `dist_sigma`, `q10..q90`, `lo`, `hi` (thang `cutoff_rank`), cờ |
 | `backtest.parquet` | Lịch sử dự báo: dự báo ngoài mẫu của mọi năm (mỗi năm chỉ học từ các năm trước) kèm `cutoff_rank`, `cutoff_mean` thực tế; `holdout` đánh dấu năm holdout |
 | `score_distribution.parquet` | Bản sao `gold/score_distribution` để tra phân vị khi phục vụ |
@@ -147,5 +147,5 @@ Kết quả gồm:
 Mã lỗi:
 - 400: request sai định dạng;
 - 404: không có chương trình;
-- 422: chương trình không xét tổ hợp;
+- 422: chương trình không xét tổ hợp, hoặc không có phổ điểm của (năm, tổ hợp) để tính phân vị thí sinh;
 - 503: chưa nạp được bản phát hành.
