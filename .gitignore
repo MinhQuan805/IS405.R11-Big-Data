@@ -17,3 +17,6 @@ reports/out_of_time_predictions.parquet
 spark-warehouse/
 derby.log
 tools/*.jar
+
+# Thư mục build LaTeX (cấu hình -outdir trong .vscode/settings.json)
+.latex-build/

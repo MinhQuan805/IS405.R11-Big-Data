@@ -420,37 +420,39 @@ Có môn nhân hệ số & 608\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1 -- Tổng quan}
+\frametitle{Phương pháp kiểm nghiệm: B1.1 -- Tổng quan}
 \centering
+\vspace{0.25cm}
 \begin{tikzpicture}[
   st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.7pt,
-             minimum height=1.2cm, text width=2.1cm, align=center, font=\scriptsize, inner sep=3pt},
+             minimum height=1.0cm, text width=2.0cm, align=center, font=\scriptsize, inner sep=3pt},
   dec/.style={diamond, aspect=1.6, draw=MainColor, fill=white, line width=0.7pt, align=center, font=\scriptsize, inner sep=0pt, text width=1.3cm},
-  arr/.style={-{Stealth[length=1.8mm]}, line width=0.7pt, draw=TextSoft},
-  node distance=0.32cm]
-\node[st, fill=TextSoft!10, draw=TextSoft] (a) {\textbf{Tập hiện tại $S$}\\ (vòng 1: $\varnothing$ = lag-1)};
-\node[st, right=of a] (b) {\textbf{Thử từng $f$} còn lại: học $\hat f$ trên $S + f$};
-\node[st, right=of b] (c) {\textbf{Đo} Gain$(f)$ =\\ RMSE$(S)$ $-$ RMSE$(S + f)$};
-\node[st, right=of c] (d) {\textbf{Chọn} $f^{*}$ Gain lớn nhất, \textbf{bootstrap} $\rightarrow$ CI 95\%};
-\node[dec, right=of d] (e) {cận dưới\\ CI $> 0$?};
-\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
-\draw[arr, draw=GoodGreen] (e.north) -- ++(0,0.55) -| node[pos=0.25, above, font=\scriptsize, text=GoodGreen] {có: $S \leftarrow S + f^{*}$, sang vòng sau} (a.north);
-\node[st, below=0.55cm of e, minimum height=0.7cm, fill=BadRed!8, draw=BadRed] (z) {\textbf{dừng}: phát hành $S$};
-\draw[arr, draw=BadRed] (e) -- node[right, font=\scriptsize, text=BadRed] {không} (z);
+  arr/.style={-{Stealth[length=1.6mm]}, line width=0.7pt, draw=TextSoft}]
+\node[st, fill=TextSoft!10, draw=TextSoft] (a) {\textbf{1. Tập $S$}\\ vòng 1: $\varnothing$ = lag-1};
+\node[st, right=0.35cm of a] (b) {\textbf{2. Thử $f$}\\ học $\hat f$ trên $S+f$\\ {\tiny lặp mọi $f$}};
+\node[st, right=0.35cm of b] (c) {\textbf{3. Đo RMSE}\\ RMSE$(S)$, RMSE$(S+f)$};
+\node[st, right=0.35cm of c] (d) {\textbf{4. Gain}$(f)$\\ RMSE$(S)$ $-$ RMSE$(S+f)$};
+\node[st, right=0.35cm of d] (e) {\textbf{5. Bootstrap}\\ 500 lần $\to$ CI 95\%};
+\node[st, below=0.9cm of e] (f) {\textbf{6. Chọn $f^{*}$}\\ Gain lớn nhất};
+\node[dec, left=of f] (g) {\textbf{7.} cận dưới CI $> 0$?};
+\node[st, below=0.5cm of g, minimum height=0.7cm, fill=BadRed!8, draw=BadRed] (z) {\textbf{dừng}: phát hành $S$};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g} \draw[arr] (\x) -- (\y);
+\draw[arr, draw=GoodGreen] (g.west) -| node[pos=0.6, above, font=\tiny, text=GoodGreen] {có: $S \leftarrow S+f^{*}$, vòng mới} (a.south);
+\draw[arr, draw=BadRed] (g) -- node[right, font=\tiny, text=BadRed] {không} (z);
 \end{tikzpicture}
 
 \vspace{0.25cm}
 \raggedright
 \begin{itemize}\small\setlength{\itemsep}{0.25em}
-  \item \textbf{Học}: cửa sổ mở rộng 2019--2023, 5 seed. \textbf{Đo}: RMSE trên 14.000 dự báo ngoài mẫu; bootstrap trường $\times$ năm 500 lần.
-  \item \textbf{Nhận} khi cận dưới CI $> 0$ và vẫn đúng với 2 bộ seed khác. Một vòng nhận \textbf{tối đa một} ứng viên; các ứng viên còn lại thử lại ở vòng sau, trên nền $S + f^{*}$.
+  \item Bước 2--5 chạy lặp cho mọi ứng viên $f$ còn lại. Bước 6 chọn $f^{*}$ là ứng viên có Gain lớn nhất; bước 7 quyết định nhận hay dừng.
+  \item \textbf{Đo}: RMSE trên 14.000 dự báo ngoài mẫu (2019--2023, 5 seed).
   \item Ứng viên luôn so với \textbf{trạng thái hiện tại} $S$; chỉ ở vòng 1, $S$ mới là lag-1.
+  \item Bước kiểm định $f^{*}$ bằng bootstrap ở B1.4.
 \end{itemize}
 \end{frame}
 
-
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1 -- Cửa sổ mở rộng}
+\frametitle{Phương pháp kiểm nghiệm: B1.2 -- Thêm 1 feature, học trên cửa sổ mở rộng}
 \begin{columns}[T]
 \begin{column}{0.56\textwidth}
 \centering
@@ -515,105 +517,86 @@ Có môn nhân hệ số & 608\\
 \begin{itemize}\small\setlength{\itemsep}{0.3em}
   \item Mỗi lần học: \textbf{5 seed}, lấy trung bình dự báo.
   \item Tham số cố định: 400 cây, \texttt{num\_leaves} 15, \texttt{learning\_rate} 0,03.
+  \item Thêm $f$ vào $S$ được $S+f$. Dự báo năm $Y$ học trên các năm trước $Y$ (từ 2018); dự báo $=$ \code{prog\_prior} $+\, \hat f(S+f)$.
 \end{itemize}
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1 -- Gain}
+\frametitle{Phương pháp kiểm nghiệm: B1.3 -- Gain}
+{\footnotesize\textbf{Sai số của từng chương trình-năm} (\textit{minh họa}, 4 dòng)}\\[0.1cm]
+{\scriptsize
+\begin{tabular}{llrrrrr}
+\toprule
+Dòng & Trường, năm & Sai số $S$ & Sai số $S+f$ & $a$ & $b$ & $a-b$\\
+\midrule
+X & T1, 2019 & $-0{,}06$ & $-0{,}01$ & 0,0036 & 0,0001 & 0,0035\\
+Y & T1, 2019 & $+0{,}02$ & $+0{,}01$ & 0,0004 & 0,0001 & 0,0003\\
+Z & T2, 2021 & $+0{,}06$ & $+0{,}02$ & 0,0036 & 0,0004 & 0,0032\\
+W & T3, 2023 & $-0{,}01$ & $-0{,}02$ & 0,0001 & 0,0004 & $-0{,}0003$\\
+\bottomrule
+\end{tabular}}\\[0.05cm]
+{\scriptsize Sai số = thật − dự báo; $a$, $b$ = bình phương sai số $S$, $S+f$; $a-b$ = mức giảm của dòng.}
+
+\vspace{0.3cm}
+\small
+$\text{RMSE}(S) = \sqrt{\frac{\sum a}{N}} = \sqrt{\frac{0{,}0077}{4}} = 0{,}0439$\\[0.15cm]
+$\text{RMSE}(S+f) = \sqrt{\frac{\sum b}{N}} = \sqrt{\frac{0{,}0010}{4}} = 0{,}0158$\\[0.15cm]
+$\text{Gain} = \text{RMSE}(S) - \text{RMSE}(S+f) = 0{,}0281$\\[0.15cm]
+Gain $> 0$: $S+f$ sai ít hơn $S$.
+
+\vspace{0.3cm}
+{\scriptsize Gain là đại lượng của \textbf{cả tập}. Không có Gain riêng cho từng dòng; $a-b$ chỉ cho biết dòng nào được cải thiện.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Phương pháp kiểm nghiệm: B1.4 -- Bootstrap}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
-{\footnotesize\textbf{Bảng dự báo} (\textit{minh họa} 4 trong 14.000 dòng)}\\[0.1cm]
+{\scriptsize\textbf{Gom các dòng theo ô (trường, năm)}}\\[0.05cm]
 {\scriptsize
-\begin{tabular}{llccc}
+\begin{tabular}{lrrr}
 \toprule
-Dòng & Trường & Thật & Hiện tại & Ứng viên\\
+Ô & $\sum a$ & $\sum b$ & $N$\\
 \midrule
-X-2019 & T1 & 0,30 & 0,36 & 0,31\\
-Y-2019 & T1 & 0,12 & 0,10 & 0,11\\
-Z-2021 & T2 & 0,55 & 0,49 & 0,53\\
-W-2023 & T3 & 0,08 & 0,09 & 0,10\\
+(T1, 2019) & 0,0040 & 0,0002 & 2\\
+(T2, 2021) & 0,0036 & 0,0004 & 1\\
+(T3, 2023) & 0,0001 & 0,0004 & 1\\
 \bottomrule
-\end{tabular}}
+\end{tabular}}\\[0.05cm]
 
-\vspace{0.25cm}
-\small
-$\text{RMSE} = \sqrt{\text{trung bình}(\text{thật} - \text{dự báo})^2}$ trên mọi dòng.\\[0.1cm]
-$\text{Gain} = \text{RMSE}(\text{hiện tại}) - \text{RMSE}(\text{ứng viên})$.\\[0.1cm]
-Gain $> 0$: ứng viên sai ít hơn trạng thái hiện tại.\\[0.1cm]
-{\scriptsize B2 tính cùng cách; B3 thay RMSE bằng log loss.}
-\end{column}
-\begin{column}{0.48\textwidth}
-\centering
-{\footnotesize\textbf{Kết quả thật, vòng 1 của B1}}\\[0.2cm]
-\begin{tikzpicture}
-\fill[TextSoft!45] (0,0) rectangle (3.733,-0.32);
-\node[font=\scriptsize, anchor=east] at (-0.05,-0.16) {lag-1};
-\node[font=\scriptsize, anchor=west] at (3.783,-0.16) {0,1693};
-\fill[GoodGreen!65] (0,-0.42) rectangle (1.613,-0.74);
-\node[font=\scriptsize, anchor=east] at (-0.05,-0.58) {lag-1 + $f$};
-\node[font=\scriptsize, anchor=west] at (1.663,-0.58) {0,1647};
-\draw[TextSoft] (0,0.1) -- (0,-0.85); \node[font=\tiny, text=TextSoft, anchor=north] at (0,-0.85) {trục bắt đầu từ 0,16};
-\end{tikzpicture}
+\vspace{0.3cm}
+\begin{center}
+{\small $\text{Gain} = \sqrt{\dfrac{\sum W_{\text{ô}}\,\sum a}{\sum W_{\text{ô}}\,N}} - \sqrt{\dfrac{\sum W_{\text{ô}}\,\sum b}{\sum W_{\text{ô}}\,N}}$}
+\end{center}
+{\scriptsize Khi mọi $W_{\text{ô}} = 1$, công thức trở về Gain của B1.3.}
 
-\vspace{0.2cm}
-{\footnotesize $f$ = \code{block\_population\_ratio}. Gain \good{+0,0046}: đặc trưng tốt nhất trong 41 ứng viên của vòng 1. Ví dụ này dùng tiếp ở slide sau.}
-\end{column}
-\end{columns}
-\end{frame}
-
-\begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1 -- Bootstrap}
-\begin{columns}[T]
-\begin{column}{0.46\textwidth}
-{\footnotesize\textbf{Bốc lại trường và năm} (\textit{minh họa}, 4 trường)}\\[0.1cm]
-\begin{tikzpicture}[sch/.style={draw=MainColor, rounded corners=2pt, minimum width=0.95cm, minimum height=0.5cm, font=\tiny\bfseries, inner sep=1pt},
-  dot/.style={circle, fill=MainColor!60, minimum size=3pt, inner sep=0pt}]
-\foreach \n/\k [count=\i] in {T1/3,T2/2,T3/4,T4/1} {
-  \node[sch] (s\i) at (\i*1.12,0) {};
-  \node[font=\tiny\bfseries, anchor=south] at (s\i.north) {\n};
-  \foreach \j in {1,...,\k} \node[dot] at ([xshift={(\j-(\k+1)/2)*0.19cm}]s\i.center) {};
-}
-\node[font=\tiny, text=TextSoft, anchor=west] at (0.5,-0.55) {mỗi chấm là một chương trình-năm};
-\foreach \lab/\pick/\yr/\gv [count=\r] in {Lần 1/{T1,T1,T3,T4}/{20,20,21}/0{,}0190, Lần 2/{T2,T3,T3,T3}/{22,22,23}/$-$0{,}0120, Lần 3/{T1,T2,T2,T4}/{20,21,23}/0{,}0041} {
-  \node[font=\tiny, anchor=west] at (0.3,-0.6-\r*0.42) {\lab: \pick{} $\times$ năm \yr};
-  \node[font=\scriptsize, anchor=east, text=MainColor] at (5.75,-0.6-\r*0.42) {\gv};
-}
-\node[font=\scriptsize, anchor=west] at (0.4,-2.3) {$\cdots$ lặp 500 lần $\to$ 500 giá trị};
-\end{tikzpicture}
-\end{column}
-\begin{column}{0.52\textwidth}
-\centering
-{\footnotesize\textbf{CI 95\% của} \code{block\_population\_ratio} (vòng 1, thật)}\\[0.2cm]
-\begin{tikzpicture}
-\draw[->, TextSoft] (1.0,0) -- (6.0,0) node[right, font=\tiny] {Gain};
-\draw[BadRed, dashed, line width=0.8pt] (3.0,-0.15) -- (3.0,1.55) node[above, font=\tiny] {0};
-\draw[GoodGreen, line width=2pt] (3.12,1.1) -- (3.79,1.1); \fill[GoodGreen] (3.46,1.1) circle (2pt);
-\node[font=\tiny, anchor=west, text=GoodGreen] at (3.85,1.1) {chỉ theo trường (bản 5.4)};
-\draw[MainColor, line width=2pt] (1.32,0.45) -- (5.54,0.45); \fill[MainColor] (3.46,0.45) circle (2pt);
-\node[font=\tiny, anchor=west, text=MainColor] at (3.85,0.7) {trường $\times$ năm (bản 5.5)};
-\end{tikzpicture}
-
-\vspace{0.15cm}
-{\scriptsize
-\begin{tabular}{lrl}
-\toprule
-Bootstrap & CI 95\% & Kết quả\\
-\midrule
-chỉ theo trường & [0,0012; 0,0079] & nhận\\
-trường $\times$ năm & [$-$0,0168; 0,0254] & \bad{dừng}\\
-\bottomrule
-\end{tabular}}
-
-{\tiny Gain theo năm (bản 5.4): 2020 +0,034; 2022 $-$0,032.}
-\end{column}
-\end{columns}
-
-\vspace{0.15cm}
-\raggedright
-\begin{itemize}\small\setlength{\itemsep}{0.25em}
-  \item \textbf{Theo trường}: các ngành cùng trường lên xuống cùng nhau. \textbf{Theo năm}: đặc trưng có thể giúp năm này, hại năm khác; năm dự báo luôn là năm mới. Không huấn luyện lại, chỉ tính lại Gain trên bảng dự báo.
-  \item Cận dưới CI $\le 0$ $\Rightarrow$ không nhận; chỉ ứng viên qua được mới phải kiểm thêm 2 bộ seed.
+\vspace{0.3cm}
+\begin{itemize}\scriptsize\setlength{\itemsep}{0.1em}
+  \item \textbf{Nhận} khi cận dưới CI $> 0$: $S \leftarrow S+f^{*}$, sang vòng sau. \textbf{Không}: dừng, phát hành $S$.
+  \item Thật, vòng 1 (bản 5.5): Gain \good{+0,0046}; CI 95\% [$-$0,0168; 0,0254] chứa 0 $\Rightarrow$ \textbf{dừng}.
 \end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{center}
+\begin{tikzpicture}[
+  st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.6pt, text width=3.9cm, align=center, font=\scriptsize, inner sep=2pt, minimum height=0.6cm},
+  dec/.style={diamond, aspect=2.4, draw=MainColor, fill=white, line width=0.6pt, align=center, font=\scriptsize, inner sep=0pt},
+  arr/.style={-{Stealth[length=1.4mm]}, line width=0.6pt, draw=TextSoft}]
+\node[st] (a) {\textbf{1. Bốc trường}\\ $n_{\text{T}}$ lần (= số trường), có hoàn lại};
+\node[st, below=0.26cm of a] (b) {\textbf{2. Bốc năm}\\ 5 lần, có hoàn lại, độc lập};
+\node[st, below=0.26cm of b] (c) {\textbf{3. Tính $W_{\text{ô}}$}\\ = (lần trường) $\times$ (lần năm)};
+\node[st, below=0.26cm of c] (d) {\textbf{4. Tính Gain}\\ theo ô với $W$ (không huấn luyện lại)};
+\node[dec, below=0.26cm of d] (e) {$b<500$?};
+\node[st, below=0.26cm of e, fill=GoodGreen!12, draw=GoodGreen] (f) {\textbf{5. CI 95\%}\\ phân vị 2,5\% và 97,5\% của 500 Gain};
+\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
+\draw[arr] (e) -- node[left, font=\tiny] {không} (f);
+\draw[arr] (e.east) -| ([xshift=0.3cm]a.east) -- (a.east);
+\node[font=\tiny, anchor=west, text=TextSoft] at ([xshift=0.35cm]c.east) {có};
+\end{tikzpicture}
+\end{center}
+
+\end{column}
+\end{columns}
 \end{frame}
 
 \begin{frame}
@@ -1287,7 +1270,7 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \nocite{*}
 \setbeamertemplate{bibliography item}[text]
 \bibliographystyle{IEEEtran}
-\bibliography{../references}
+\bibliography{references}
 \end{frame}
 
 \setbeamertemplate{footline}{}

@@ -32,7 +32,9 @@
         "-outdir=%OUTDIR%",
         "%DOC%"
       ],
-      "env": {}
+      "env": {
+        "BIBINPUTS": "${workspaceFolder}/docs/report"
+      }
     }
   ],
   "latex-workshop.latex.recipes": [
@@ -43,5 +45,7 @@
       ]
     }
   ],
-  "latex-workshop.latex.recipe.default": "first"
+  "latex-workshop.latex.recipe.default": "first",
+  "latex-workshop.latex.autoBuild.run": "never",
+  "latex-workshop.latex.outDir": "%WORKSPACE_FOLDER%/.latex-build/%DOCFILE%"
 }
