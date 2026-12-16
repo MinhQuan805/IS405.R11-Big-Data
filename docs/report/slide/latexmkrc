@@ -1,0 +1,4 @@
+# bibtex chạy trong thư mục đầu ra (-outdir), nên đường dẫn tương đối tới references.bib không hoạt động.
+# Trỏ BIBINPUTS tới thư mục nguồn của tài liệu này.
+use Cwd qw(abs_path);
+$ENV{'BIBINPUTS'} = abs_path('.') . ';' . ($ENV{'BIBINPUTS'} // '');

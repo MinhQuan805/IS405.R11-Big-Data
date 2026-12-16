@@ -37,10 +37,10 @@ IS405.R11-Big-Data/
 ├── scripts-fetching/            Fetcher: thu thập Google Trends (get_topics, get_trends)
 ├── scripts-processing/
 │   ├── notebooks/
-│   │   ├── prototype.py             bản cài đặt tham chiếu của Modeler (pandas/duckdb), dùng chung cho hai notebook
-│   │   ├── feature-analysis.ipynb   đặc điểm dữ liệu và kiểm nghiệm từng đặc trưng → reports/feature_analysis.json
-│   │   ├── model-training.ipynb     hiệu chỉnh mô hình → reports/model_training.json
-│   │   ├── builders/                mã sinh hai notebook trên (build_feature_analysis.py, build_model_training.py)
+│   │   ├── feature-analysis.ipynb   khảo sát dữ liệu và mô tả từng đặc trưng ứng viên → reports/feature_analysis.json
+│   │   ├── target-parametrization.ipynb  so hai cách đặt mục tiêu (cutoff_rank trực tiếp, phần dư so với lag-1)
+│   │   ├── builders/                mã sinh và chạy hai notebook trên (build_feature_analysis.py, build_target_parametrization.py)
+│   ├── verify_spec_numbers.py   số kiểm chứng cho tài liệu → reports/spec_verification.json
 ├── helpers/                     crawler Trends bằng Playwright, tiện ích CSV → Parquet, đọc dirs.yaml
 ├── scripts/setup_windows.ps1    tải jar filesystem cho Spark trên Windows (kiểm SHA-256)
 ├── tools/                       hadoop-bare-naked-local-fs-0.1.0.jar (không đưa vào git)
@@ -50,14 +50,14 @@ IS405.R11-Big-Data/
 │   ├── silver/                  Cleaner: exam_scores, cutoff_scores, majors, score_blocks, trend_*
 │   └── gold/                    Modeler: score_distribution, exam_population, cutoff_scope, programs, trends_yoy,
 │                                program_features
-├── reports/                     clean_audit.json, modeler_audit.json, feature_analysis.json, model_training.json,
-│                                evaluation.json, out_of_time_predictions.parquet
+├── reports/                     clean_audit.json, modeler_audit.json, evaluation.json, out_of_time_predictions.parquet
+│                                (pipeline); feature_analysis.json (notebook); spec_verification.json (verify_spec_numbers.py)
 ├── models/
 │   ├── current.json             con trỏ tới bản phát hành đang dùng
 │   └── releases/<version>/      bản phát hành bất biến (mô hình .txt, forecast, backtest, phổ điểm, Trends, manifest)
 │
 ├── frontend/                    giao diện Next.js (mục 5)
-├── video/                       video Remotion (React) giải thích đồ án; README riêng
+├── video/                       video Remotion (React) giải thích đồ án; README riêng; nội dung theo bản 5.2, chờ làm lại (đặc tả #26)
 ├── .tours/                      CodeTour cho người mới (xem mục 7)
 └── docs/                        tài liệu (mục 6)
 ```
@@ -104,9 +104,9 @@ graph LR
 ```
 
 - BE (`inference`, `api`) **không** import Spark. API chạy được trên máy không có Java, miễn là đã có bản phát hành.
-- Thêm đặc trưng ứng viên: thêm cột trong `modeler/features.py`, khai báo trong `FEATURE_SOURCES` và trong
-  `prototype.py`, chạy lại `feature-analysis.ipynb`. Đặc trưng mới tự vào bể ứng viên; bước chọn đặc trưng (quy tắc nhận chung,
-  D21) quyết định có giữ hay không.
+- Thêm đặc trưng ứng viên: thêm cột trong `modeler/features.py`, khai báo trong `FEATURE_SOURCES`, chạy lại `data`, rồi
+  chạy lại `feature-analysis.ipynb` để khảo sát. Đặc trưng mới tự vào bể ứng viên; bước chọn đặc trưng của pipeline (quy tắc
+  nhận chung, D21) quyết định có giữ hay không.
 
 ### 3.3 Luồng một lần chạy `python -m admission_core run`
 
@@ -138,6 +138,7 @@ run_training (driver)
 | `test_spark.py` | có | `rank_ge` khớp numpy (kể cả sai số dấu phẩy động); yoy bất biến với hệ số chuẩn hóa; phạm vi và nhãn trên cặp (dòng, tổ hợp); Gold chỉ dùng năm trước, khởi đầu lạnh, đặc trưng phổ điểm |
 | `test_math.py` | không | Xác suất (raw, logit), phân tầng, CQR chuẩn hóa (không lật khoảng), bootstrap hai chiều trường × năm, mô hình không đặc trưng (lag-1), quy tắc nhận chung, khối đặc trưng tương quan, log loss từng chương trình, giao thức theo năm không học từ năm kiểm tra |
 | `test_api.py` | không | Bản phát hành tổng hợp: tra phân vị, backtest, từ chối tổ hợp sai, phát hiện artifact bị sửa, endpoint HTTP |
+| `test_docs_sync.py` | không | Hai bản `references.bib` của báo cáo và slide giống hệt nhau; mọi số trong báo cáo và slide (trừ ví dụ ghi *minh họa*, tọa độ hình vẽ) có trong đặc tả |
 
 ## 5. Giao diện `frontend/`
 
@@ -169,7 +170,7 @@ Giao diện không chứa dữ liệu tĩnh. Mọi số liệu đến từ API (
 | [statistics-cheatsheet.md](statistics-cheatsheet.md) | người mới | Thuật ngữ và công thức thống kê |
 | [../report/main-report/main.tex](../report/main-report/main.tex) | giảng viên, người đọc ngoài | Báo cáo dạng bài báo (IEEEtran, tiếng Anh, 6–8 trang), tóm tắt đặc tả; biên dịch bằng XeLaTeX |
 | [../report/slide/main.tex](../report/slide/main.tex) | hội đồng | Slide thuyết trình (Beamer, tiếng Việt), 8 phần: Giới thiệu, Phát biểu bài toán, Kiến trúc hệ thống, Phân tích đặc trưng, Xây dựng mô hình, Triển khai hệ thống, Kết luận, Tài liệu tham khảo; không trích dẫn trong nội dung, liệt kê toàn bộ `references.bib` ở cuối |
-| [../report/references.bib](../report/references.bib) | (báo cáo, slide) | Tệp BibTeX dùng chung; cả hai gọi `\bibliography{../references}` với kiểu `IEEEtran` |
+| [../report/main-report/references.bib](../report/main-report/references.bib), [../report/slide/references.bib](../report/slide/references.bib) | (báo cáo, slide) | Tệp BibTeX, hai bản giống hệt nhau (sửa một bản thì chép sang bản kia); mỗi tài liệu gọi `\bibliography{references}` với kiểu `IEEEtran`; `latexmkrc` cùng thư mục trỏ `BIBINPUTS` về thư mục nguồn để bibtex tìm thấy tệp khi biên dịch ra `-outdir` |
 | [../references/CLAUDE.md](../references/CLAUDE.md) | người viết báo cáo, agent | Tóm tắt bốn tài liệu tham khảo (bản văn bản UTF-16 nằm cùng thư mục) và ánh xạ sang nội dung đề tài |
 | decuong-KLTN.md | giảng viên | Đề cương khóa luận gốc (hiện không có trong repo) |
 

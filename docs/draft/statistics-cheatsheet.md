@@ -568,7 +568,7 @@ Không phải 1 cây LightGBM, mà là **`SeedEnsemble`** = trung bình 5 mô h�
 Mô hình chỉ gồm đặc trưng bắt buộc `prog_prior` (quán tính năm trước). Bản 5.0 có thêm `is_new_program`; bản 5.1 bỏ vì không
 dùng dữ liệu đề án năm nay và không dự báo chương trình mới.
 
-**RMSE nền** (bản 5.2, mô hình học phần thay đổi so với lag-1): 0,1834 (bản 5.1: 0,1830; bản 5.0: 0,2211). Lưu ý: vẫn kém
+**RMSE nền** (bản 5.2, mô hình học phần thay đổi so với lag-1): 0,1834 (bản 5.1: 0,1830, kiểm lại bằng `verify_spec_numbers.py`; bản 5.0: 0,2211). Lưu ý: vẫn kém
 lag-1 lấy nguyên `prog_prior` (0,1693).
 
 ---
@@ -577,7 +577,7 @@ lag-1 lấy nguyên `prog_prior` (0,1693).
 
 Mô hình gồm tất cả 38 đặc trưng ứng viên (bản 5.0: 43)
 
-**RMSE toàn bộ** (bản 5.2): 0,1679 (bản 5.1: 0,1814; bản 5.0: 0,1897)
+**RMSE toàn bộ** (bản 5.2): 0,1679 (bản 5.1: 0,1814, kiểm lại bằng `verify_spec_numbers.py`; bản 5.0: 0,1897)
 
 ---
 

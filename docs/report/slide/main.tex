@@ -59,6 +59,24 @@
 \newfontfamily\blackfont{Roboto-Black.otf}
 \newcommand{\textblack}[1]{{\blackfont #1}}
 
+% Kiểu ô dùng chung cho các biểu đồ dạng lưới (phạm vi dữ liệu, cửa sổ đánh giá).
+\tikzset{
+  cell/.style={minimum width=0.5cm, minimum height=0.36cm, inner sep=0pt, draw=white},
+  tr/.style={fill=MainColor!40}, pr/.style={fill=GoodGreen!70},
+  lg/.style={pattern=dots, pattern color=MainColor!70, draw=MainColor!25},
+  ho/.style={pattern=north east lines, pattern color=TextSoft!50, draw=TextSoft!30},
+  fc/.style={fill=TextSoft!8, draw=GoodGreen, dashed}, no/.style={fill=TextSoft!8}}
+
+% Chú giải cửa sổ đánh giá (dùng chung).
+\newcommand{\windowLegend}{%
+\begin{tikzpicture}[font=\tiny]
+  \node[cell,tr] at (0,0) {}; \node[anchor=west] at (0.2,0) {huấn luyện};
+  \node[cell,pr] at (2.6,0) {}; \node[anchor=west] at (2.8,0) {năm dự báo};
+  \node[cell,no] at (5.0,0) {}; \node[anchor=west] at (5.2,0) {năm sau, không dùng};
+  \node[cell,ho] at (0,-0.45) {}; \node[anchor=west] at (0.2,-0.45) {holdout 2024--2025, không dùng};
+  \node[cell,fc] at (5.0,-0.45) {}; \node[anchor=west] at (5.2,-0.45) {năm phát hành};
+\end{tikzpicture}}
+
 %------------------------------------------------------------
 % Trang tiêu đề
 \title[Dự đoán khả năng trúng tuyển Đại học]
@@ -127,7 +145,7 @@ Võ Minh Quân -- 24521459}
 \begin{column}{0.48\textwidth}
 \begin{block}{2. Chưa sát bối cảnh Việt Nam}
 \begin{itemize}
-  \item Phần lớn nghiên cứu \textbf{không xét bối cảnh hiện tại} của Việt Nam.
+  \item Tổng quan 25 nghiên cứu AI trong tuyển sinh: \textbf{không nghiên cứu Việt Nam nào} dự báo điểm chuẩn hay xác suất trúng tuyển (3 nghiên cứu Việt Nam đều là chatbot tư vấn).
   \item Ở Việt Nam, \textbf{phương thức xét tuyển đa dạng} và \textbf{khác nhau giữa các trường}.
   \item Độ khó đề và quần thể thí sinh thay đổi theo năm (ví dụ chương trình 2018 từ năm 2025).
 \end{itemize}
@@ -172,12 +190,12 @@ Võ Minh Quân -- 24521459}
   \item Dự báo một \textbf{phân phối xác suất} của điểm chuẩn, không chỉ một con số.
   \item Chia theo năm thành 3 vai trò:
 \begin{itemize}
-  \item \textbf{Train} (\textit{từ 2016}): Mọi năm trước năm cần dự báo, dùng cho model học.
+  \item \textbf{Train} (\textit{từ 2018}): Mọi năm trước năm cần dự báo, dùng cho model học (2016--2017 chỉ làm đặc trưng trễ).
   \item \textbf{Validation} (\textit{2019--2023}): So sánh, lựa chọn đặc trưng, siêu tham số, phân phối.
   \item \textbf{Test (holdout)} (\textit{2024--2025}): Đánh giá một lần, chỉ để báo cáo.
 \end{itemize}
-\textbf{Cửa sổ mở rộng} (\textit{expanding window}): Đầu cố định 2016, cuối lùi dần theo năm
-(\textit{train 16--21 → val 22, train 16--22 → val 23,...}).
+\textbf{Cửa sổ mở rộng} (\textit{expanding window}): Đầu cố định 2018, cuối tiến dần theo năm
+(\textit{train 18--21 → val 22, train 18--22 → val 23,...}).
 \end{enumerate}
 \end{frame}
 
@@ -402,7 +420,7 @@ Có môn nhân hệ số & 608\\
   node distance=0.4cm]
 \node[st, fill=TextSoft!10, draw=TextSoft] (a) {Bắt đầu:\\ \textbf{lag-1}};
 \node[st, right=of a] (b) {B1. Đặc trưng\\ {\scriptsize chọn tiến dần}};
-\node[st, right=of b] (c) {B2. Siêu tham số\\ {\scriptsize lưới 18 bộ}};
+\node[st, right=of b] (c) {B2. Siêu tham số\\ {\scriptsize lưới 27 bộ}};
 \node[st, right=of c] (d) {B3. Phân phối\\ {\scriptsize 4 phương án}};
 \node[st, right=of d, fill=GoodGreen!12, draw=GoodGreen] (e) {Phát hành\\ {\scriptsize kết quả B1--B3}};
 \foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
@@ -420,7 +438,7 @@ Có môn nhân hệ số & 608\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1.1 -- Tổng quan}
+\frametitle{Bước 1.1 -- Tổng quan}
 \centering
 \vspace{0.25cm}
 \begin{tikzpicture}[
@@ -428,7 +446,7 @@ Có môn nhân hệ số & 608\\
              minimum height=1.0cm, text width=2.0cm, align=center, font=\scriptsize, inner sep=3pt},
   dec/.style={diamond, aspect=1.6, draw=MainColor, fill=white, line width=0.7pt, align=center, font=\scriptsize, inner sep=0pt, text width=1.3cm},
   arr/.style={-{Stealth[length=1.6mm]}, line width=0.7pt, draw=TextSoft}]
-\node[st, fill=TextSoft!10, draw=TextSoft] (a) {\textbf{1. Tập $S$}\\ vòng 1: $\varnothing$ = lag-1};
+\node[st, fill=TextSoft!10, draw=TextSoft] (a) {\textbf{1. Tập $S$}\\ gain (vòng 1): $\varnothing$ = lag-1};
 \node[st, right=0.35cm of a] (b) {\textbf{2. Thử $f$}\\ học $\hat f$ trên $S+f$\\ {\tiny lặp mọi $f$}};
 \node[st, right=0.35cm of b] (c) {\textbf{3. Đo RMSE}\\ RMSE$(S)$, RMSE$(S+f)$};
 \node[st, right=0.35cm of c] (d) {\textbf{4. Gain}$(f)$\\ RMSE$(S)$ $-$ RMSE$(S+f)$};
@@ -446,13 +464,13 @@ Có môn nhân hệ số & 608\\
 \begin{itemize}\small\setlength{\itemsep}{0.25em}
   \item Bước 2--5 chạy lặp cho mọi ứng viên $f$ còn lại. Bước 6 chọn $f^{*}$ là ứng viên có Gain lớn nhất; bước 7 quyết định nhận hay dừng.
   \item \textbf{Đo}: RMSE trên 14.000 dự báo ngoài mẫu (2019--2023, 5 seed).
-  \item Ứng viên luôn so với \textbf{trạng thái hiện tại} $S$; chỉ ở vòng 1, $S$ mới là lag-1.
+  \item Ứng viên luôn so với \textbf{trạng thái hiện tại} $S$; chỉ ở gain (vòng 1), $S$ mới là lag-1.
   \item Bước kiểm định $f^{*}$ bằng bootstrap ở B1.4.
 \end{itemize}
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1.2 -- Thêm 1 feature, học trên cửa sổ mở rộng}
+\frametitle{Bước 1.2 -- Thêm 1 feature, học trên cửa sổ mở rộng}
 \begin{columns}[T]
 \begin{column}{0.56\textwidth}
 \centering
@@ -522,7 +540,7 @@ Có môn nhân hệ số & 608\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1.3 -- Gain}
+\frametitle{Bước 1.3 -- Gain}
 {\footnotesize\textbf{Sai số của từng chương trình-năm} (\textit{minh họa}, 4 dòng)}\\[0.1cm]
 {\scriptsize
 \begin{tabular}{llrrrrr}
@@ -549,10 +567,10 @@ Gain $> 0$: $S+f$ sai ít hơn $S$.
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1.4 -- Bootstrap}
+\frametitle{Bước 1.4 -- Bootstrap}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
-{\scriptsize\textbf{Gom các dòng theo ô (trường, năm)}}\\[0.05cm]
+{\scriptsize\textbf{Gom các dòng theo ô (trường, năm)} (\textit{minh họa}, tiếp ví dụ Bước 1.3)}\\[0.05cm]
 {\scriptsize
 \begin{tabular}{lrrr}
 \toprule
@@ -573,7 +591,7 @@ Gain $> 0$: $S+f$ sai ít hơn $S$.
 \vspace{0.3cm}
 \begin{itemize}\scriptsize\setlength{\itemsep}{0.1em}
   \item \textbf{Nhận} khi cận dưới CI $> 0$: $S \leftarrow S+f^{*}$, sang vòng sau. \textbf{Không}: dừng, phát hành $S$.
-  \item Thật, vòng 1 (bản 5.5): Gain \good{+0,0046}; CI 95\% [$-$0,0168; 0,0254] chứa 0 $\Rightarrow$ \textbf{dừng}.
+  \item Thật, gain (vòng 1, bản hiện tại): \good{+0,0046}; CI 95\% [$-$0,0168; 0,0254] chứa 0 $\Rightarrow$ \textbf{dừng}.
 \end{itemize}
 \end{column}
 \begin{column}{0.46\textwidth}
@@ -646,7 +664,7 @@ Số mẫu & 15.422 & 14.528 & 10.192\\
 {\scriptsize
 \begin{tabular}{l>{\raggedright\arraybackslash}p{4.8cm}rr}
 \toprule
-Đặc trưng & Giả thuyết & Vòng 1 & CI 95\%\\
+Đặc trưng & Giả thuyết & Gain (vòng 1) & CI 95\%\\
 \midrule
 \multicolumn{4}{l}{\textit{Lịch sử nhãn}}\\
 \code{prog\_prior} & Quán tính bậc 1 & $\mathbf{-0{,}0141}$ & $[-0{,}0273;\ -0{,}0028]$\\
@@ -669,11 +687,11 @@ Số mẫu & 15.422 & 14.528 & 10.192\\
 {\small Quán tính đã nằm sẵn trong mục tiêu học (phần thay đổi so với lag-1): không trễ nào hơn lag-1, \code{prog\_prior} kém chắc chắn ($-0{,}0141$). Không đặc trưng nào của nguồn này được chọn.}
 
 \vfill
-{\tiny\color{TextSoft} Vòng 1: RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
+{\tiny\color{TextSoft} Gain (vòng 1): RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
 \end{frame}
 
 \begin{frame}
-\frametitle{Phổ điểm (1/2): đặc điểm dữ liệu}
+\frametitle{Phổ điểm (1/2): Đặc điểm dữ liệu}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
 \textbf{Độ khó đề đổi mạnh giữa các năm}
@@ -719,12 +737,12 @@ D01 & 2025 & 360.248 & 3,8\%\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Phổ điểm (2/2): đặc trưng và kết quả}
+\frametitle{Phổ điểm (2/2): Đặc trưng và kết quả}
 \centering
 {\scriptsize
 \begin{tabular}{l>{\raggedright\arraybackslash}p{4.8cm}rr}
 \toprule
-Đặc trưng & Giả thuyết & Vòng 1 & CI 95\%\\
+Đặc trưng & Giả thuyết & Gain (vòng 1) & CI 95\%\\
 \midrule
 \code{score\_prior} & Điểm thô năm trước tra phổ năm nay & $\mathbf{-0{,}0317}$ & $[-0{,}0612;\ -0{,}0016]$\\
 \code{score\_prior\_delta} & Thay đổi phân vị chỉ do độ khó đề & $-0{,}0064$ & $[-0{,}0281;\ 0{,}0174]$\\
@@ -739,11 +757,11 @@ D01 & 2025 & 360.248 & 3,8\%\\
 \small \code{block\_population\_ratio} là đặc trưng duy nhất có Gain dương ($+0{,}0046$), nhưng CI chứa 0 nên không được chọn. Nó gần như hằng trong một năm; cây quyết định chỉ trả về mức đã thấy, nên năm có mức mới (điểm gãy 2025) bị dự báo sai. \code{score\_prior} kém lag-1 nhiều nhất trong 38 đặc trưng ($-0{,}0317$).
 \end{block}
 \vfill
-{\tiny\color{TextSoft} Vòng 1: RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
+{\tiny\color{TextSoft} Gain (vòng 1): RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
 \end{frame}
 
 \begin{frame}
-\frametitle{Trường, ngành (1/2): đặc điểm dữ liệu}
+\frametitle{Trường, ngành (1/2): Đặc điểm dữ liệu}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
 \textbf{Đặc trưng mặt bằng}
@@ -777,7 +795,7 @@ D01 & 2025 & 360.248 & 3,8\%\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Trường, ngành (2/2): đặc trưng và kết quả}
+\frametitle{Trường, ngành (2/2): Đặc trưng và kết quả}
 {\small\raggedright Họ đặc trưng: thống kê trên $\text{Peers}$ (\code{\_mean}, \code{\_median}, \code{\_min}, \code{\_max}, \code{\_std}, \code{\_n}), xu hướng (\code{\_change\_lag12}), vị trí tương đối (\code{delta\_*}), tương tác (\code{inter\_*}), trường ở Hà Nội / TP.HCM (\code{school\_major\_city}).\par}
 
 \vspace{0.15cm}
@@ -788,7 +806,7 @@ D01 & 2025 & 360.248 & 3,8\%\\
 {\tiny\setlength{\tabcolsep}{2pt}
 \begin{tabular}{lrr}
 \toprule
-Đặc trưng & Vòng 1 & CI 95\%\\
+Đặc trưng & Gain (vòng 1) & CI 95\%\\
 \midrule
 \code{school\_mean\_lag1} & $-0{,}0136$ & $[-0{,}0331;\ 0{,}0036]$\\
 \code{school\_median\_lag1} & $-0{,}0108$ & $[-0{,}0275;\ 0{,}0055]$\\
@@ -809,7 +827,7 @@ D01 & 2025 & 360.248 & 3,8\%\\
 {\tiny\setlength{\tabcolsep}{2pt}
 \begin{tabular}{lrr}
 \toprule
-Đặc trưng & Vòng 1 & CI 95\%\\
+Đặc trưng & Gain (vòng 1) & CI 95\%\\
 \midrule
 \code{major\_mean\_lag1} & $-0{,}0111$ & $[-0{,}0367;\ 0{,}0125]$\\
 \code{major\_median\_lag1} & $-0{,}0111$ & $[-0{,}0370;\ 0{,}0133]$\\
@@ -830,17 +848,17 @@ D01 & 2025 & 360.248 & 3,8\%\\
 \justifying
 {\small Cả 20 đặc trưng cấp trường, ngành có Gain âm, 2 kém chắc chắn; không đặc trưng nào được chọn.}
 \vfill
-{\tiny\color{TextSoft} Vòng 1: RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
+{\tiny\color{TextSoft} Gain (vòng 1): RMSE(lag-1) $-$ RMSE(lag-1 + $f$) trên năm phát triển; $> 0$ là hơn lag-1. Số đậm: CI 95\% không chứa 0.}
 \end{frame}
 
 \begin{frame}
-\frametitle{Google Trends (1/2): đặc điểm dữ liệu}
+\frametitle{Google Trends (1/2): Đặc điểm dữ liệu}
 \begin{columns}[T]
 \begin{column}{0.44\textwidth}
 \begin{enumerate}\small
   \item \textbf{Chỉ số tương đối}: 0--100, tháng cao nhất là 100. Gửi 5 truy vấn một yêu cầu thì Google chuẩn hóa chung, mỗi yêu cầu đúng một chuỗi đạt 100.
-  \item \textbf{Thưa, làm tròn}: chuỗi nhỏ bị làm tròn về số nguyên, nhiều chuỗi bằng 0.
-  \item \textbf{Mùa vụ}: đỉnh tháng 7 (công bố điểm thi) và 8 (công bố điểm chuẩn).
+  \item \textbf{Thưa, làm tròn}: Chuỗi nhỏ bị làm tròn về số nguyên, nhiều chuỗi bằng 0.
+  \item \textbf{Mùa vụ}: Đỉnh tháng 7 (công bố điểm thi) và 8 (công bố điểm chuẩn).
 \end{enumerate}
 \vspace{0.1cm}
 {\scriptsize
@@ -878,7 +896,7 @@ Chuỗi bằng 0 toàn bộ & 19,1\%\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Google Trends (2/2): đặc trưng và kết quả}
+\frametitle{Google Trends (2/2): Đặc trưng và kết quả}
 \begin{columns}[T]
 \begin{column}{0.42\textwidth}
 \textbf{Đặc trưng}:
@@ -902,7 +920,7 @@ Chuỗi bằng 0 toàn bộ & 19,1\%\\
 {\scriptsize
 \begin{tabular}{l>{\raggedright\arraybackslash}p{4.8cm}rr}
 \toprule
-Đặc trưng & Giả thuyết & Vòng 1 & CI 95\%\\
+Đặc trưng & Giả thuyết & Gain (vòng 1) & CI 95\%\\
 \midrule
 \code{trend\_school\_yoy} & Quan tâm tăng thì lấy top cao hơn & $-0{,}0154$ & $[-0{,}0388;\ 0{,}0066]$\\
 \code{trend\_major\_yoy} & Như trên, cấp ngành & $-0{,}0093$ & $[-0{,}0337;\ 0{,}0128]$\\
@@ -917,7 +935,7 @@ Chuỗi bằng 0 toàn bộ & 19,1\%\\
 \end{frame}
 
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B1 -- Kết quả, dừng ở vòng 1}
+\frametitle{Bước 1.5 -- Kết quả thực nghiệm}
 \centering
 \footnotesize
 \begin{tabular}{lrcc}
@@ -934,9 +952,13 @@ Google Trends & 4 & 0 & 0\\
 \textbf{Tổng} & \textbf{38} & \textbf{0} & \textbf{4}\\
 \bottomrule
 \end{tabular}\\[0.05cm]
-{\scriptsize Vòng 1 của B1; ``hơn'', ``kém'': CI 95\% (trường $\times$ năm) không chứa 0. Bản 5.4 chỉ bốc theo trường: 1 và 37 (số lịch sử).}
+{\scriptsize Gain (vòng 1) của B1; ``hơn'', ``kém'': CI 95\% (trường $\times$ năm) không chứa 0. Bản 5.4 chỉ bốc theo trường: 1 và 37 (số lịch sử).}
+\end{frame}
 
-\vspace{0.2cm}
+\begin{frame}
+\frametitle{Bước 1.5 -- Kết quả thực nghiệm}
+\centering
+\footnotesize
 \justifying
 \begin{columns}[T]
 \begin{column}{0.4\textwidth}
@@ -955,30 +977,282 @@ lag-1 + \code{block\_population\_ratio} & 0,1647\\
 \end{columns}
 
 \vspace{0.1cm}
-{\small Tốt nhất ở vòng 1 là \code{block\_population\_ratio}: $+0{,}0046$ [$-0{,}0168$; $0{,}0254$], CI chứa 0 $\Rightarrow$ \textbf{dừng}. Tập đặc trưng rỗng, dự báo điểm vẫn là lag-1; chuyển sang B2.}
+{\small Tốt nhất theo gain (vòng 1) là \code{block\_population\_ratio}: $+0{,}0046$ [$-0{,}0168$; $0{,}0254$], CI chứa 0 $\Rightarrow$ \textbf{dừng}. Tập đặc trưng rỗng, dự báo điểm vẫn là lag-1; chuyển sang B2.}
+\vspace{0.1cm}
+{\small\textbf{Kết luận:} không đặc trưng riêng lẻ nào hơn lag-1 chắc chắn. Kiểm định chỉ xét từng đặc trưng, nên chưa kiểm tra các tổ hợp đặc trưng.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Tương quan với mục tiêu và giữa các đặc trưng}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+Đặc trưng & Spearman với nhãn & Spearman với phần dư\\
+\midrule
+\multicolumn{3}{l}{\textit{Năm trước, tương quan cao với nhãn}}\\
+\code{score\_prior} & 0,890 & 0,035\\
+\code{prog\_prior} & 0,881 & $-0{,}096$\\
+\code{inter\_prior\_school} & 0,862 & $-0{,}074$\\
+\code{cutoff\_lag1} & $-0{,}824$ & $-0{,}159$\\
+\midrule
+\multicolumn{3}{l}{\textit{Chỉ tương quan với phần dư}}\\
+\code{score\_prior\_delta} & 0,107 & 0,319\\
+\code{block\_population\_ratio} & $-0{,}045$ & $-0{,}358$\\
+\midrule
+\multicolumn{3}{l}{\textit{Phần dư vừa, nhãn yếu đến vừa}}\\
+\code{school\_max\_lag1} & 0,550 & $-0{,}247$\\
+\code{prog\_history\_years} & 0,066 & $-0{,}222$\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2cm}
+\begin{minipage}{0.9\textwidth}\justifying
+{\scriptsize Nhãn = $\text{cutoff\_rank}$\\Phần dư $= \text{cutoff\_rank} - \text{prog\_prior}$.}
+\end{minipage}
+\end{frame}
+
+\begin{frame}
+\frametitle{Chọn mục tiêu học: phần dư hay trực tiếp}
+\centering
+{\small Cùng 38 đặc trưng, cùng cửa sổ mở rộng theo năm, cùng 5 seed; RMSE ngoài mẫu trên năm phát triển.}\\[0.2cm]
+\footnotesize
+\begin{tabular}{lrrrrrr}
+\toprule
+Mô hình \textbackslash RMSE & 2019 & 2020 & 2021 & 2022 & 2023 & Tổng hợp\\
+\midrule
+lag-1 (\code{prog\_prior}) & 0,1691 & 0,1749 & 0,1714 & 0,1741 & 0,1581 & 0,1693\\
+phần dư ($\text{cutoff\_rank} - \text{prog\_prior}$) & 0,1951 & 0,1568 & 0,1686 & 0,1718 & 0,1491 & \textbf{0,1679}\\
+trực tiếp ($\text{cutoff\_rank}$) & 0,2190 & 0,1926 & 0,1768 & 0,1735 & 0,1500 & 0,1814\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2cm}
+\begin{minipage}{0.9\textwidth}\justifying
+{\small Trực tiếp $-$ phần dư $= 0{,}0135$, CI 95\% $[0{,}0017;\ 0{,}0274]$ (bootstrap trường $\times$ năm): phần dư tốt hơn có ý nghĩa. Phần dư tốt hơn lag-1 ở 4/5 năm, kém ở 2019.}
+
+\vspace{0.1cm}
+{\scriptsize\color{TextSoft} Nguồn: \code{target-parametrization.ipynb} (gọi \code{fit\_model}, \code{SeedEnsemble}, \code{cluster\_bootstrap} của pipeline).}
+\end{minipage}
 \end{frame}
 
 %=========================================================
 \section{Xây dựng mô hình}
 %=========================================================
 
-\subsection{Mô hình phân phối và xác suất}
+\subsection{Bước 2: Thử siêu tham số}
 \begin{frame}
-\frametitle{Dự báo một phân phối cho điểm chuẩn}
-\begin{itemize}
-  \item \textbf{Không gian logit}: $g(\text{cutoff\_rank}) = \ln\frac{\text{cutoff\_rank}}{1-\text{cutoff\_rank}} \sim \mathcal{N}(\mu, \sigma^2)$. Phân vị luôn nằm trong $[0,1]$ khi đổi ngược lại.
-  \item $\hat\mu = g(\text{prog\_prior}) + \hat f$: LightGBM hồi quy trên phần thay đổi so với lag-1.
-  \item $\widehat{\text{quantile}}_{0.1}, \widehat{\text{quantile}}_{0.9}$: LightGBM hồi quy phân vị (pinball loss). Không có đặc trưng: $\hat f = 0$ (lag-1), phân vị là hằng số bằng phân vị thực nghiệm của phần thay đổi.
-  \item \textbf{Hiệu chỉnh conformal (CQR)}: đo năm trước điểm chuẩn thật nằm ngoài khoảng bao xa \textbf{tính theo độ rộng khoảng} $w$, lấy mức nới $\widehat{\text{correction}}$ để 80\% được chứa trọn, rồi áp cho năm nay:
-  \[
-  [\text{lower}, \text{upper}] = g^{-1}\!\left([\widehat{\text{quantile}}_{0.1} - \widehat{\text{correction}}\cdot w,\ \widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}\cdot w]\right)
-  \]
-  \item $\sigma$ (\code{residual}): độ lệch chuẩn sai số ngoài mẫu năm trước trong không gian $g$.
-\end{itemize}
+\frametitle{Bước 2: Các bước chọn siêu tham số}
+\centering
+\footnotesize
+\begin{tikzpicture}[
+  box/.style={draw=MainColor, rounded corners=2pt, fill=MainColor!8, align=center, minimum height=2.8cm, text width=0.15\textwidth, inner sep=3pt},
+  arr/.style={->, thick, MainColor}]
+  \node[box] (a) {\textbf{1. Đầu vào}\\[2pt] tập đặc trưng do bước 1 chọn};
+  \node[box, right=0.04\textwidth of a] (b) {\textbf{2. Lưới}\\[2pt] 27 cấu hình: $\{7,15,31\}\times\{20,40,80\}\times\{200,400,800\}$};
+  \node[box, right=0.04\textwidth of b] (c) {\textbf{3. Đánh giá}\\[2pt] cửa sổ mở rộng, RMSE, bootstrap};
+  \node[box, right=0.04\textwidth of c] (d) {\textbf{4. Sai số chuẩn (SE)}\\[2pt] Bộ đơn giản nhất không kém bộ tốt nhất quá một SE};
+  \node[box, right=0.04\textwidth of d] (e) {\textbf{5. So với gain mặc định}\\[2pt] 15 / 40 / 400; nhận khi CI 95\% của gain $> 0$};
+  \foreach \x/\y in {a/b, b/c, c/d, d/e} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
 \end{frame}
 
 \begin{frame}
-\frametitle{Từ phân phối đến xác suất trúng tuyển}
+\frametitle{Bước 2.1: Xây dựng lưới cấu hình}
+Mỗi cấu hình là một bộ ba giá trị:
+\begin{center}
+{\small
+\begin{tabular}{l l >{\raggedright\arraybackslash}p{6.2cm} l}
+\toprule
+Tham số & Khóa cấu hình & Ý nghĩa & Giá trị thử\\
+\midrule
+\textbf{Số lá} & \code{num\_leaves} & Số lá tối đa của một cây. Nhiều lá thì cây phức tạp hơn. & $\{7, 15, 31\}$\\
+\textbf{Lá tối thiểu} & \code{min\_child\_samples} & Số chương trình-năm ít nhất trong một lá. Lớn thì mỗi lá học từ nhiều dữ liệu hơn. & $\{20, 40, 80\}$\\
+\textbf{Số cây} & \code{n\_estimators} & Số cây cộng dồn. & $\{200, 400, 800\}$\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\vspace{0.2cm}
+Mặc định \code{15 / 40 / 400}.
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 2.2: Đánh giá cấu hình}
+\vspace{0.3cm}
+\begin{center}
+\scalebox{1.6}{\begin{tikzpicture}[font=\tiny]
+  \foreach \c in {0,...,8} \node[text=TextSoft] at (\c*0.6+0.3, 0.35) {\number\numexpr 2018+\c\relax};
+  \foreach \r in {0,...,4} {
+    \pgfmathtruncatemacro{\Y}{2019+\r}
+    \node[font=\scriptsize, anchor=east] at (-0.1, -0.5*\r) {chấm \Y};
+    \foreach \c in {0,...,8} {
+      \pgfmathtruncatemacro{\yy}{2018+\c}
+      \pgfmathsetmacro{\xx}{0.6*\c+0.3}
+      \pgfmathsetmacro{\yc}{-0.5*\r}
+      \ifnum\yy<\Y \node[cell,tr] at (\xx,\yc) {}; \fi
+      \ifnum\yy=\Y \node[cell,pr] at (\xx,\yc) {}; \fi
+      \ifnum\yy>\Y \ifnum\yy<2024 \node[cell,no] at (\xx,\yc) {}; \fi \fi
+      \ifnum\yy>2023 \ifnum\yy<2026 \node[cell,ho] at (\xx,\yc) {}; \fi \fi
+      \ifnum\yy=2026 \node[cell,fc] at (\xx,\yc) {}; \fi
+    }
+  }
+\end{tikzpicture}}
+\end{center}
+\vspace{0.05cm}
+\begin{center}\windowLegend\end{center}
+\raggedright
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 2.3: Kiểm tra sai số chuẩn (SE)}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+{\textbf{Sai số chuẩn (SE)}: độ lệch chuẩn của một ước lượng, cho biết kết quả dao động bao nhiêu nếu lấy lại dữ liệu khác.}
+
+\vspace{0.08cm}
+{
+\textbf{Bộ tốt nhất}: RMSE thấp nhất.\\[0.15cm]
+$\Delta = \text{RMSE}(\text{ứng viên}) - \text{RMSE}(\text{bộ tốt nhất})$\\[0.1cm]
+$\text{SE} = \sqrt{\dfrac{1}{B-1}\sum_{b=1}^{B}(\Delta_b - \bar\Delta)^2}$, $B = 500$ lần bootstrap ghép cặp, $\Delta_b$ là $\Delta$ của lần thứ $b$.
+}
+
+\vspace{0.15cm}
+{\scriptsize $\Delta \le$ SE nghĩa là khác biệt có thể do ngẫu nhiên, chưa đủ cơ sở để chọn bộ phức tạp hơn.}
+
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{center}
+\begin{tikzpicture}[
+  st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.6pt, text width=3.9cm, align=center, font=\scriptsize, inner sep=2pt, minimum height=0.6cm},
+  dec/.style={diamond, aspect=2.4, draw=MainColor, fill=white, line width=0.6pt, align=center, font=\scriptsize, inner sep=0pt},
+  arr/.style={-{Stealth[length=1.4mm]}, line width=0.6pt, draw=TextSoft}]
+\node[st] (a) {\textbf{1. Bốc lại}\\ chọn trường và năm, có hoàn lại};
+\node[st, below=0.26cm of a] (b) {\textbf{2. Tính chênh lệch}\\ RMSE(ứng viên) $-$ RMSE(tốt nhất) trên mẫu};
+\node[st, below=0.26cm of b] (c) {\textbf{3. Lặp 500 lần}\\ mỗi lần một chênh lệch};
+\node[st, below=0.26cm of c] (d) {\textbf{4. SE}\\ độ lệch chuẩn của 500 chênh lệch};
+\node[dec, below=0.26cm of d] (e) {\textbf{5.} $\Delta \le$ SE?};
+\node[font=\scriptsize, text=GoodGreen, below=0.15cm of e] (f) {\textbf{Có}: đủ điều kiện};
+\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
+\draw[arr] (e) -- (f);
+\end{tikzpicture}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 2.3: Chọn bộ đơn giản nhất}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+Ứng viên \textbf{đủ điều kiện} khi $\Delta \le$ SE. Trong các bộ đủ điều kiện, chọn theo thứ tự:
+\begin{enumerate}\setlength{\itemsep}{0.3em}
+  \item ít \textbf{lá} nhất (\code{num\_leaves});
+  \item ít \textbf{cây} nhất (\code{n\_estimators});
+  \item \textbf{lá tối thiểu} lớn nhất (\code{min\_child\_samples}).
+\end{enumerate}
+
+\vspace{0.2cm}
+Lý do: các bộ đủ điều kiện không khác nhau có ý nghĩa, nên chọn bộ đơn giản, ít khớp nhiễu hơn.
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+{\small Trên dữ liệu thật (bước 1 chọn 0 đặc trưng): cả 27 bộ cùng RMSE 0,1693, $\Delta = 0$, SE $= 0$, nên đều đủ điều kiện.}
+
+\vspace{0.15cm}
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+Bộ ít lá, ít cây nhất & Lá & Cây & Lá tối thiểu\\
+\midrule
+7 / 20 / 200 & 7 & 200 & 20\\
+7 / 40 / 200 & 7 & 200 & 40\\
+\textbf{7 / 80 / 200 (chọn)} & \textbf{7} & \textbf{200} & \textbf{80}\\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.2cm}
+{\scriptsize Lá ít nhất: 7 (9 bộ) $\rightarrow$ cây ít nhất: 200 (3 bộ) $\rightarrow$ lá tối thiểu lớn nhất: 80 $\rightarrow$ chọn 7 / 80 / 200.}
+
+{\scriptsize\color{TextSoft} Nguồn: \code{reports/evaluation.json} (\code{tuning}).}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 2.4: Kiểm tra gain}
+\textbf{Gain} đo ứng viên tốt hơn mặc định bao nhiêu:
+\[
+\text{gain} = \text{RMSE}(\text{mặc định}) - \text{RMSE}(\text{ứng viên})
+\]
+
+\vspace{0.2cm}
+\begin{block}{Trên dữ liệu thật}
+\small Bước 1 không chọn đặc trưng, nên mọi bộ của lưới đều cho dự báo lag-1: gain $= 0$, CI $[0; 0]$. Bước 2 vẫn chạy nhưng không nhận; bộ mặc định được giữ.
+\end{block}
+
+\vspace{0.15cm}
+{\scriptsize Lưu ý dấu: \textbf{$\Delta$} ở Bước 2.3 và \textbf{gain} ở đây đổi dấu cho nhau.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 2: Kết quả}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\textbf{Trên dữ liệu thật: bước 1 chọn 0 đặc trưng}
+\begin{itemize}\small\setlength{\itemsep}{0.3em}
+  \item Không có đặc trưng nên mọi cấu hình cho cùng dự báo lag-1: cả 27 bộ có RMSE \textbf{0,1693}, $\Delta = 0$, SE $= 0$.
+  \item Quy tắc chọn bộ đơn giản nhất cho \textbf{7 / 80 / 200}.
+  \item Gain so với mặc định 15 / 40 / 400 bằng 0, CI 95\% $[0;\ 0]$: \bad{không nhận}, giữ mặc định.
+\end{itemize}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{block}{Kết luận bước 2}
+\small Không cấu hình nào được nhận. Bước 2 chỉ có tác dụng khi bước 1 nhận ít nhất một đặc trưng. Mô hình cuối cùng là lag-1 cộng phần phân phối (bước 3).
+\end{block}
+
+\vspace{0.2cm}
+{\scriptsize\color{TextSoft} Nguồn: \code{reports/evaluation.json} (\code{tuning}: \code{trials}, \code{best}, \code{gain}, \code{ci\_low}, \code{ci\_high}).}
+\end{column}
+\end{columns}
+\end{frame}
+
+\subsection{Bước 3: Đầu ra của mô hình}
+\begin{frame}
+\frametitle{Bước 3: Định nghĩa}
+Thay vì một con số, mô hình dự báo \textbf{một khoảng có xác suất}.
+
+\vspace{0.5cm}
+\begin{itemize}
+  \item \textbf{Không gian logit}: $g(p) = \ln\dfrac{p}{1-p}$, với $p = \text{cutoff\_rank} \in (0,1)$. Hàm $g$ đưa $(0,1)$ về $\mathbb{R}$; đổi ngược bằng $g^{-1}$ thì luôn ra trong $(0,1)$.
+  \item $g(\text{cutoff\_rank}) \sim \mathcal{N}(\mu, \sigma^2)$, trong đó:
+  \begin{itemize}
+    \item $\hat\mu = g(\text{prog\_prior}) + \hat f$: lag-1 cộng phần thay đổi $\hat f$ (khi không có đặc trưng, $\hat f = 0$).
+    \item $\sigma$ (\code{residual}): độ lệch chuẩn sai số ngoài mẫu năm trước, đo trong không gian $g$.
+  \end{itemize}
+\end{itemize}
+
+\vspace{0.2cm}
+{\footnotesize Ví dụ: $g(0{,}5) = 0$, $g(0{,}8) = \ln 4 \approx 1{,}39$, $g(0{,}2) \approx -1{,}39$. Khoảng cách gần 0 và 1 bị giãn ra trên thang logit.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Khoảng dự báo và hiệu chỉnh CQR}
+\begin{itemize}
+  \item \textbf{Phân vị}: LightGBM hồi quy phân vị 0,1 và 0,9 với pinball loss $\rho_\tau(u) = u\,(\tau - \mathbf{1}[u<0])$. Không có đặc trưng thì hai phân vị là hằng số, lấy từ phân vị thực nghiệm của phần thay đổi.
+  \item \textbf{Hiệu chỉnh CQR}: trên năm trước, đo điểm thật nằm ngoài khoảng bao xa theo độ rộng $w$. Lấy mức nới $\widehat{\text{correction}}$ sao cho 80\% điểm được chứa trọn. Áp cho năm nay:
+\end{itemize}
+\[
+[\text{lower}, \text{upper}] = g^{-1}\!\left([\widehat{\text{quantile}}_{0.1} - \widehat{\text{correction}}\cdot w,\ \widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}\cdot w]\right)
+\]
+\vspace{0.1cm}
+{\footnotesize Mục đích của CQR: điều chỉnh để độ bao phủ gần 80\% thay vì để LightGBM tự đoán.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Xác suất trúng tuyển}
 Thí sinh đỗ khi phân vị của mình không lớn hơn phân vị điểm chuẩn. Vì $g$ đồng biến:
 \[
 \text{probability}_{\text{student},\text{program},\text{block},\text{year}}
@@ -1010,37 +1284,14 @@ top 16\% & $\Phi(-1) \approx 0{,}16$ & rủi ro cao\\
 \end{columns}
 \end{frame}
 
-\subsection{Kết quả thực nghiệm}
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B2 -- Siêu tham số}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\textbf{Thủ tục}
-\begin{enumerate}\small\setlength{\itemsep}{0.3em}
-  \item Đầu vào: tập đặc trưng do B1 chọn.
-  \item Mỗi cấu hình là một ứng viên: số lá $\{7, 15, 31\}$ $\times$ lá tối thiểu $\{20, 80\}$ $\times$ số cây $\{200, 400, 800\}$ = \textbf{18}.
-  \item Chấm như B1 (cửa sổ mở rộng, RMSE, bootstrap), so với cấu hình mặc định 15 / 40 / 400. Cấu hình tốt nhất qua quy tắc thì nhận.
-\end{enumerate}
-\end{column}
-\begin{column}{0.48\textwidth}
-\textbf{Kết quả}
-\begin{itemize}\small\setlength{\itemsep}{0.3em}
-  \item B1 chọn \textbf{0} đặc trưng, nên cây không có gì để chia: mọi cấu hình cho cùng dự báo lag-1. Gain 0, \bad{không nhận}, giữ mặc định.
-  \item \textbf{Ablation}: không có thay đổi nào được nhận ở B1, B2.
-  \item \textit{Lịch sử}: bản 5.4 chỉ bốc theo trường nên nhận \code{block\_population\_ratio}; holdout của nó kém lag-1 (0,1930 so với 0,1617).
-\end{itemize}
-\end{column}
-\end{columns}
-\end{frame}
-
-\begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: B3 -- Phân phối}
+\frametitle{Chọn phân phối}
 \begin{columns}[T]
 \begin{column}{0.44\textwidth}
 {\scriptsize\textbf{Ứng viên} 2 $\times$ 2. Không gian: \code{raw} (phân vị gốc) hoặc \code{logit} ($g$). $\sigma$: \code{residual} (sai số năm trước, chung) hoặc \code{interval} (suy từ khoảng 80\%, riêng từng chương trình). Chấm bằng log loss, so với phân phối của lag-1.\par}
 
 \vspace{0.1cm}
-\textbf{Năm phát triển}
+\textbf{Năm phát triển 2019--2023}
 
 \vspace{0.05cm}
 \footnotesize
@@ -1056,12 +1307,21 @@ raw / interval\textsuperscript{*} & 0,0822 & 0,3306 & 0,0323\\
 \end{tabular}
 
 \vspace{0.15cm}
-{\scriptsize * phân phối lag-1. Hơn nó 0,0643 [0,0269; 0,1256]: \good{nhận}. Log loss phạt nặng nhất khi mô hình tự tin mà sai.}
+{\scriptsize * phân phối lag-1. Hơn nó 0,0643 [0,0269; 0,1256]: \good{nhận}.}
 \end{column}
 \begin{column}{0.52\textwidth}
-\textbf{Độ bao phủ} (lý tưởng 0,80)
+\begin{block}{Quyết định}
+\small Chọn \textbf{logit / residual}. Log loss phạt nặng nhất khi mô hình tự tin mà sai.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
 
-\vspace{0.1cm}
+\begin{frame}
+\frametitle{Độ bao phủ sau CQR}
+\textbf{Độ bao phủ} là tỉ lệ điểm chuẩn thật nằm trong khoảng dự báo. Mục tiêu: \textbf{0,80}.
+
+\vspace{0.15cm}
 \footnotesize
 \begin{tabular}{llrrr}
 \toprule
@@ -1078,24 +1338,23 @@ Năm & Tập & Thô & Sau CQR & Độ rộng\\
 
 \vspace{0.15cm}
 {\scriptsize Năm sốc (2020: đề dễ; 2025: điểm gãy CT2018) bao phủ 0,638, năm thường 2021--2024 0,825. Năm 2025: mức nới học từ 2024 âm ($-$0,106) nên khoảng hẹp lại. Nới theo tỷ lệ độ rộng nên không khoảng nào bị lật.}
-\end{column}
-\end{columns}
 \end{frame}
 
+\subsection{Phát hành}
 \begin{frame}
-\frametitle{Phương pháp kiểm nghiệm: Phát hành -- Sổ quyết định}
+\frametitle{Sổ quyết định}
 \centering
 \footnotesize
 \begin{tabular}{llll}
 \toprule
 Bước & Ứng viên tốt nhất & Gain [CI 95\%] & Kết quả\\
 \midrule
-B1 & \code{block\_population\_ratio} & 0,0046 [$-$0,0168; 0,0254] & \bad{dừng}\\
-B2 & (không có đặc trưng) & 0 & \bad{không nhận}\\
-B3 & logit / residual & 0,0643 [0,0269; 0,1256] & \good{nhận}\\
+Bước 1 & \code{block\_population\_ratio} & 0,0046 [$-$0,0168; 0,0254] & \bad{dừng}\\
+Bước 2 & (không có đặc trưng) & 0 & \bad{không nhận}\\
+Bước 3 & logit / residual & 0,0643 [0,0269; 0,1256] & \good{nhận}\\
 \bottomrule
 \end{tabular}\\[0.05cm]
-{\scriptsize B1, B2: RMSE; B3: log loss so với phân phối của lag-1 (raw / interval). CI: bootstrap trường $\times$ năm.}
+{\scriptsize Bước 1, 2: RMSE; bước 3: log loss so với phân phối của lag-1 (raw / interval). CI: bootstrap trường $\times$ năm.}
 
 \vspace{0.3cm}
 \raggedright
@@ -1185,11 +1444,11 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \frametitle{Bản phát hành, API và giao diện}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
-\textbf{Bản phát hành} \code{20261215-085609-fac391}
+\textbf{Bản phát hành} \code{20261216-142111-63b5ea}
 \begin{itemize}\small
   \item Mốc lag-1 (không đặc trưng, phân vị lưu dạng hằng số) + logit / residual: đúng kết quả của B1--B3. API trả \code{predictor} = \code{lag1}.
   \item Kèm dự báo ngoài mẫu 2020--2025 (18.583 chương trình-năm) làm \textbf{lịch sử dự báo}.
-  \item Pipeline và notebook cho cùng kết quả holdout (bao phủ 0,699; log loss 0,2612).
+  \item Pipeline tất định: hai lần chạy \code{train} cho cùng metadata và cùng lịch sử dự báo (holdout: bao phủ 0,699; log loss 0,2612).
 \end{itemize}
 \end{column}
 \begin{column}{0.48\textwidth}
@@ -1266,7 +1525,6 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \begin{frame}
 \frametitle{Tài liệu tham khảo}
 \scriptsize
-% Slide không trích dẫn trong nội dung: liệt kê toàn bộ docs/report/references.bib (dùng chung với báo cáo).
 \nocite{*}
 \setbeamertemplate{bibliography item}[text]
 \bibliographystyle{IEEEtran}

@@ -184,3 +184,39 @@ def test_correlated_groups_and_accept_rule():
     frame = pd.DataFrame({"a": x, "b": x + rng.normal(0, 0.01, x.size), "c": rng.normal(size=500)})
     assert correlated_groups(frame, ["a", "b", "c"], 0.9) == [["a", "b"]]
     assert accept({"ci_low": 0.01}, [{"ci_low": 0.02}]) and not accept({"ci_low": 0.01}, [{"ci_low": -0.01}])
+
+
+def _trial(leaves, child, trees, pred_frame):
+    rmse_value = float(np.sqrt(np.mean((pred_frame["cutoff_rank"] - pred_frame["mu"]) ** 2)))
+    return {"num_leaves": leaves, "min_child_samples": child, "n_estimators": trees, "rmse": rmse_value,
+            "pred": pred_frame}
+
+
+def test_one_se_rule_prefers_simplest_config_within_one_se_of_best():
+    from admission_core.modeler.training import one_se_best
+    rng = np.random.default_rng(0)
+    n = 400
+    frame = pd.DataFrame({"school_id": rng.integers(0, 40, n), "score_year": rng.integers(2019, 2024, n),
+                          "cutoff_rank": rng.uniform(0.05, 0.95, n)})
+    noise = rng.normal(0, 0.05, n)
+    best_pred = frame.assign(mu=frame.cutoff_rank + noise)
+    # Bộ đơn giản hơn lệch nhẹ (nằm trong sai số chuẩn); bộ phức tạp hơn lệch rõ rệt (ngoài sai số chuẩn).
+    close = frame.assign(mu=frame.cutoff_rank + noise + 0.001)
+    far = frame.assign(mu=frame.cutoff_rank + noise + 0.3)
+    trials = [_trial(31, 20, 800, best_pred), _trial(7, 20, 200, close), _trial(15, 20, 400, far)]
+    chosen = one_se_best(trials, reps=300, seed=1)
+    assert (chosen["num_leaves"], chosen["n_estimators"]) == (7, 200)
+    assert chosen["diff"] <= chosen["se"]
+
+
+def test_one_se_rule_returns_best_when_all_others_are_worse():
+    from admission_core.modeler.training import one_se_best
+    rng = np.random.default_rng(1)
+    n = 300
+    frame = pd.DataFrame({"school_id": rng.integers(0, 30, n), "score_year": rng.integers(2019, 2024, n),
+                          "cutoff_rank": rng.uniform(0.05, 0.95, n)})
+    noise = rng.normal(0, 0.05, n)
+    trials = [_trial(7, 20, 200, frame.assign(mu=frame.cutoff_rank + noise)),
+              _trial(31, 80, 800, frame.assign(mu=frame.cutoff_rank + noise + 0.5))]
+    chosen = one_se_best(trials, reps=200, seed=2)
+    assert (chosen["num_leaves"], chosen["min_child_samples"], chosen["n_estimators"]) == (7, 20, 200)

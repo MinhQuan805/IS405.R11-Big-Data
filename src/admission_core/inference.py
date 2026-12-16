@@ -109,7 +109,7 @@ class Predictor:
     def score_at_rank(self, year: int, block: str, rank: float) -> float:
         """Điểm tương ứng một phân vị: mức điểm thấp nhất trên phổ điểm có rank_ge <= rank.
 
-        Cùng quy tắc với phép đổi dự báo ra điểm ở model-training.ipynb mục 6.
+        Cùng quy tắc với phép đổi dự báo ra điểm ở verify_spec_numbers.py (đối chiếu năm dự báo, mục 6.6).
 
         Args:
             year: năm phổ điểm.

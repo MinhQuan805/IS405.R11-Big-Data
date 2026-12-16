@@ -36,7 +36,8 @@ lag-1 (điểm chuẩn năm trước tính theo phân vị).
   điểm chuẩn thật).
 - Đối chiếu với điểm chuẩn thật 2026 (596 chương trình): MAE 1,21 điểm, mốc giữ nguyên điểm 2025 là 1,19; phần chênh là sai số quy đổi qua phổ điểm 2025.
 
-Nguồn số liệu: `reports/evaluation.json` (pipeline) và `reports/model_training.json` (notebook), hai bản trùng nhau.
+Nguồn số liệu: `reports/evaluation.json` (pipeline, `python -m admission_core train`) và `reports/spec_verification.json`
+(`scripts-processing/verify_spec_numbers.py --with-model`: K-fold, đối chiếu năm dự báo và các số kiểm chứng khác).
 
 ## Tài liệu
 
@@ -51,7 +52,7 @@ Nguồn số liệu: `reports/evaluation.json` (pipeline) và `reports/model_tra
 | [docs/draft/statistics-cheatsheet.md](docs/draft/statistics-cheatsheet.md) | Thuật ngữ và công thức thống kê |
 | [docs/report/main-report/main.tex](docs/report/main-report/main.tex) | Báo cáo dạng bài báo (IEEEtran, tiếng Anh) |
 | [docs/report/slide/main.tex](docs/report/slide/main.tex) | Slide thuyết trình (Beamer, tiếng Việt) |
-| [docs/report/references.bib](docs/report/references.bib) | Tài liệu tham khảo (BibTeX) dùng chung cho báo cáo và slide |
+| [docs/report/main-report/references.bib](docs/report/main-report/references.bib), [docs/report/slide/references.bib](docs/report/slide/references.bib) | Tài liệu tham khảo (BibTeX) của báo cáo và slide, hai bản giống hệt nhau |
 | [docs/references/CLAUDE.md](docs/references/CLAUDE.md) | Tóm tắt các tài liệu tham khảo và ánh xạ sang nội dung đề tài |
 
 ## Chạy nhanh
@@ -75,8 +76,9 @@ src/admission_core/
                                   huấn luyện, chọn đặc trưng, CQR, phát hành
   probability.py, release.py      xác suất, phát hành bất biến
   inference.py, api.py, cli.py    BE và dòng lệnh
-test/                             kiểm thử Cleaner, Spark, toán, API
-scripts-processing/notebooks/     prototype.py (bản tham chiếu), feature-analysis.ipynb, model-training.ipynb
+test/                             kiểm thử Cleaner, Spark, toán, API, đồng bộ tài liệu
+scripts-processing/notebooks/     feature-analysis.ipynb (khảo sát đặc trưng), target-parametrization.ipynb (so hai mục tiêu)
+scripts-processing/verify_spec_numbers.py   số kiểm chứng cho tài liệu -> reports/spec_verification.json
 scripts-fetching/                 Fetcher: thu thập Google Trends
 frontend/                         giao diện Next.js gọi API
 lakehouse/, models/releases/, reports/   đầu ra sinh ra khi chạy

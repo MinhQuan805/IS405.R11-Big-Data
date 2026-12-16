@@ -12,8 +12,8 @@ Tài liệu này mô tả cách các quy tắc đó được cài đặt.
   MLlib không có hàm mất mát phân vị.
 - **Phục vụ không phụ thuộc Spark.** Dự báo năm dự báo được tính sẵn lúc phát hành; API chỉ tra phổ điểm và áp công thức xác
   suất.
-- **Bản tham chiếu.** Bảng Gold trùng từng bit (sau khi làm tròn 10 chữ số thập phân) với
-  [prototype.py](../../scripts-processing/notebooks/prototype.py), bản pandas/duckdb dùng cho hai notebook.
+- **Một cài đặt.** Không có bản tham chiếu song song: notebook trong `scripts-processing/notebooks/` và
+  [verify_spec_numbers.py](../../scripts-processing/verify_spec_numbers.py) chỉ đọc lakehouse và gọi hàm của `admission_core`.
 - **Cấu hình duy nhất:** [config/pipeline.yaml](../../config/pipeline.yaml).
 
 ## 2. Luồng dữ liệu
@@ -88,7 +88,7 @@ hiện tại > 0 trên năm phát triển, và ở bước có huấn luyện l�
 
 1. `forward_feature_selection`: chọn tiến dần từ lag-1; ứng viên là cả bể `CANDIDATE_FEATURES` và các khối đặc trưng có
    |Spearman| > `model.group_threshold` (`correlated_groups`).
-2. `tune`: lưới `num_leaves × min_child_samples × n_estimators`; cấu hình tốt nhất chỉ thay `model.params` khi được nhận.
+2. `tune`: lưới `num_leaves × min_child_samples × n_estimators`; chọn bộ đơn giản nhất trong một sai số chuẩn của bộ tốt nhất (D26); bộ này chỉ thay `model.params` khi được nhận.
    Ablation: bỏ từng thay đổi đã nhận khỏi mô hình cuối.
 3. Dự báo ngoài mẫu mọi năm trong hai không gian `raw` và `logit`, có hồi quy phân vị và CQR chuẩn hóa theo độ rộng khoảng
    (`cqr_scores`, `conformal_bounds`, D22; khoảng không thể bị lật).

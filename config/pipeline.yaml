@@ -75,7 +75,7 @@ model:
     reg_lambda: 1.0
   search_space:
     num_leaves: [7, 15, 31]
-    min_child_samples: [20, 80]
+    min_child_samples: [20, 40, 80]
     n_estimators: [200, 400, 800]
 
 # Bản phát hành là kết quả của chuỗi quyết định trên năm phát triển (đặc tả D21); so sánh trên holdout chỉ để báo cáo.

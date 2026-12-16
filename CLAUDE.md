@@ -54,11 +54,11 @@ sửa).
 ## 4. Quy ước cho báo cáo và slide
 
 - **Báo cáo** (`docs/report/main-report/main.tex`): mẫu IEEEtran journal theo `docs/report/sample-report/`; tiếng Anh mức B1–B2
-  (câu ngắn, từ thông dụng); dài 6–8 trang; tài liệu tham khảo nằm trong tệp BibTeX dùng chung `docs/report/references.bib` (chủ dự án chọn nguồn; không tự thêm). Biên dịch:
+  (câu ngắn, từ thông dụng); dài 6–8 trang; tài liệu tham khảo nằm trong `docs/report/main-report/references.bib`, giống hệt `docs/report/slide/references.bib` (chủ dự án chọn nguồn; không tự thêm; sửa một bản thì chép sang bản kia, `test/test_docs_sync.py` kiểm tra). Biên dịch:
   `latexmk -xelatex main.tex` (cần XeLaTeX cho tên tiếng Việt). Kiểm tra số trang và cảnh báo `Overfull` sau mỗi lần sửa.
 - **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. 8 phần: Giới thiệu, Phát biểu bài toán,
   Kiến trúc hệ thống, Phân tích đặc trưng, Xây dựng mô hình, Triển khai hệ thống, Kết luận, Tài liệu tham khảo. Slide không
-  `\cite` trong nội dung; phần cuối liệt kê toàn bộ `docs/report/references.bib` (`\nocite{*}`), tệp dùng chung với báo cáo.
+  `\cite` trong nội dung; phần cuối liệt kê toàn bộ `docs/report/slide/references.bib` (`\nocite{*}`), giống hệt tệp của báo cáo.
 - Nút Build của LaTeX Workshop dùng recipe `latexmk (xelatex)` khai báo trong `.vscode/settings.json`; không đổi về
   pdflatex vì `fontspec` cần XeLaTeX.
 - Tệp sinh ra khi biên dịch (`*.aux`, `*.log`, `*.pdf` tạm…) không phải tài liệu; nên biên dịch ra thư mục tạm
@@ -67,6 +67,8 @@ sửa).
 ## 5. Quy tắc làm việc khác
 
 - **Không commit, không push** trừ khi người dùng yêu cầu rõ.
+- **Video (`video/`) chỉ thay đổi khi có chỉ thị trực tiếp là thay đổi**, còn không thì giữ nguyên, kể cả khi nội dung không
+  khớp pipeline hiện tại (đặc tả #26).
 - Chủ dự án muốn agent tự chọn phương pháp và ghi quyết định vào đặc tả (mục 9.1) để rà soát sau; không dừng lại hỏi về lựa
   chọn phương pháp.
 - Chỉ có một cài đặt xử lý dữ liệu trên Spark; không thêm backend thay thế hay lớp chuyển đổi.

@@ -86,7 +86,8 @@ phổ điểm dùng phổ điểm gần nhất và có `score_prior_proxy_cdf = 
 | --- | --- |
 | `reports/clean_audit.json` | Cleaner: số dòng đọc, theo `clean_issue`, sửa mã hóa, phân giải ngành, số dòng các bảng Silver |
 | `reports/modeler_audit.json` | Modeler: số mốc phổ điểm, số cặp thí sinh-tổ hợp theo năm, số dòng theo `scope_reason`, số chương trình-năm có nhãn, số dòng Gold theo năm |
-| `reports/feature_analysis.json`, `reports/model_training.json` | Kết quả hai notebook (đặc tả mục 5.5, 6) |
+| `reports/feature_analysis.json` | Notebook `feature-analysis` (không thuộc pipeline): mô tả đặc trưng, PACF, kiểm nghiệm dòng hệ số (đặc tả mục 5) |
+| `reports/spec_verification.json` | `scripts-processing/verify_spec_numbers.py`: số kiểm chứng cho tài liệu; `lịch sử (bản phát hành cũ)` kiểm lại số của các bản phát hành 5.2–5.4 còn lưu; với `--with-model` thêm K-fold (mục 6.1), đối chiếu năm dự báo (mục 6.6) và các khóa `lịch sử 5.4 ...`, `lịch sử 5.1 ...` dựng lại số lịch sử (đặc tả mục 10, bản 5.6) |
 | `reports/evaluation.json` | Giao thức; chuỗi quyết định: `feature_selection` (`steps`: mỗi vòng có ứng viên tốt nhất, mức lợi, CI, `seed_check`, `candidates`; `groups`), `tuning` (`accepted`, `gain`, `ci_low`, `ci_high`, `best`, `trials`), `distribution` (`development`, `vs_lag1`, `accepted`), `decisions` (sổ quyết định), `ablation`, `predictor` (`lightgbm` hoặc `lag1`), `protocol.bootstrap` (bootstrap hai chiều theo trường và năm, D23); chỉ số năm phát triển và holdout (`rmse_gain_bootstrap` có `years`); bản phát hành |
 | `reports/out_of_time_predictions.parquet` | Dự báo ngoài mẫu từng chương trình-năm: `mu` (thang `cutoff_rank`), `mu_space`, `y_space`, `q10..q90` (không gian mô hình), `lo`, `hi` (thang `cutoff_rank`), `sigma_*` |
 

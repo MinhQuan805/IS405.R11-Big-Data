@@ -4,9 +4,11 @@ Chạy từ thư mục gốc dự án:
     .venv\\Scripts\\python.exe scripts-processing\\verify_spec_numbers.py
 
 Kết quả ghi vào reports/spec_verification.json. Mỗi khóa trong JSON tương ứng một nhóm số trong đặc tả
-(ghi chú `mục` ở đầu từng khóa). Các số kết quả mô hình (mục 5.5, 6.x) được đọc từ reports/*.json
-và models/releases/*/metadata.json, không tính lại ở đây, trừ khoảng tin cậy toàn bể (mục 5.5) được
-tính lại bằng cùng hàm của notebook.
+(ghi chú `mục` ở đầu từng khóa). Các số kết quả mô hình (mục 6.x) được đọc từ reports/evaluation.json (pipeline)
+và models/releases/*/metadata.json. Với --with-model, script tính thêm bằng hàm của admission_core: khoảng tin cậy
+toàn bể và mã hóa school_major_city (mục 5.5), K-fold ngẫu nhiên (mục 6.1), đối chiếu năm dự báo (mục 6.6) và vòng 1
+của bản 5.4 với bootstrap chỉ theo trường (số lịch sử). Số lịch sử của các bản phát hành cũ (5.2–5.4) được tính lại từ
+models/releases/<bản>/backtest.parquet và forecast.parquet.
 """
 from __future__ import annotations
 
@@ -170,50 +172,359 @@ def pair_checks() -> dict:
     return out
 
 
-def weighted_and_full_pool_gain() -> dict:
-    """Khoảng tin cậy của RMSE(lag-1) − RMSE(toàn bể) trên năm phát triển, cùng cách làm của notebook."""
-    sys.path.insert(0, str(ROOT / "scripts-processing" / "notebooks"))
-    import prototype as P  # noqa: WPS433 (script-local import)
+def _model_data():
+    """Cấu hình, Gold (đọc bằng hàm của pipeline) và các dòng có nhãn đến năm phát triển cuối."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from admission_core.config import load_config  # noqa: WPS433 (script-local import)
+    from admission_core.modeler.run import load_gold  # noqa: WPS433
+    from admission_core.modeler.training import labelled  # noqa: WPS433
 
-    ref = P.load_reference()
-    config = ref["config"]
-    dev = list(config["evaluation"]["development_years"])
-    params = dict(config["model"]["params"])
-    reps, seed = int(config["evaluation"]["bootstrap_reps"]), int(config["evaluation"]["seed"])
-    gold = ref["gold"]
-    data = gold[gold.cutoff_rank.notna() & (gold.score_year <= max(dev))].reset_index(drop=True)
-    in_dev = data.score_year.isin(dev)
-    y = data.loc[in_dev, "cutoff_rank"]
-    clusters = data.loc[in_dev, "school_id"]
-    lag1 = data.loc[in_dev, "prog_prior"]
-    full = P.expanding_oof(data, P.ALL_FEATURES, params, dev).loc[in_dev]
-    g = P.cluster_bootstrap_gain(y, lag1, full, clusters, data.loc[in_dev, "score_year"], reps, seed)
+    config = load_config(ROOT / "config" / "pipeline.yaml")
+    ev = config["evaluation"]
+    dev = list(ev["development_years"])
+    params = {**dict(config["model"]["params"]), "seeds": list(config["model"]["seeds"])}
+    gold = load_gold(config)
+    data = labelled(gold)
+    data = data[data.score_year <= max(dev)].reset_index(drop=True)
+    return config, gold, data, dev, params, int(ev["bootstrap_reps"]), int(ev["seed"])
+
+
+def _gain_vs_lag1(pred, reps, seed) -> dict:
+    """RMSE(lag-1) − RMSE(mô hình) trên các dòng của `pred` (kết quả expanding_predictions), bootstrap hai chiều."""
+    from admission_core.modeler.training import cluster_bootstrap  # noqa: WPS433
+
+    return cluster_bootstrap(pred.school_id, pred.score_year, (pred.cutoff_rank - pred.prog_prior) ** 2,
+                             (pred.cutoff_rank - pred.mu) ** 2, reps, seed, root=True)
+
+
+def weighted_and_full_pool_gain() -> dict:
+    """Khoảng tin cậy của RMSE(lag-1) − RMSE(toàn bể 38 đặc trưng) trên năm phát triển (hàm của pipeline)."""
+    from admission_core.modeler.features import CANDIDATE_FEATURES  # noqa: WPS433
+    from admission_core.modeler.training import expanding_predictions  # noqa: WPS433
+
+    _, _, data, dev, params, reps, seed = _model_data()
+    pred = expanding_predictions(data, CANDIDATE_FEATURES, params, dev, quantiles=False)
+    g = _gain_vs_lag1(pred, reps, seed)
     return {"lag1_minus_full_pool_gain": r(g["gain"], 5), "ci_low": r(g["ci_low"], 5),
-            "ci_high": r(g["ci_high"], 5), "n": int(in_dev.sum())}
+            "ci_high": r(g["ci_high"], 5), "n": int(len(pred))}
 
 
 def city_encoding_checks() -> dict:
     """#17: mã hóa school_major_city (0 tỉnh khác, 1 Hà Nội, 2 TP HCM) so với hai cờ nhị phân (phương án A), mỗi cách là một
     ứng viên vòng 1 của bước 1 (so với lag-1, bootstrap hai chiều, D21, D23)."""
-    sys.path.insert(0, str(ROOT / "scripts-processing" / "notebooks"))
-    import prototype as P  # noqa: WPS433 (script-local import)
+    from admission_core.modeler.training import expanding_predictions  # noqa: WPS433
 
-    ref = P.load_reference()
-    config = ref["config"]
-    dev = list(config["evaluation"]["development_years"])
-    params = dict(config["model"]["params"])
-    reps, seed = int(config["evaluation"]["bootstrap_reps"]), int(config["evaluation"]["seed"])
-    gold = ref["gold"]
-    data = gold[gold.cutoff_rank.notna() & (gold.score_year <= max(dev))].reset_index(drop=True)
+    _, _, data, dev, params, reps, seed = _model_data()
     data = data.assign(school_in_hanoi=(data.school_major_city == 1).astype(float),
                        school_in_hcmc=(data.school_major_city == 2).astype(float))
-    in_dev = data.score_year.isin(dev)
-    d = data.loc[in_dev]
     out = {}
     for name, feats in (("ordinal_0_1_2", ["school_major_city"]), ("two_flags", ["school_in_hanoi", "school_in_hcmc"])):
-        pred = P.expanding_oof(data, feats, params, dev).loc[in_dev]
-        g = P.cluster_bootstrap_gain(d.cutoff_rank, d.prog_prior, pred, d.school_id, d.score_year, reps, seed)
+        g = _gain_vs_lag1(expanding_predictions(data, feats, params, dev, quantiles=False), reps, seed)
         out[name] = {k: r(v, 5) for k, v in g.items()}
+    return out
+
+
+def school_only_round1() -> dict:
+    """Số lịch sử bản 5.4 (mục 5.5, D21): vòng 1 của bước 1 với bootstrap **chỉ theo trường** (mọi dòng chung một năm khi
+    lấy mẫu lại). Gold và mô hình vòng 1 không đổi từ bản 5.4; chỉ cách lấy mẫu khác, nên dựng lại được bằng hàm hiện tại."""
+    from admission_core.modeler.features import CANDIDATE_FEATURES  # noqa: WPS433
+    from admission_core.modeler.training import (cluster_bootstrap, correlated_groups,  # noqa: WPS433
+                                                 expanding_predictions)
+
+    config, _, data, dev, params, reps, seed = _model_data()
+    candidates = {name: [name] for name in CANDIDATE_FEATURES}
+    for members in correlated_groups(data, CANDIDATE_FEATURES, config["model"]["group_threshold"]):
+        candidates["group:" + "+".join(members)] = members
+    out = {}
+    for feature, members in candidates.items():
+        pred = expanding_predictions(data, members, params, dev, quantiles=False)
+        g = cluster_bootstrap(pred.school_id, np.zeros(len(pred)), (pred.cutoff_rank - pred.prog_prior) ** 2,
+                              (pred.cutoff_rank - pred.mu) ** 2, reps, seed, root=True)
+        out[feature] = {k: r(g[k], 5) for k in ("gain", "ci_low", "ci_high")}
+    return {"candidates": len(out), "better_ci_above_0": sum(v["ci_low"] > 0 for v in out.values()),
+            "worse_ci_below_0": sum(v["ci_high"] < 0 for v in out.values()), "features": out}
+
+
+def school_only_step2() -> dict:
+    """Số lịch sử bản 5.4 (mục 6.3): bước 2 với tập {block_population_ratio}, cấu hình tốt nhất 7 / 20 / 200 so với
+    `model.params` của bản phát hành 5.4 (đọc từ metadata.json), bootstrap chỉ theo trường như bản 5.4."""
+    from admission_core.modeler.training import cluster_bootstrap, expanding_predictions  # noqa: WPS433
+
+    _, _, data, dev, _, reps, seed = _model_data()
+    meta = json.loads((ROOT / "models" / "releases" / HISTORICAL_RELEASES["5.4"] / "metadata.json").read_text("utf-8"))
+    base, features = meta["params"], meta["features"]
+    best = {**base, "num_leaves": 7, "min_child_samples": 20, "n_estimators": 200}
+    a = expanding_predictions(data, features, base, dev, quantiles=False)
+    b = expanding_predictions(data, features, best, dev, quantiles=False)
+    assert (a.index == b.index).all()
+    g = cluster_bootstrap(a.school_id, np.zeros(len(a)), (a.cutoff_rank - a.mu) ** 2, (b.cutoff_rank - b.mu) ** 2,
+                          reps, seed, root=True)
+    return {"features": features, "base": {k: base[k] for k in ("num_leaves", "min_child_samples", "n_estimators")},
+            **{k: r(g[k], 5) for k in ("gain", "ci_low", "ci_high")}}
+
+
+def _baseline_frame_53(frame: pd.DataFrame, level: float) -> pd.DataFrame:
+    """Mốc lag-1 của bản 5.3–5.4 (`_baseline_frame`, bỏ ở bản 5.5, commit `aa5c022`): prog_prior ± q_hat, q_hat là lượng
+    tử conformal của |sai số| năm trước, kẹp về [0, 1]."""
+    from admission_core.modeler.training import conformal_quantile  # noqa: WPS433
+
+    rows = []
+    for year in sorted(frame.score_year.unique()):
+        previous = frame.loc[frame.score_year == year - 1]
+        if previous.empty:
+            continue
+        q_hat = conformal_quantile(np.abs(previous.cutoff_rank - previous.prog_prior).to_numpy(), level)
+        current = frame.loc[frame.score_year == year].copy()
+        current["lo"], current["hi"] = np.clip(current.prog_prior - q_hat, 0, 1), np.clip(current.prog_prior + q_hat, 0, 1)
+        rows.append(current)
+    return pd.concat(rows, ignore_index=True)
+
+
+def d22_and_step3_54() -> dict:
+    """Số lịch sử bản 5.4 (D21 bước 3, D22, #25): dựng lại dự báo ngoài mẫu của bản 5.4 bằng mã hiện tại với đặc trưng và
+    `model.params` đọc từ metadata.json của bản phát hành. Khoảng dựng lại phải trùng `backtest.parquet` của bản 5.4 (CQR
+    chuẩn hóa) và của bản 5.4 trước D22 (CQR cộng thêm, khoảng lật gộp về điểm giữa); có trùng thì các số trung gian là số
+    của bản đó."""
+    from admission_core.modeler.run import _probability_scores  # noqa: WPS433
+    from admission_core.modeler.training import (calibrate, cluster_bootstrap, conformal_quantile,  # noqa: WPS433
+                                                 expanding_predictions, from_space, labelled)
+    from admission_core.probability import row_log_loss, sigma_from_interval  # noqa: WPS433
+
+    config, gold, data, dev, _, reps, seed = _model_data()
+    level = float(config["evaluation"]["interval_level"])
+    releases = ROOT / "models" / "releases"
+    meta = json.loads((releases / HISTORICAL_RELEASES["5.4"] / "metadata.json").read_text("utf-8"))
+    features, params = meta["features"], meta["params"]
+    years = list(range(int(data.score_year.min()) + 1, int(data.score_year.max()) + 1))
+    keys = ["school_id", "score_code", "score_year"]
+    out, oofs = {}, {}
+    for space in ("raw", "logit"):
+        # Như run._distribution_oof, giữ thêm dự báo năm đầu (2019) để học Q cộng thêm cho năm 2020.
+        pred = expanding_predictions(data, features, params, years, space=space)
+        oof = oofs[space] = calibrate(pred, level)
+        oof["sigma_interval"] = sigma_from_interval(oof.lo_space, oof.hi_space)
+        oof["sigma_residual"] = np.maximum(oof.residual_sd_prev, 1e-4)
+        # CQR cộng thêm trước D22: Q học từ năm trước trên max(q10 - y, y - q90), khoảng lật gộp về điểm giữa.
+        add_q = {int(y): conformal_quantile(np.maximum(g.q10 - g.y_space, g.y_space - g.q90).to_numpy(), level)
+                 for y, g in pred.groupby("score_year")}
+        qa = oof.score_year.map(lambda y: add_q.get(int(y) - 1, np.nan)).to_numpy()
+        lo, hi = oof.q10.to_numpy() - qa, oof.q90.to_numpy() + qa
+        mid = (lo + hi) / 2
+        lo, hi = np.where(lo > hi, mid, lo), np.where(lo > hi, mid, hi)
+        if space == "raw":
+            lo, hi = np.clip(lo, 0, 1), np.clip(hi, 0, 1)
+        oof["pre_lo"], oof["pre_hi"] = from_space(lo, space), from_space(hi, space)
+        part = oof.loc[oof.score_year.isin(dev)]
+        pre_sigma = sigma_from_interval(lo, hi)[oof.score_year.isin(dev).to_numpy()]
+        out[space] = {
+            "median_raw_width": {int(y): r(g.median(), 3) for y, g in (oof.q90 - oof.q10).groupby(oof.score_year)},
+            "raw_coverage": {int(y): r(((g.y_space >= g.q10) & (g.y_space <= g.q90)).mean(), 3)
+                             for y, g in oof.groupby("score_year")},
+            "q_normalized": {int(y): r(g.conformal_q.iloc[0], 3) for y, g in oof.groupby("score_year")},
+            "q_additive_learned_on": {int(y): r(q, 3) for y, q in add_q.items()},
+            "log_loss_interval_before_d22": r(_probability_scores(part, "mu_space", pre_sigma, space)["log_loss"], 4),
+            "log_loss_interval": r(_probability_scores(part, "mu_space", part.sigma_interval.to_numpy(), space)["log_loss"], 4),
+            "log_loss_residual": r(_probability_scores(part, "mu_space", part.sigma_residual.to_numpy(), space)["log_loss"], 4)}
+    logit = oofs["logit"]
+    match = {}
+    for name, cols in ((HISTORICAL_RELEASES["5.4"], ("lo", "hi")), (HISTORICAL_RELEASES["5.4 trước D22"], ("pre_lo", "pre_hi"))):
+        m = pd.read_parquet(releases / name / "backtest.parquet").merge(logit, on=keys, suffixes=("_b", ""))
+        match[name] = {"rows": len(m), "max_abs_diff": float(max((m.lo_b - m[cols[0]]).abs().max(),
+                                                                  (m.hi_b - m[cols[1]]).abs().max()))}
+    out["backtest_match"] = match
+    # Bước 3 bản 5.4: logit/residual so với mốc _baseline_frame (sigma từ khoảng), log loss từng dòng, bootstrap theo trường.
+    full = labelled(gold)
+    base = _baseline_frame_53(full.loc[full.score_year >= years[0] - 1], level)
+    base["sigma_interval"] = sigma_from_interval(base.lo, base.hi)
+    chosen = logit.loc[logit.score_year.isin(dev)]
+    dev_base = base[keys + ["prog_prior", "sigma_interval", "cutoff_rank"]].merge(chosen[keys + ["mu_space", "sigma_residual"]],
+                                                                                 on=keys, validate="one_to_one")
+    g = cluster_bootstrap(dev_base.school_id, np.zeros(len(dev_base)),
+                          row_log_loss(dev_base.prog_prior, dev_base.sigma_interval, dev_base.cutoff_rank),
+                          row_log_loss(dev_base.mu_space, dev_base.sigma_residual, dev_base.cutoff_rank, space="logit"),
+                          reps, seed)
+    out["step3_logit_residual_vs_baseline"] = {k: r(g[k], 4) for k in ("gain", "ci_low", "ci_high")}
+    hold = base.loc[base.score_year.isin(config["evaluation"]["holdout_years"])]
+    out["baseline_holdout_log_loss"] = r(_probability_scores(hold, "prog_prior", hold.sigma_interval.to_numpy())["log_loss"], 4)
+    return out
+
+
+def historical_51() -> dict:
+    """Số lịch sử bản 5.1 (D10, #21; side-problem-plan mục 2, 6) và phép thử phụ (b) của bản 5.2 (side-problem-plan mục 6).
+
+    Bản 5.1 học thẳng mức `cutoff_rank` (trước D19) trên các dòng có prog_prior: mô hình điểm trong không gian raw, mô hình
+    trung vị (phân vị 0,5) trong không gian logit. Phép thử (b) của bản 5.2 học phần thay đổi so với lag-1 trừ đi mức thay
+    đổi trung bình của từng năm huấn luyện. Dựng lại bằng SeedEnsemble và `model.params` hiện tại; tham số đã tinh chỉnh
+    của bản 5.1 là cấu hình tốt nhất của lưới 27 cấu hình cho {prog_prior}. CI: bootstrap chỉ theo trường như bản 5.1.
+    """
+    from admission_core.modeler.features import CANDIDATE_FEATURES  # noqa: WPS433
+    from admission_core.modeler.training import (BASE_PARAMS, TARGET, SeedEnsemble, cluster_bootstrap,  # noqa: WPS433
+                                                 from_space, labelled, rmse, to_space)
+
+    config, gold, _, dev, params, reps, seed = _model_data()
+    data = labelled(gold)
+    data = data[data.prog_prior.notna()].reset_index(drop=True)
+
+    def fit(train, features, target, prm, objective="regression", alpha=None):
+        settings = {**BASE_PARAMS, **{k: v for k, v in prm.items() if k != "seeds"}, "objective": objective}
+        if alpha is not None:
+            settings["alpha"] = alpha
+        return SeedEnsemble(prm["seeds"], **settings).fit(train[features], target)
+
+    def oof(features, years, prm, space="raw", median=False, demean=False):
+        rows = []
+        for year in years:
+            train, test = data[data.score_year < year], data[data.score_year == year].copy()
+            if demean:
+                change = train[TARGET] - train.prog_prior
+                target = change - change.groupby(train.score_year).transform("mean")
+                test["mu"] = np.clip(test.prog_prior + fit(train, features, target, prm).predict(test[features]), 0, 1)
+            else:
+                test["mu"] = from_space(fit(train, features, to_space(train[TARGET], space), prm)
+                                        .predict(test[features]), space)
+            if median:
+                test["med"] = from_space(fit(train, features, to_space(train[TARGET], "logit"), prm, "quantile", 0.5)
+                                         .predict(test[features]), "logit")
+            rows.append(test)
+        return pd.concat(rows, ignore_index=True)
+
+    def score(frame):
+        return r(rmse(frame[TARGET], frame.mu), 4)
+
+    out = {"section6_by_year": {}}
+    for extra in ([], ["score_prior"], ["score_prior_delta"], ["block_population_ratio"]):
+        pred = oof(["prog_prior"] + extra, dev, params)
+        out["section6_by_year"]["+".join(["prog_prior"] + extra)] = {
+            **{int(y): score(g) for y, g in pred.groupby("score_year")}, "pooled": score(pred)}
+    grid = {}
+    for leaves in (7, 15, 31):
+        for child in (20, 40, 80):
+            for trees in (200, 400, 800):
+                prm = {**params, "num_leaves": leaves, "min_child_samples": child, "n_estimators": trees}
+                grid[(leaves, child, trees)] = score(oof(["prog_prior"], dev, prm))
+    best = min(grid, key=grid.get)
+    tuned = {**params, "num_leaves": best[0], "min_child_samples": best[1], "n_estimators": best[2]}
+    out["d10"] = {"tuned_params": list(best), "prog_prior_tuned": grid[best],
+                  "prog_prior+score_prior+school_min_lag1_tuned":
+                      score(oof(["prog_prior", "score_prior", "school_min_lag1"], dev, tuned))}
+    out["full_pool_direct"] = score(oof(list(CANDIDATE_FEATURES), dev, params))
+    out["v52_side_b_demeaned"] = {"base": score(oof(["prog_prior"], dev, params, demean=True)),
+                                  "full_pool": score(oof(list(CANDIDATE_FEATURES), dev, params, demean=True))}
+    years = list(range(min(dev) + 1, int(data.score_year.max()) + 1))
+    pred = oof(["prog_prior"], years, tuned, median=True)
+    holdout = list(config["evaluation"]["holdout_years"])
+    sets = {"dev": pred.score_year.isin(dev), **{str(y): pred.score_year == y for y in holdout},
+            "holdout": pred.score_year.isin(holdout)}
+    table = {}
+    for name, mask in sets.items():
+        g = pred[mask]
+        err = {k: (g[TARGET] - g[c]).abs() for k, c in (("lag1", "prog_prior"), ("mu", "mu"), ("median", "med"))}
+        row = {"n": int(len(g)), "rmse_lag1": r(rmse(g[TARGET], g.prog_prior), 4), "rmse_mu": score(g),
+               **{f"mae_{k}": r(v.mean(), 4) for k, v in err.items()}}
+        for k in ("mu", "median"):
+            b = cluster_bootstrap(g.school_id, np.zeros(len(g)), err["lag1"], err[k], reps, seed)
+            row[f"mae_gain_{k}"] = [r(b[x], 4) for x in ("gain", "ci_low", "ci_high")]
+        for k in ("lag1", "mu"):
+            row[f"abs_err_{k}"] = {"median": r(err[k].median(), 3), "p90": r(err[k].quantile(0.9), 3),
+                                   "share_above_0.3": r((err[k] > 0.3).mean(), 3)}
+        table[name] = row
+    out["section2_table"] = table
+    return out
+
+
+def kfold_check() -> dict:
+    """Mục 6.1: K-fold ngẫu nhiên (5 phần) so với cửa sổ mở rộng theo năm, cùng 38 đặc trưng và siêu tham số, RMSE trên các
+    năm phát triển. K-fold cho mô hình học từ chính chương trình đó ở năm sau, nên sai số bị đánh giá thấp."""
+    from sklearn.model_selection import KFold  # noqa: WPS433
+    from admission_core.modeler.features import CANDIDATE_FEATURES  # noqa: WPS433
+    from admission_core.modeler.training import expanding_predictions, fit_model, predict_model, rmse  # noqa: WPS433
+
+    _, _, data, dev, params, _, seed = _model_data()
+    in_dev = data.score_year.isin(dev).to_numpy()
+    kfold = np.zeros(len(data))
+    for train, test in KFold(5, shuffle=True, random_state=seed).split(data):
+        model = fit_model(data.iloc[train], CANDIDATE_FEATURES, params)
+        kfold[test] = np.clip(predict_model(model, data.iloc[test], CANDIDATE_FEATURES), 0, 1)
+    expanding = expanding_predictions(data, CANDIDATE_FEATURES, params, dev, quantiles=False)
+    return {"kfold_random_rmse": r(rmse(data.cutoff_rank[in_dev], kfold[in_dev]), 5),
+            "expanding_window_rmse": r(rmse(expanding.cutoff_rank, expanding.mu), 5), "n": int(in_dev.sum())}
+
+
+def _compare_with_actual(future: pd.DataFrame) -> dict:
+    """So dự báo cutoff_rank (`mu`) của năm dự báo với điểm chuẩn thật trên thang điểm thô.
+
+    `mu` được đổi sang điểm bằng phổ điểm gần nhất: mức điểm thấp nhất có rank_ge <= dự báo, trung bình theo tổ hợp. Mốc: giữ
+    nguyên điểm chuẩn thô năm trước (cutoff_lag1).
+    """
+    from admission_core.contracts import PROGRAM_KEYS  # noqa: WPS433
+
+    rows = pd.read_parquet(GOLD / "cutoff_scope", columns=[*PROGRAM_KEYS, "score_mark", "blocks", "scope_reason"])
+    rows = rows[(rows.scope_reason == "forecast_year") & rows.score_mark.between(0, 30) & (rows.blocks.map(len) > 0)]
+    actual = rows.groupby(PROGRAM_KEYS).score_mark.mean().rename("actual_cutoff").reset_index()
+    cdf = pd.read_parquet(GOLD / "score_distribution")
+    last = int(cdf.score_year.max())
+    tables = {b: (g.score_value.to_numpy(), 1 - g.candidates_below.to_numpy() / g.total_candidates.to_numpy())
+              for b, g in cdf[cdf.score_year == last].sort_values("score_value").groupby("block")}
+
+    def to_score(rank, blocks):
+        values = []
+        for block in blocks:
+            if block in tables:
+                knots, rank_ge = tables[block]
+                index = np.nonzero(rank_ge <= rank)[0]
+                values.append(knots[index[0]] if len(index) else knots[-1])
+        return float(np.mean(values)) if values else np.nan
+
+    future = future.assign(pred_cutoff=[to_score(m, list(b)) for m, b in zip(future.mu, future.blocks)])
+    check = future.merge(actual, on=PROGRAM_KEYS)
+    check = check[check.cutoff_lag1.notna() & check.pred_cutoff.notna()]
+    err_model, err_lag = check.pred_cutoff - check.actual_cutoff, check.cutoff_lag1 - check.actual_cutoff
+    return {"distribution_year": last, "actual_programs": int(len(actual)), "forecast_rows": int(len(future)),
+            "programs": int(len(check)),
+            "mae_model": r(err_model.abs().mean()), "mae_lag1_raw": r(err_lag.abs().mean()),
+            "within_1_model": r((err_model.abs() <= 1).mean()), "within_1_lag1_raw": r((err_lag.abs() <= 1).mean()),
+            "bias_model": r(err_model.mean()), "bias_lag1_raw": r(err_lag.mean())}
+
+
+def forecast_year_check() -> dict:
+    """Mục 6.6: đối chiếu dự báo của bản phát hành cho năm dự báo với điểm chuẩn thật đã công bố, trên thang điểm thô.
+
+    Dự báo cutoff_rank (đặc trưng, siêu tham số theo reports/evaluation.json, học trên mọi năm có nhãn) được đổi sang điểm thô
+    bằng `_compare_with_actual`.
+    """
+    from admission_core.modeler.training import fit_model, labelled, predict_model  # noqa: WPS433
+
+    config, gold, _, _, _, _, _ = _model_data()
+    ev = json.loads((ROOT / "reports" / "evaluation.json").read_text(encoding="utf-8"))
+    features, params = list(ev["features"]), dict(ev["params"])
+    fy = int(config.scope["forecast_year"])
+    future = gold[gold.score_year == fy].copy()
+    model = fit_model(labelled(gold), features, params)
+    future["mu"] = np.clip(predict_model(model, future, features), 0, 1)
+    return {"year": fy, "predictor": ev["predictor"], **_compare_with_actual(future)}
+
+
+HISTORICAL_RELEASES = {"5.2": "20261211-122640-21a7e2", "5.3": "20261215-002537-d2148d",
+                       "5.4 trước D22": "20261215-015130-16cf23", "5.4": "20261215-022843-057080"}
+
+
+def historical_release_checks() -> dict:
+    """Số lịch sử (mục 6.2, 6.5, 6.6, 9.1, 9.2, 10) tính lại từ các bản phát hành cũ còn trong models/releases/: dự báo năm
+    dự báo so với điểm chuẩn thật (forecast.parquet), và theo từng năm của lịch sử dự báo (backtest.parquet): mức lợi RMSE so với
+    lag-1, RMSE, MAE, độ bao phủ khoảng 80%, tỷ lệ khoảng độ rộng 0."""
+    out = {}
+    for version, release in HISTORICAL_RELEASES.items():
+        folder = ROOT / "models" / "releases" / release
+        by_year = {}
+        for year, g in pd.read_parquet(folder / "backtest.parquet").groupby("score_year"):
+            rmse_model = float(np.sqrt(((g.cutoff_rank - g.mu) ** 2).mean()))
+            rmse_lag1 = float(np.sqrt(((g.cutoff_rank - g.prog_prior) ** 2).mean()))
+            by_year[str(year)] = {"n": int(len(g)), "rmse": r(rmse_model), "mae": r((g.cutoff_rank - g.mu).abs().mean()),
+                                  "rmse_gain_vs_lag1": r(rmse_lag1 - rmse_model),
+                                  "coverage": r(((g.cutoff_rank >= g.lo) & (g.cutoff_rank <= g.hi)).mean()),
+                                  "zero_width": r((g.lo == g.hi).mean())}
+        out[version] = {"release": release, "by_year": by_year,
+                        "forecast_year_check": _compare_with_actual(pd.read_parquet(folder / "forecast.parquet"))}
     return out
 
 
@@ -416,10 +727,17 @@ def main() -> None:
         "mục 6.7 (lưới hậu kiểm xác suất, #14)": probability_grid_checks(),
         "mục 6.7 (MAE so với lag-1, #12)": mae_checks(),
         "mục 6.7 (năm sốc, #4, #13)": shock_year_checks(),
+        "lịch sử (bản phát hành cũ)": historical_release_checks(),
     }
     if "--with-model" in sys.argv:
         result["mục 5.5 (toàn bể so với lag-1, bootstrap)"] = weighted_and_full_pool_gain()
         result["mục 5.5 (mã hóa school_major_city, #17)"] = city_encoding_checks()
+        result["mục 6.1 (K-fold ngẫu nhiên so với cửa sổ theo năm)"] = kfold_check()
+        result["mục 6.6 (đối chiếu năm dự báo với điểm chuẩn thật)"] = forecast_year_check()
+        result["lịch sử 5.4 (vòng 1, bootstrap chỉ theo trường)"] = school_only_round1()
+        result["lịch sử 5.4 (bước 2, bootstrap chỉ theo trường)"] = school_only_step2()
+        result["lịch sử 5.4 (D22 và bước 3, dựng lại)"] = d22_and_step3_54()
+        result["lịch sử 5.1 (mục tiêu trực tiếp, dựng lại)"] = historical_51()
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     print("Wrote", OUT)  # ASCII: console Windows cp1252 không in được tiếng Việt
 

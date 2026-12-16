@@ -467,7 +467,8 @@ def cluster_bootstrap(schools, years, loss_a, loss_b, reps: int, seed: int, root
     gains = finish(weighted(sums_a) / n) - finish(weighted(sums_b) / n)
     point = finish(sums_a.sum() / counts.sum()) - finish(sums_b.sum() / counts.sum())
     return {"gain": float(point), "ci_low": float(np.quantile(gains, 0.025)),
-            "ci_high": float(np.quantile(gains, 0.975)), "reps": reps, "clusters": int(n_school), "years": int(n_year)}
+            "ci_high": float(np.quantile(gains, 0.975)), "se": float(np.std(gains, ddof=1)), "reps": reps,
+            "clusters": int(n_school), "years": int(n_year)}
 
 
 def accept(stats: dict, seed_checks=()) -> bool:
@@ -614,8 +615,44 @@ def forward_feature_selection(data: pd.DataFrame, candidates: dict, params, dev_
     return {"features": features, "steps": steps}
 
 
+TUNED_KEYS = ("num_leaves", "min_child_samples", "n_estimators")
+
+
+def one_se_best(trials: list, reps: int, seed: int) -> dict:
+    """Quy tắc một sai số chuẩn (D26) trên lưới: bộ đơn giản nhất có RMSE không kém bộ tốt nhất quá một sai số chuẩn.
+
+    Mỗi bộ được so với bộ tốt nhất bằng bootstrap ghép cặp (cluster_bootstrap, theo trường × năm): hiệu RMSE và sai số
+    chuẩn của hiệu, lấy từ phân phối bootstrap. Bộ đủ điều kiện khi hiệu <= sai số chuẩn. Trong các bộ đủ điều kiện, bộ
+    đơn giản nhất là bộ có (num_leaves, n_estimators) nhỏ nhất, tie-break bằng min_child_samples lớn nhất (điều hòa mạnh hơn).
+
+    Args:
+        trials: danh sách dict TUNED_KEYS, rmse và pred (DataFrame school_id, score_year, cutoff_rank, mu; cùng thứ tự dòng).
+        reps, seed: cấu hình bootstrap.
+
+    Returns:
+        dict trial được chọn (không có khóa pred), kèm `diff` và `se` so với bộ tốt nhất.
+    """
+    best = min(trials, key=lambda item: item["rmse"])
+    ref = best["pred"]
+    eligible = []
+    for trial in trials:
+        keys = trial["pred"][["school_id", "score_year"]].to_numpy()
+        assert (keys == ref[["school_id", "score_year"]].to_numpy()).all(), "các bộ phải cùng thứ tự dòng"
+        if trial is best:
+            stats = {"gain": 0.0, "se": 0.0}
+        else:
+            stats = cluster_bootstrap(ref.school_id, ref.score_year, (trial["pred"][TARGET] - trial["pred"].mu) ** 2,
+                                      (ref[TARGET] - ref.mu) ** 2, reps, seed, root=True)
+        if stats["gain"] <= stats["se"]:
+            eligible.append((trial, stats))
+    trial, stats = min(eligible, key=lambda item: (item[0]["num_leaves"], item[0]["n_estimators"],
+                                                   -item[0]["min_child_samples"]))
+    return {**{k: trial[k] for k in (*TUNED_KEYS, "rmse")}, "diff": stats["gain"], "se": stats["se"]}
+
+
 def tune(data: pd.DataFrame, features, base_params, space, dev_years, reps, seed, check_seeds=()) -> dict:
-    """Bước 2 của chuỗi quyết định (D21): lưới siêu tham số, nhận bộ tốt nhất chỉ khi nó hơn bộ mặc định theo `accept`.
+    """Bước 2 của chuỗi quyết định (D21, D26): lưới siêu tham số, chọn bộ theo quy tắc một sai số chuẩn rồi nhận nó
+    chỉ khi nó hơn bộ mặc định theo `accept`.
 
     Args:
         data: bảng Gold có nhãn.
@@ -627,8 +664,9 @@ def tune(data: pd.DataFrame, features, base_params, space, dev_years, reps, seed
         check_seeds: các bộ seed kiểm tra.
 
     Returns:
-        dict params (bộ được dùng: bộ tốt nhất nếu được nhận, ngược lại bộ mặc định), best (bộ tốt nhất của lưới),
-        accepted, gain, ci_low, ci_high, seed_check và trials (RMSE của mọi bộ).
+        dict params (bộ được dùng: bộ chọn theo một sai số chuẩn nếu được nhận, ngược lại bộ mặc định), best (bộ chọn
+        theo một sai số chuẩn, kèm diff và se so với bộ có RMSE thấp nhất), argmin (bộ có RMSE thấp nhất), accepted,
+        gain, ci_low, ci_high, seed_check và trials (RMSE của mọi bộ).
     """
     trials = []
     for leaves in space["num_leaves"]:
@@ -637,11 +675,14 @@ def tune(data: pd.DataFrame, features, base_params, space, dev_years, reps, seed
                 params = {**base_params, "num_leaves": leaves, "min_child_samples": child, "n_estimators": trees}
                 pred = expanding_predictions(data, features, params, dev_years, quantiles=False)
                 trials.append({"num_leaves": leaves, "min_child_samples": child, "n_estimators": trees,
-                               "rmse": rmse(pred[TARGET], pred.mu)})
-    best = min(trials, key=lambda item: item["rmse"])
-    best_params = {**base_params, **{k: best[k] for k in ("num_leaves", "min_child_samples", "n_estimators")}}
+                               "rmse": rmse(pred[TARGET], pred.mu), "pred": pred})
+    chosen = one_se_best(trials, reps, seed)
+    argmin = min(trials, key=lambda item: item["rmse"])
+    best_params = {**base_params, **{k: chosen[k] for k in TUNED_KEYS}}
     _, stats, seed_check = _compare(data, features, features, (base_params, best_params), dev_years, reps, seed,
                                     check_seeds)
     accepted = accept(stats, seed_check)
-    return {"params": best_params if accepted else base_params, "best": best, "accepted": accepted,
-            **{k: stats[k] for k in ("gain", "ci_low", "ci_high")}, "seed_check": seed_check, "trials": trials}
+    report = [{k: t[k] for k in (*TUNED_KEYS, "rmse")} for t in trials]
+    return {"params": best_params if accepted else base_params, "best": chosen,
+            "argmin": {k: argmin[k] for k in (*TUNED_KEYS, "rmse")}, "accepted": accepted,
+            **{k: stats[k] for k in ("gain", "ci_low", "ci_high")}, "seed_check": seed_check, "trials": report}

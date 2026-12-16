@@ -70,8 +70,8 @@ def load_gold(config) -> pd.DataFrame:
     gold = pd.read_parquet(config.lake("gold", "program_features"))
     gold["blocks"] = gold["blocks"].map(list)
     validate_gold(gold)
-    # Thứ tự dòng ảnh hưởng tới lấy mẫu con của LightGBM (subsample); giữ thứ tự của Gold (PROGRAM_KEYS), giống bản
-    # tham chiếu prototype.py, để kết quả tái lập được giữa pipeline và notebook.
+    # Thứ tự dòng ảnh hưởng tới lấy mẫu con của LightGBM (subsample); sắp theo PROGRAM_KEYS để kết quả tái lập được giữa
+    # pipeline và notebook (cùng hàm này).
     return gold.sort_values(["school_id", "score_code", "score_year"]).reset_index(drop=True)
 
 
@@ -238,7 +238,9 @@ def run_training(config) -> dict:
         chosen, space, sigma_method = "raw/interval", "raw", "interval"
         point_oof = dist_oof = lag1_oof
 
-    dev_point, hold_point = (point_oof.loc[point_oof.score_year.isin(y)] for y in (dev, holdout))
+    # Điểm năm phát triển tính trên cùng các dòng với bước 2 (mọi năm phát triển, kể cả năm đầu không có khoảng CQR).
+    dev_point = expanding_predictions(data, features, params, dev, quantiles=False)
+    hold_point = point_oof.loc[point_oof.score_year.isin(holdout)]
     dev_dist, hold_dist = (dist_oof.loc[dist_oof.score_year.isin(y)] for y in (dev, holdout))
     hold_base = base.loc[base.score_year.isin(holdout)]
     holdout_report = {

@@ -41,28 +41,26 @@ khi đã xem kết quả holdout sẽ làm mất tính độc lập của đánh
 4. Chạy `run`.
 
 ## 4. Notebook
-Chạy sau `python -m admission_core clean`. Hai notebook đọc các bảng Silver và dùng bản tham chiếu
-`scripts-processing/notebooks/prototype.py` (pandas/duckdb, cùng định nghĩa với Modeler):
-- `feature-analysis.ipynb` → `reports/feature_analysis.json` (kiểm nghiệm từng đặc trưng; lần chạy gần nhất khoảng 82 giây);
-- `model-training.ipynb` → `reports/model_training.json` (hiệu chỉnh mô hình, đọc kết quả của notebook trên; lần chạy gần
-  nhất khoảng 148 giây).
+Notebook không thuộc pipeline và không sinh số cho bản phát hành: chuỗi quyết định và đánh giá chỉ chạy trong
+`python -m admission_core train` (`reports/evaluation.json`). Notebook chạy sau `clean` và `data`, chỉ đọc lakehouse và gọi hàm
+của `admission_core` (không có bản cài đặt thứ hai):
+- `feature-analysis.ipynb` → `reports/feature_analysis.json`: khảo sát dữ liệu và mô tả 38 đặc trưng ứng viên trước khi đưa vào
+  training; phần kiểm nghiệm dòng môn hệ số dựng Gold hai lần bằng hàm Spark của Modeler (không ghi vào lakehouse);
+- `target-parametrization.ipynb`: so hai cách đặt mục tiêu (`cutoff_rank` trực tiếp và phần dư so với lag-1).
 
-Thời gian lấy từ `metadata.execution` của các ô trong notebook (từ ô đầu đến ô cuối).
-
-Nội dung hai notebook được sinh từ `scripts-processing/notebooks/builders/` (sửa ở đó rồi sinh lại, không sửa tay notebook):
+Mỗi builder trong `scripts-processing/notebooks/builders/` sinh notebook và chạy nó (sửa builder rồi chạy lại, không sửa tay
+notebook). Chạy từng builder một, không chạy song song với `train` (các tiến trình tranh CPU):
 
 ```powershell
-python scripts-processing/notebooks/builders/build_feature_analysis.py
-python scripts-processing/notebooks/builders/build_model_training.py
+.venv\Scripts\python.exe scripts-processing\notebooks\builders\build_feature_analysis.py
+.venv\Scripts\python.exe scripts-processing\notebooks\builders\build_target_parametrization.py
 ```
 
-Chạy (từng notebook một, không chạy song song với `train`: các tiến trình tranh CPU và chậm đi nhiều lần):
+Các số kiểm chứng không có trong `evaluation.json` (K-fold ngẫu nhiên, đối chiếu năm dự báo với điểm chuẩn thật, khoảng tin cậy
+toàn bể) được tính bằng:
 
 ```powershell
-python -m ipykernel install --sys-prefix --name admission-venv
-$env:JUPYTER_PATH = "$PWD\.venv\share\jupyter"
-jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=admission-venv `
-  scripts-processing/notebooks/feature-analysis.ipynb scripts-processing/notebooks/model-training.ipynb
+.venv\Scripts\python.exe scripts-processing\verify_spec_numbers.py --with-model
 ```
 
 ## 5. Giao diện web

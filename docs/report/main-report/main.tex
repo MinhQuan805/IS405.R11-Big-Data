@@ -1,7 +1,8 @@
 % Compile with XeLaTeX (needed for Vietnamese names):  latexmk -xelatex main.tex
 % Every number in this paper comes from executed output. The source of each number is given in
-% docs/draft/problem-specification.md (lines marked "Minh chứng"), which links to reports/*.json,
-% the notebooks in scripts-processing/notebooks/ and models/releases/<version>/metadata.json.
+% docs/draft/problem-specification.md (lines marked "Minh chứng"), which links to reports/evaluation.json (pipeline),
+% reports/spec_verification.json, reports/feature_analysis.json, the notebooks in scripts-processing/notebooks/ and
+% models/releases/<version>/metadata.json.
 \documentclass[lettersize,journal]{IEEEtran}
 \usepackage{fontspec}
 \setmainfont{Times New Roman}
@@ -72,7 +73,7 @@ Year & A00 & D01\\
 \end{tabular}
 \end{table}
 
-We see two gaps in current work on admission prediction. First, many models depend on internal data of the school, such as the admission quota and the number of applications \cite{phung2026} or the records of applicants in the school's own systems \cite{sharma2026}. These data are usually not public, so students, parents and teachers cannot use these models in practice. Second, many studies do not consider the current situation in Vietnam \cite{civan2026}, where admission methods are many and differ between schools, and where exam difficulty and the group of candidates change every year.
+We see two gaps in current work on admission prediction. First, many models depend on internal data of the school, such as the admission quota and the number of applications \cite{phung2026} or the records of applicants in the school's own systems \cite{sharma2026}. These data are usually not public, so students, parents and teachers cannot use these models in practice. Second, a recent review of AI in university admissions found no study from Vietnam that predicts cutoffs or admission chances; the three Vietnamese studies in it are advising chatbots \cite{civan2026}. Yet the Vietnamese setting is hard: admission methods are many and differ between schools, and exam difficulty and the group of candidates change every year.
 
 This paper builds a framework that uses only public data from outside the school. It has three sources: (1) past admission information (cutoff scores, subject blocks, majors, schools), (2) the score of every candidate in past exams, and (3) the public interest in majors and schools, measured by Google Trends. Our main contributions are:
 \begin{itemize}
@@ -272,6 +273,11 @@ Total & 38 & 0 & 4\\
 \end{table}
 
 %=====================================================================
+\subsection{Correlation Tests}
+We measure two Spearman correlations for each feature: with the label \code{cutoff\_rank}, and with the residual \code{cutoff\_rank} $-$ \code{prog\_prior}, which is the part that lag-1 has not explained. The label correlations are high for the prior-year features: \code{score\_prior} 0.890, \code{prog\_prior} 0.881, \code{inter\_prior\_school} 0.862, and \code{cutoff\_lag1} $-0.824$. Their residual correlations are near zero: \code{score\_prior} 0.035, \code{prog\_prior} $-0.096$, \code{inter\_prior\_school} $-0.074$. The largest residual correlations are \code{block\_population\_ratio} $-0.358$, \code{score\_prior\_delta} 0.319, \code{school\_max\_lag1} $-0.247$ and \code{prog\_history\_years} $-0.222$. These show some association with the residual, but each one failed the first-round test (Table~\ref{tab:featres}).
+
+For cross-correlation, 14 feature pairs have $|\rho| > 0.9$. They form three groups. The highest pairs are \code{trend\_major\_yoy}/\code{\_clean} at 1.000 (the same signal), \code{school\_mean\_lag1}/\code{school\_median\_lag1} at 0.978, \code{prog\_lag2}/\code{prog\_mean\_lag13} at 0.967, and \code{prog\_prior}/\code{inter\_prior\_school} at 0.966. Because of these pairs, the rule tests groups as well as single features.
+
 \section{Distribution Model and Admission Probability}\label{sec:model}
 %=====================================================================
 \subsection{Logit Space}
@@ -343,11 +349,14 @@ Step & Candidate & Gain [95\% CI] & Result\\
 \subsection{Random K-Fold Is Too Optimistic}
 With the full pool, random K-fold gives a development RMSE of 0.1145, while the split by year gives 0.1679. K-fold looks 32\% better only because the same program in a later year can fall into the training set, so the model ``sees the future''. All later steps use the split by year.
 
+\subsection{Target: Residual or Direct}
+We compare two targets with the same features, the same expanding training windows and five seeds. The residual target learns $\text{cutoff\_rank} - \text{prog\_prior}$ and predicts $\text{prog\_prior} + \hat f$. The direct target learns $\text{cutoff\_rank}$ itself. Over the development years, the RMSE is 0.1679 for the residual target, 0.1814 for the direct target, and 0.1693 for lag-1. The difference, direct minus residual, is 0.0135 with CI 95\% $[0.0017; 0.0274]$, so the residual target is significantly better. The residual target beats lag-1 in four of five years but is worse in 2019 (0.1951 against 0.1691). The comparison is in the notebook \code{target-parametrization.ipynb}, which calls the same model, seeds and bootstrap functions as the pipeline.
+
 \subsection{Step 1: Features}
-Forward selection starts from lag-1. The candidates are the 38 features and the three correlated groups. In each round the candidate that reduces the RMSE most is tested with the rule. In round 1, the best candidate, \code{block\_population\_ratio}, has a gain of 0.0046 with CI [$-0.0168$; 0.0254], so the selection stops with no feature. The previous version of this work resampled only schools; its CI for the same feature was [0.0012; 0.0079], so it kept the feature. That model was better than lag-1 on the development years but clearly worse on the holdout (RMSE 0.1930 vs.\ 0.1617), almost all of it in 2025. Resampling years puts this year-to-year risk into the CI.
+Forward selection starts from lag-1. The candidates are the 38 features and the three correlated groups. In each round the candidate that reduces the RMSE most is tested with the rule. In round 1, the best candidate, \code{block\_population\_ratio}, has a gain of 0.0046 with CI [$-0.0168$; 0.0254], so the selection stops with no feature. The previous version of this work resampled only schools; its CI for the same feature was [0.0012; 0.0079], so it kept the feature. That model was better than lag-1 on the development years but clearly worse on the holdout (RMSE 0.1930 vs.\ 0.1617), almost all of it in 2025. Resampling years puts this year-to-year risk into the CI. The result is negative for single features: none beats lag-1 with a CI above zero. The rule tests features one at a time, so a set that helps only in combination would not pass, and this work does not test such sets.
 
 \subsection{Step 2: Hyperparameters and Ablation}
-The grid has 18 combinations of \code{num\_leaves} $\in \{7, 15, 31\}$, \code{min\_child\_samples} $\in \{20, 80\}$ and \code{n\_estimators} $\in \{200, 400, 800\}$. With no feature, every setting gives the same lag-1 forecast, so the gain is 0 and the step keeps the defaults. There is no kept feature, so the ablation is empty.
+The grid has 27 combinations of \code{num\_leaves} $\in \{7, 15, 31\}$, \code{min\_child\_samples} $\in \{20, 40, 80\}$ and \code{n\_estimators} $\in \{200, 400, 800\}$. We do not take the setting with the lowest out-of-time RMSE. We take the simplest setting whose RMSE is within one standard error of the best one. The standard error comes from a paired cluster bootstrap over schools and years (500 draws). The one-standard-error rule is our own choice. Validation over time follows the rolling-origin design of \cite{phung2026}, which also chooses its hyperparameters with rolling-origin cross-validation. With no feature, every setting gives the same lag-1 forecast. The rule then picks the simplest setting (7 leaves, 200 trees, minimum child 80), the gain is 0, and the step keeps the defaults. There is no kept feature, so the ablation is empty.
 
 \subsection{Distribution Space and Coverage}
 \textit{Step 3.} Table~\ref{tab:dist} compares the four options on the development years. The option with the lowest log loss, logit / residual, is the candidate. The current state is the lag-1 distribution: the raw / interval option of the no-feature model. The candidate lowers the log loss by 0.0643 [0.0269; 0.1256] (two-way bootstrap on the log loss of each program), so it is kept. It is also the best option on the Brier score and ECE. The logit space works better because ranks near 0 have small errors and ranks in the middle have large errors; the logit scale stretches both ends, so one $\sigma$ in logit space fits both regions.
@@ -444,7 +453,7 @@ Keep 2025 cutoff & \textbf{1.19} & \textbf{59.7\%} & 0.20\\
 %=====================================================================
 \section{Deployed System}\label{sec:deploy}
 %=====================================================================
-The release \code{20261215-085609-fac391} is the result of the three decision steps: the lag-1 point forecast (no feature; the quantile models are stored as constants) and the logit / residual distribution. It also stores the out-of-time forecasts of 2020--2025 (18,583 program-years) as a forecast history. The pipeline and the notebook give the same result (holdout coverage 0.699, log loss 0.2612).
+The release \code{20261216-142111-63b5ea} is the result of the three decision steps: the lag-1 point forecast (no feature; the quantile models are stored as constants) and the logit / residual distribution. It also stores the out-of-time forecasts of 2020--2025 (18,583 program-years) as a forecast history. The pipeline is deterministic: two \code{train} runs give the same metadata and the same forecast history, apart from the release id and time.
 
 A forecast works as follows. The user enters a block total score or a rank. The BE looks up the student's rank in the score distribution, applies (\ref{eq:final}) with the $\mu$ and $\sigma$ of each program, and the FE shows the probability, the tier and the competitive and relaxed scenarios ($\text{lower}$ and $\text{upper}$). The API at \code{/api/v1} offers endpoints such as \code{predict}, \code{programs}, \code{cdf} and \code{trends}. The BE does not need Spark.
 
@@ -457,7 +466,7 @@ The holdout does not block a release: what is released is decided only by the st
 
 \textit{Scope.} At the holdout years, 29--32\% of the labelled program-years are not forecast because of the history rule. New programs have no forecast yet. Programs with weighted subjects are removed because their scale is unknown.
 
-\textit{Method.} No feature beats lag-1 across years, so the point forecast adds nothing to lag-1; the work adds only the distribution. Trees cannot extrapolate year-level features such as exam difficulty or the number of candidates. The bootstrap resamples only four or five years, so even its CI may be too narrow. The rule tests only the best of many candidates, so the CI of the winner is optimistic and there is no correction for multiple comparisons. The $\sigma$ is shared by all programs in a year.
+\textit{Method.} No feature beats lag-1 across years, so the point forecast adds nothing to lag-1; the work adds only the distribution. Trees cannot extrapolate year-level features such as exam difficulty or the number of candidates. The bootstrap resamples only four or five years, so even its CI may be too narrow. The rule tests only the best of many candidates, so the CI of the winner is optimistic and there is no correction for multiple comparisons. Because the rule tests features one at a time, it cannot find features that help only together. With no feature selected, the release is lag-1, so the absence of a feature is a result of this test and not proof that no signal exists. The $\sigma$ is shared by all programs in a year.
 
 \textit{Evaluation.} The holdout years were seen in earlier versions of this work, so the holdout is not fully independent. Probabilities and tier thresholds are checked only with proxy labels. The 80\% interval is too narrow in shock years (coverage 0.638), and CQR narrows it further when the previous year was calm (2025).
 
@@ -472,6 +481,6 @@ Future work includes: a linear model for year-level features (exam difficulty, n
 The authors thank MSc. Nguyễn Hồ Duy Trí for his guidance during this project.
 
 \bibliographystyle{IEEEtran}
-\bibliography{../references}
+\bibliography{references}
 
 \end{document}

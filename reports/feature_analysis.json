@@ -14,7 +14,14 @@
     "subsample": 0.8,
     "subsample_freq": 1,
     "colsample_bytree": 0.8,
-    "reg_lambda": 1.0
+    "reg_lambda": 1.0,
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ]
   },
   "bootstrap_reps": 500,
   "labelled_program_years": 22376,
@@ -283,15 +290,19 @@
   "weighted_subject_test": {
     "gain": -0.00011190190408175149,
     "ci_low": -0.001649050647137195,
-    "ci_high": 0.0013369759691273277
+    "ci_high": 0.0013369759691273277,
+    "se": 0.0007351914490534843,
+    "reps": 500,
+    "clusters": 259,
+    "years": 5
   },
   "seed_check": [
     {
       "mô hình": "{prog_prior}",
-      "RMSE trung bình 5 seed": 0.1833975273129127,
-      "RMSE từng seed: min": 0.18300411752233411,
+      "RMSE trung bình 5 seed": 0.18339752731291267,
+      "RMSE từng seed: min": 0.18300411752233414,
       "RMSE từng seed: max": 0.18366861627154796,
-      "độ lệch chuẩn giữa các seed": 0.00026616503873693256
+      "độ lệch chuẩn giữa các seed": 0.0002661650387369221
     },
     {
       "mô hình": "toàn bể",
