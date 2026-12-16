@@ -57,7 +57,6 @@ IS405.R11-Big-Data/
 │   └── releases/<version>/      bản phát hành bất biến (mô hình .txt, forecast, backtest, phổ điểm, Trends, manifest)
 │
 ├── frontend/                    giao diện Next.js (mục 5)
-├── video/                       video Remotion (React) giải thích đồ án; README riêng; nội dung theo bản 5.2, chờ làm lại (đặc tả #26)
 ├── .tours/                      CodeTour cho người mới (xem mục 7)
 └── docs/                        tài liệu (mục 6)
 ```

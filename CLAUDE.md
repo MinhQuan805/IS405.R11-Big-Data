@@ -67,8 +67,6 @@ sửa).
 ## 5. Quy tắc làm việc khác
 
 - **Không commit, không push** trừ khi người dùng yêu cầu rõ.
-- **Video (`video/`) chỉ thay đổi khi có chỉ thị trực tiếp là thay đổi**, còn không thì giữ nguyên, kể cả khi nội dung không
-  khớp pipeline hiện tại (đặc tả #26).
 - Chủ dự án muốn agent tự chọn phương pháp và ghi quyết định vào đặc tả (mục 9.1) để rà soát sau; không dừng lại hỏi về lựa
   chọn phương pháp.
 - Chỉ có một cài đặt xử lý dữ liệu trên Spark; không thêm backend thay thế hay lớp chuyển đổi.
