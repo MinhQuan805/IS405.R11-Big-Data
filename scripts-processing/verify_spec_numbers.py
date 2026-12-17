@@ -37,10 +37,9 @@ def r(x, nd=4):
 def exam_checks() -> dict:
     ex = pd.read_parquet(SILVER / "exam_scores", columns=["score_year", *SUBJECT_COLUMNS])
     out = {"subject_columns": len(SUBJECT_COLUMNS)}
-    blocks = {"A00": (["Toan", "VatLy", "HoaHoc"], [2018, 2019, 2020]),
-              "D01": (["Toan", "NguVan", "NgoaiNgu"], [2018, 2021, 2025])}
-    for name, (cols, years) in blocks.items():
-        for y in years:
+    blocks = {"A00": ["Toan", "VatLy", "HoaHoc"], "D01": ["Toan", "NguVan", "NgoaiNgu"]}
+    for name, cols in blocks.items():
+        for y in sorted(ex.score_year.unique()):
             g = ex[ex.score_year == y]
             g = g[g[cols].notna().all(axis=1)]
             total = g[cols].sum(axis=1)

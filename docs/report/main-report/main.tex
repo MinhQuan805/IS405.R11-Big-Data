@@ -31,10 +31,10 @@
 
 \begin{document}
 
-\title{A Framework for Predicting University Admission Chances in Vietnam from Public Data Outside the University: Combining Cutoff Scores, Exam Score Distributions and Online Search Interest}
+\title{A Framework for Predicting University Admission Chances in Vietnam from Public Data: Combining Cutoff Scores, Exam Score Distributions and Online~Search~Interest}
 
 \author{Cao Thái Bảo and Võ Minh Quân
-\thanks{The authors are with the University of Information Technology, Vietnam National University Ho Chi Minh City, Vietnam.}%
+\thanks{The authors are with the Faculty of Information Systems, University of Information Technology}
 \thanks{Manuscript received December 18, 2026}}
 
 \markboth{University of Information Technology, December~2026}%
@@ -43,7 +43,16 @@
 \maketitle
 
 \begin{abstract}
-Vietnamese students receive their national high school exam scores before universities publish their cutoff scores. In this gap, students must choose and rank their applications without knowing if they will pass. The admission models we review rely on private records, such as application counts and applicant records, which outside users cannot get. This paper presents an end-to-end framework that uses only public data: past cutoff scores, the score distribution of all candidates, and Google Trends. Because exam difficulty changes a lot between years, we move the problem from raw scores to a rank scale: the cutoff of a program is written as ``the top share of candidates'' in its subject block. A LightGBM model can predict the change of this rank from last year, quantile models and conformal calibration give an 80\% interval, and a normal distribution in logit space turns the forecast into an admission probability for each student. All design choices follow one decision rule: starting from the last-year baseline, a change to the features, the hyperparameters or the distribution is kept only if it is better on the development years with a 95\% bootstrap confidence bound above zero, where the bootstrap resamples both schools and years. No feature passes the rule, so the released point forecast is the last-year baseline itself; the rule keeps only the logit distribution. On the 2024--2025 holdout years this distribution gives a lower log loss than the baseline distribution (0.2612 vs.\ 0.3482), with 80\% interval coverage 0.699. We report the weaknesses openly: no feature beats the baseline across years, the interval is too narrow in shock years, and Google Trends features did not help.
+Vietnamese students receive their National High School exam scores before universities publish their cutoff scores.
+In this gap, students must choose and rank their applications without knowing if they will pass.
+The admission models we review rely on private records, such as application counts and applicant records, which outside users cannot get.
+This study presents an end-to-end framework that uses only public data: past cutoff scores, the score distribution of all candidates, and Google Trends.
+Because exam difficulty changes a lot between years, we move the problem from raw scores to a rank scale: the cutoff of a program is written as ``the top share of candidates'' in its subject block.
+A LightGBM model can predict the change of this rank from last year, quantile models and conformal calibration give an 80\% interval, and a normal distribution in logit space turns the forecast into an admission probability for each student.
+All design choices follow one decision rule: starting from the last-year baseline, a change to the features, the hyperparameters or the distribution is kept only if it is better on the development years with a 95\% bootstrap confidence bound above zero, where the bootstrap resamples both schools and years.
+No feature passes the rule, so the released point forecast is the last-year baseline itself; the rule keeps only the logit distribution.
+On the 2024--2025 holdout years this distribution gives a lower log loss than the baseline distribution (0.2612 vs.\ 0.3482), with 80\% interval coverage 0.699.
+We report the weaknesses openly: no feature beats the baseline across years, the interval is too narrow in shock years, and Google Trends features did not help.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -53,9 +62,18 @@ Admission prediction, Apache Spark, conformal prediction, Google Trends, LightGB
 %=====================================================================
 \section{Introduction}
 %=====================================================================
-\IEEEPARstart{I}{n} Vietnam, the score of the national high school graduation exam is the most common admission method: it covers 58.1\% of the 131,716 valid cutoff rows in our data. A student takes a subject block, for example A00 (Mathematics, Physics, Chemistry) or D01 (Mathematics, Literature, English), and the total of the three subjects is compared with the cutoff score of each program. Exam scores are published before cutoff scores; online search interest in schools and majors peaks in July and August (1.45 and 1.41 times the monthly mean in our Google Trends data). Between the two publications, students must decide where to apply and in which order. The only cutoffs they can see are those of past years, so the simplest guide is the cutoff of last year.
+\IEEEPARstart{I}{n} Vietnam, the score of the National High School Graduation exam is the most common admission method: it covers 58.1\% of the 131,716 valid cutoff rows in our data.
+A student takes a subject block, for example A00 (Mathematics, Physics, Chemistry) or D01 (Mathematics, Literature, English), and the total of the three subjects is compared with the cutoff score of each program published by universities.
+Exam scores are published before cutoff scores; online search interest in schools and majors peaks in July and August (1.45 and 1.41 times the monthly mean in our Google Trends data).
+Between the two publications, students must decide where to apply and in which order.
+The only cutoffs they can see are those of past years, so the simplest guide is the cutoff of last year.
 
-This simple comparison can be misleading, because the difficulty of the exam changes strongly from year to year. Table~\ref{tab:share24} shows the share of candidates who reached 24 points or more. In 2018, only 0.8\% of A00 candidates did so. In 2020, almost one quarter of them did. The same 24 points meant ``very strong student'' in 2018 and ``top quarter'' in 2020. A cutoff of 24 points therefore has a different meaning in each year.
+This simple comparison can be misleading, because the difficulty of the exam changes strongly from year to year.
+Table~\ref{tab:share24} shows the share of candidates who reached 24 points or more.
+In 2018, only 0.8\% of A00 candidates did so.
+In 2020, almost one quarter of them did.
+The same 24 points meant ``very strong student'' in 2018 and ``top quarter'' in 2020.
+A cutoff of 24 points therefore has a different meaning in each year.
 
 \begin{table}[!t]
 \caption{Share of Candidates With a Block Score of at Least 24\label{tab:share24}}
@@ -64,37 +82,62 @@ This simple comparison can be misleading, because the difficulty of the exam cha
 \toprule
 Year & A00 & D01\\
 \midrule
+2016 & 3.9\% & 0.4\%\\
+2017 & 7.6\% & 2.7\%\\
 2018 & 0.8\% & 0.3\%\\
-2019 & 3.2\% & --\\
-2020 & 23.7\% & --\\
-2021 & -- & 14.2\%\\
-2025 & -- & 3.8\%\\
+2019 & 3.2\% & 1.6\%\\
+2020 & 23.7\% & 6.4\%\\
+2021 & 17.5\% & 14.2\%\\
+2022 & 19.0\% & 7.9\%\\
+2023 & 13.9\% & 9.5\%\\
+2024 & 19.0\% & 11.8\%\\
+2025 & 17.6\% & 3.8\%\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-We see two gaps in current work on admission prediction. First, many models depend on internal data of the school, such as the admission quota and the number of applications \cite{phung2026} or the records of applicants in the school's own systems \cite{sharma2026}. These records are held by the school, so students, parents and teachers cannot use these models in practice. Second, in a recent review of AI in university admissions, the three studies from Vietnam are all advising chatbots \cite{civan2026}; none of them predicts cutoffs or admission chances. Yet the Vietnamese setting is hard: admission methods are many and differ between schools (16 method names in our cutoff data; 70.9\% of 423 schools use more than one), and exam difficulty and the pool of candidates change every year.
+We see two main gaps in current work on admission prediction.
+First, many models depend on internal data of the school, such as the admission quota and the number of applications \cite{phung2026} or the records of applicants in the school's own systems \cite{sharma2026}.
+These records are held by the school, so students, parents and teachers cannot use these models in practice easily.
+Second, in a recent review of AI in university admissions, the three studies from Vietnam are all advising chatbots \cite{civan2026}; none of them predicts cutoffs or admission chances.
+Yet the Vietnamese setting is hard: admission methods are many and differ between schools (16 method names in our cutoff data; 70.9\% of 423 schools use more than one), and exam difficulty and the pool of candidates change every year.
 
-This paper builds a framework that uses only public data from outside the school. It has three sources: (1) past admission information (cutoff scores, subject blocks, majors, schools), (2) the score of every candidate in past exams, and (3) the public interest in majors and schools, measured by Google Trends. Our main contributions are:
+This paper builds a framework that uses only public data from outside the school.
+It has three sources: (1) past admission information (cutoff scores, subject blocks, majors, schools), (2) the score of every candidate in past exams, and (3) the public interest in majors and schools, measured by Google Trends.
+Our main contributions are:
 \begin{itemize}
-\item An end-to-end system: an unchanged raw data layer, audited cleaning and label building on a rank scale with Apache Spark, model training with LightGBM, model release, an HTTP API and a web interface.
+\item An end-to-end system: An unchanged raw data layer, audited cleaning and label building on a rank scale with Apache Spark, model training with LightGBM, model release, an HTTP API and a web interface.
 \item A change of the target from raw cutoff scores to cutoff ranks, so that cutoffs can be compared across years.
 \item A forecast of a full distribution of the cutoff, which gives an admission probability for each student, together with an 80\% interval calibrated with conformalized quantile regression (CQR).
 \item A strict out-of-time protocol for every decision (features, hyperparameters, distribution), with honest reporting of results that are not good.
 \end{itemize}
 
-The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:problem} defines the problem. Section~\ref{sec:system} describes the system and the data. Section~\ref{sec:features} analyzes the data and tests the features. Section~\ref{sec:model} presents the distribution model. Section~\ref{sec:results} reports the experiments. Section~\ref{sec:deploy} describes the deployed system, Section~\ref{sec:limits} discusses the limitations, and Section~\ref{sec:conclusion} concludes.
+The rest of the paper is organized as follows.
+Section~\ref{sec:related} reviews related work.
+Section~\ref{sec:problem} defines the problem.
+Section~\ref{sec:system} describes the system and the data.
+Section~\ref{sec:features} analyzes the data and tests the features.
+Section~\ref{sec:model} presents the distribution model.
+Section~\ref{sec:results} reports the experiments.
+Section~\ref{sec:deploy} describes the deployed system,
+Section~\ref{sec:limits} discusses the limitations,
+and Section~\ref{sec:conclusion} concludes.
 
 %=====================================================================
 \section{Related Work}\label{sec:related}
 %=====================================================================
-\textit{Admission prediction.} Several studies predict the result of one application with machine learning: whether an applicant gets an offer, with a hybrid of machine learning and fuzzy inference \cite{dasgupta2026}, or whether an applicant enrols, with a stacking ensemble \cite{sharma2026}. Both use private application records and test on a held-out share of them (30\% in \cite{dasgupta2026}, 20\% in \cite{sharma2026}); neither reports a test on later years. A recent scoping review summarizes the use of AI in admissions; of its 25 studies, the three from Vietnam are chatbots for admission advice \cite{civan2026}. A recent study in Vietnam \cite{phung2026} forecasts application demand and score distributions, then optimizes quotas and cutoff scores for the school, not for the candidate.
+\textit{Admission prediction.}
+Several studies predict the result of one application with machine learning: whether an applicant gets an offer, with a hybrid of machine learning and fuzzy inference \cite{dasgupta2026}, or whether an applicant enrols, with a stacking ensemble \cite{sharma2026}.
+Both test on a held-out share of their records (30\% in \cite{dasgupta2026}, 20\% in \cite{sharma2026}); neither reports a test on later years.
+A study in Vietnam \cite{phung2026} forecasts application demand and score distributions, then optimizes quotas and cutoff scores for the school; we forecast the cutoff for the candidate.
 
-\textit{Models and uncertainty.} Gradient-boosted trees are common in this area: LightGBM is one of the base learners in \cite{sharma2026}, and \cite{phung2026} forecasts demand and yield with gradient-boosted trees. \cite{phung2026} also describes forecast uncertainty with empirical residual distributions and quantile-based intervals. We use LightGBM for a point forecast and for quantile regression with the pinball loss, which gives an 80\% interval. None of these studies calibrates its interval with conformal prediction; we add a conformal step on top of the quantile models (conformalized quantile regression, CQR), which adjusts the interval with the errors of the previous year; Section~\ref{sec:model} gives its exact form as run in our pipeline.
+\textit{Models and uncertainty.}
+Gradient-boosted trees are common in this area: LightGBM is one of the base learners in \cite{sharma2026}, and \cite{phung2026} forecasts demand and yield with gradient-boosted trees.
+\cite{phung2026} also describes forecast uncertainty with empirical residual distributions and quantile-based intervals.
+None of these studies calibrates its interval with conformal prediction; we add this step on top of the quantile models (CQR, Section~\ref{sec:model}).
 
-\textit{Data.} None of these studies uses online search data. We add Google Trends as a public signal of interest and test it like every other feature. We process the data with Apache Spark, because the score data contain about 9.6 million candidates (Section~\ref{sec:system}).
-
-Our work differs from the studies above in three ways: it uses only public external data, it works on the rank scale instead of the raw score, and it serves the candidate: it forecasts a distribution of the cutoff and turns it into an admission probability, while \cite{phung2026} sets the cutoff for the school.
+\textit{Data.}
+None of these studies uses online search data; we add Google Trends and test it like every other feature.
 
 %=====================================================================
 \section{Problem Definition}\label{sec:problem}
@@ -108,17 +151,23 @@ A student passes when their score is not lower than the cutoff of the program:
 &\quad= \mathbb{P}\left(\text{score}_{\text{student},\text{block},\text{year}} \ge \text{cutoff}_{\text{program},\text{year}}\right).
 \end{aligned}
 \end{equation}
-At the time of the forecast, the score of the student is known, but the cutoff is not. So all the uncertainty comes from the cutoff. The system forecasts a distribution for the cutoff and then computes the chance that the score of the student is above it.
+At the time of the forecast, the score of the student is known, but the cutoff is not.
+So all the uncertainty comes from the cutoff.
+The system forecasts a distribution for the cutoff and then computes the chance that the score of the student is above it.
 
 \subsection{Rank Scale and Target}
-Let $\text{total\_candidates}_{\text{block},\text{year}}$ be the number of candidates who have all three subjects of a block. The rank of a score value is the share of candidates who reach at least that value:
+Let $\text{total\_candidates}_{\text{block},\text{year}}$ be the number of candidates who have all three subjects of a block.
+The rank of a score value is the share of candidates who reach at least that value:
 \begin{equation}
 \label{eq:rank}
 \text{rank}_{\text{block},\text{year}}(v) = \frac{1}{\text{total\_candidates}}\sum_{\text{student}} \mathds{1}\left(\text{score}_{\text{student}} \ge v\right).
 \end{equation}
-For example (illustration only), $\text{rank}(24) = 0.12$ means that 24 points is the top 12\%. We use ``at least'' (a left limit of the CDF) because a student with exactly the cutoff score still passes. Since exam scores are discrete, this detail is not small.
+For example (illustration only), $\text{rank}(24) = 0.12$ means that 24 points is the top 12\%.
+We use ``at least'' (a left limit of the CDF) because a student with exactly the cutoff score still passes.
+Since exam scores are discrete, this detail is not small.
 
-A program can publish several cutoff rows, and each row can list several blocks. The target is the mean rank over all (cutoff row, block) pairs:
+A program can publish several cutoff rows, and each row can list several blocks.
+The target is the mean rank over all (cutoff row, block) pairs:
 \begin{equation}
 \label{eq:target}
 \begin{aligned}
@@ -127,19 +176,33 @@ A program can publish several cutoff rows, and each row can list several blocks.
 \sum_{(\text{row},\,\text{block})} \text{rank}_{\text{block},\text{year}}(\text{cutoff}_{\text{row}}).
 \end{aligned}
 \end{equation}
-For example (illustration only), a cutoff of 24 points listed for A00 (top 10\%) and A01 (top 14\%) gives $\text{cutoff\_rank} = (0.10+0.14)/2 = 0.12$. A program usually takes a fairly stable ``top share'' over the years, even when its raw cutoff jumps: the partial autocorrelation of $\text{cutoff\_rank}$ at lag 1 is 0.878 (Section~\ref{sec:features}).
+For example (illustration only), a cutoff of 24 points listed for A00 (top 10\%) and A01 (top 14\%) gives $\text{cutoff\_rank} = (0.10+0.14)/2 = 0.12$.
+A program usually takes a fairly stable ``top share'' over the years, even when its raw cutoff jumps: the partial autocorrelation of $\text{cutoff\_rank}$ at lag 1 is 0.878 (Section~\ref{sec:features}).
 
 \subsection{Information Available at Forecast Time}
-To avoid data leakage, the model uses only the information that a real student has after the exam scores of the forecast year are published: cutoff scores of all past years; the score distribution of the forecast year if it is published, otherwise the latest one; and Google Trends for January to June of the forecast year and earlier years. The admission plan of the forecast year (list of programs, blocks, quotas) is not used. The attributes of a program (school, major, set of blocks) are taken from its latest cutoff record, which is the previous year.
+To avoid data leakage, the model uses only the information that a real student has after the exam scores of the forecast year are published: cutoff scores of all past years; the score distribution of the forecast year if it is published, otherwise the latest one; and Google Trends for January to June of the forecast year and earlier years.
+The admission plan of the forecast year (list of programs, blocks, quotas) is not used because of its difficulty in collecting and standardizing.
+The attributes of a program (school, major, set of blocks) are taken from its latest cutoff record, which is the previous year.
 
 \subsection{Scope}
-We study only the method ``national exam score'', schools of type ``university'', cutoffs on the 30-point scale, and cutoffs without weighted subjects. Labels cover 2016--2025. We use eight blocks that have full subject data in both exam programs: A00, A01, A02, B00, C00, C01, D01 and D07. A program is forecast only if it has a label in the previous year and labels in at least two past years. One year of history shows only one level and does not show how the program moves. Because of this rule, the first training year is 2018; 2016 and 2017 are used only for lag features. New programs are not forecast, and we do not replace them with a school or major average.
+We study only the method ``National exam score'', schools of type ``university'', cutoffs on the 30-point scale, and cutoffs without weighted subjects.
+Labels cover 2016--2025.
+We use eight blocks that have full subject data in both exam programs: A00, A01, A02, B00, C00, C01, D01 and D07.
+A program is forecast only if it has a label in the previous year and labels in at least two past years.
+One year of history shows only one level and does not show how the program moves.
+Because of this rule, the first training year is 2018; 2016 and 2017 are used only for lag features.
+New programs are not forecast, and we do not replace them with a school or major average.
 
 %=====================================================================
 \section{System Architecture and Data}\label{sec:system}
 %=====================================================================
 \subsection{Architecture}
-Fig.~\ref{fig:arch} shows the pipeline. The \textit{Fetcher} stores raw data unchanged in \code{data-raw/}; the repository keeps its Google Trends scripts (Python), and the cutoff and exam score files enter as given files. The \textit{Cleaner} (Spark) fixes and flags validity problems and writes the Silver layer. The \textit{Modeler} applies the problem scope, builds score distributions, labels and features with Spark (the Gold layer), and trains LightGBM on the driver. It then writes a model release. The backend (BE) loads the release and serves an HTTP API; the frontend (FE) is a Next.js web application.
+Fig.~\ref{fig:arch} shows the pipeline.
+The \textit{Fetcher} stores raw data unchanged in \code{data-raw/}; the repository keeps its Google Trends scripts (Python), and the cutoff and exam score files enter as given files.
+The \textit{Cleaner} (Spark) fixes and flags validity problems and writes the Silver layer.
+The \textit{Modeler} applies the problem scope, builds score distributions, labels and features with Spark (the Gold layer), and trains LightGBM on the driver.
+It then writes a model release.
+The backend loads the release and serves an HTTP API; the frontend is a Next.js web application.
 
 \begin{figure}[!t]
 \centering
@@ -160,23 +223,29 @@ Fig.~\ref{fig:arch} shows the pipeline. The \textit{Fetcher} stores raw data unc
 \draw[arr] (S) -- (M); \draw[arr] (M) -- (G); \draw[arr] (G) -- (REL);
 \draw[arr] (REL) -- (BE);
 \end{tikzpicture}
-\caption{Data pipeline. Raw data go through the Silver and Gold layers to a model release, which the API and the web interface read.}
+\caption{Data pipeline.
+Raw data go through the Silver and Gold layers to a model release, which the API and the web interface read.}
 \label{fig:arch}
 \end{figure}
 
-The boundary between the Cleaner and the Modeler is clear. The Cleaner answers ``is this row valid?''. The Modeler answers ``does this row belong to the problem?''. For example, a cutoff row of the school-record method is valid, so the Cleaner keeps it, but it is out of scope, so the Modeler removes it. The three data layers make the system easy to audit: when a number in Gold looks wrong, we can trace it back to Silver and then to the raw file.
+The three data layers make the system easy to audit: when a number in Gold looks wrong, we can trace it back to Silver and then to the raw file.
 
 \subsection{Data Sources}
 \begin{itemize}
-\item \textit{Exam scores:} the score of every candidate from 2016 to 2025, from the 2006 and the 2018 general education programs.
-\item \textit{Cutoff scores:} cutoff rows of all admission methods, 2010--2026, with catalogs of 506 majors and 279 subject blocks.
+\item \textit{Exam scores:} The score of every candidate from 2016 to 2025, from the 2006 and the 2018 general education programs.
+\item \textit{Cutoff scores:} Cutoff rows of all admission methods, 2010--2026, with catalogs of 506 majors and 279 subject blocks.
 \item \textit{Google Trends:} 879 queries for schools, majors and major groups, region Vietnam, monthly series from January 2004 to October 2026.
 \end{itemize}
 
 \subsection{Cleaning}
-The Cleaner read 9,666,995 candidate rows and merged the two exam programs into one schema with 13 subject columns. A subject that does not exist in one program is left empty. It removed the exam round \code{20-2} (10,857 rows), which is a full copy of round \code{20}, and 15,772 candidates with no subject score. The result is 9,640,366 candidates.
+The Cleaner read 9,666,995 candidate rows and merged the two exam programs into one schema with 13 subject columns.
+A subject that does not exist in one program is left empty.
+It removed the exam round labeled \code{20-2} (10,857 rows), which is a full copy of round \code{20}, and 15,772 candidates with no subject score.
+The result is 9,640,366 candidates.
 
-For cutoff rows, the Cleaner repaired 14 broken encodings of method names, fixed typing errors in block codes (for example \code{COO} to \code{C00}) only when the fixed code exists in the catalog, and flagged rows with weighted subjects without converting their scores. It never deletes a row; it gives each row the first issue it meets (Table~\ref{tab:clean}). So every decision to drop data can be audited.
+For cutoff rows, the Cleaner repaired 14 broken encodings of method names, fixed typing errors in block codes (for example \code{COO} to \code{C00}) only when the fixed code exists in the catalog, and flagged rows with weighted subjects without converting their scores.
+It never deletes a row; it gives each row the first issue it meets (Table~\ref{tab:clean}).
+So every decision to drop data can be audited.
 
 \begin{table}[!t]
 \caption{Cutoff Rows by Cleaning Issue\label{tab:clean}}
@@ -195,7 +264,10 @@ Duplicate row & 3,423\\
 \end{table}
 
 \subsection{Problem Scope in the Modeler}
-The Modeler gives every valid cutoff row one scope reason (Table~\ref{tab:scope}). After this step, 42,852 rows are in scope. They give 38,819 labelled program-years for 2016--2025. After the history rule, the Gold table has 26,675 rows: 22,376 labelled program-years (2018--2025) and 4,299 rows for the forecast year 2026.
+The Modeler gives every valid cutoff row one scope reason (Table~\ref{tab:scope}).
+After this step, 42,852 rows are in scope.
+They give 38,819 labelled program-years for 2016--2025.
+After the history rule, the Gold table has 26,675 rows: 22,376 labelled program-years (2018--2025) and 4,299 rows for the forecast year 2026.
 
 \begin{table}[!t]
 \caption{Valid Cutoff Rows by Scope Reason\label{tab:scope}}
@@ -204,7 +276,7 @@ The Modeler gives every valid cutoff row one scope reason (Table~\ref{tab:scope}
 \toprule
 Reason & Rows\\
 \midrule
-Method other than national exam & 55,195\\
+Method other than National exam & 55,195\\
 Not a university & 3,106\\
 Forecast year 2026 (kept for checking) & 1,636\\
 Outside 2016--2025 & 21,631\\
@@ -218,36 +290,64 @@ Weighted subject & 608\\
 \end{table}
 
 %=====================================================================
-\section{Data Analysis and Feature Testing}\label{sec:features}
+\section{Feature Analysis and Testing}\label{sec:features}
 %=====================================================================
 \subsection{Testing Method}
-We use one method for every data source. We first study the data, write a hypothesis, and turn it into a feature. Then we ask one question about each of the 38 features: \textit{used alone, does it forecast better than lag-1?} This is the same question, with the same reference, that the feature selection asks in its first round (Section~\ref{sec:results}). So the feature analysis and the selection decision use one measure.
+We use one method for every data source.
+We first study the data, write a hypothesis, and turn it into a feature.
+Then we ask one question about each of the 38 features: \textit{used alone, does it forecast better than lag-1?}
+This is the same question, with the same reference, that the feature selection asks in its first round (Section~\ref{sec:results}).
+So the feature analysis and the selection decision use one measure.
 
-\textit{Expanding window by year.} To score a given year, the model learns only from the years before it. The development years are 2019--2023.
+\textit{Expanding window by year.} To score a given year, the model learns only from the years before it.
+The development years are 2019--2023.
 
-\textit{Target.} Every model learns the change from lag-1, $\text{cutoff\_rank} - \text{prog\_prior}$, and predicts $\text{prog\_prior} + \hat f$. With no feature, $\hat f = 0$ and the model is lag-1 itself.
+\textit{Target.} Every model learns the change from lag-1, $\text{cutoff\_rank} - \text{prog\_prior}$, so LightGBM outputs only this change $\hat f$.
+The forecast $\text{prog\_prior} + \hat f$ is then a fixed addition with nothing learned.
+With no feature, $\hat f = 0$ and the forecast is lag-1 itself.
 
-\textit{Gain and confidence interval.} The gain of a feature is $\text{RMSE}(\text{lag-1}) - \text{RMSE}(\text{model with this feature})$. We use a 95\% two-way bootstrap with 500 repeats: schools and years are resampled independently, and each row gets the weight (times its school was drawn) $\times$ (times its year was drawn). Schools are resampled because programs of the same school are not independent; years are resampled because a feature can help in one year and hurt in the next, and the forecast year is always a new year.
+\textit{Gain and confidence interval.} The gain of a feature is $\text{RMSE}(\text{lag-1}) - \text{RMSE}(\text{model with this feature})$.
+We use a 95\% two-way bootstrap with 500 repeats: schools and years are resampled independently, and each row gets the weight (times its school was drawn) $\times$ (times its year was drawn).
+Schools are resampled because programs of the same school are not independent; years are resampled because a feature can help in one year and hurt in the next, and the forecast year is always a new year.
 
-\textit{Seed ensemble.} Each ``model'' is the mean of five LightGBM models with different random seeds. The standard deviation between single seeds (0.0003--0.0008) is as large as the effect of many features.
+\textit{Seed ensemble.} Each ``model'' is the mean of five LightGBM models with different random seeds.
+The standard deviation between single seeds (0.0003--0.0008) is as large as the effect of many features.
 
 \textit{Description only.} The missing rate and the Spearman correlation with the label and with the residual ($\text{cutoff\_rank} - \text{prog\_prior}$) describe each feature but decide nothing.
 
 \subsection{Findings and Features by Data Source}
-\textit{Cutoffs (10 features).} The partial autocorrelation (PACF) of the label is 0.878 at lag 1, but only 0.111 at lag 2 and 0.116 at lag 3. Last year almost decides this year. So the ``lag-1'' forecast (``this year equals last year'') is the baseline that every model must beat. Cutoffs also gather at round floor values: among the 42,852 in-scope rows, 15 points is the most common cutoff (7,985 rows), followed by 16 (2,510) and 14 (2,054). Many programs keep the same raw floor score, so their rank moves with the exam difficulty. From these findings we built seven label-history features (\code{prog\_prior}, which is last year's rank, \code{prog\_lag2}, \ldots) and three cutoff-row features. One of them, \code{cutoff\_floor\_lag1}, marks a program whose cutoff last year was at most 18 points and a whole or half number (15, 15.5, 16, \ldots). Used alone, it does not beat lag-1 ($-0.0051$, CI $[-0.0268;\ 0.0168]$). No label-history feature beats lag-1 when used alone, because the target already contains \code{prog\_prior}; \code{prog\_prior} itself is clearly worse ($-0.0141$, CI $[-0.0273;\ -0.0028]$).
+For each data source we first look for a pattern in the data, then turn it into features.
+Below are the main findings and a few examples; the Appendix gives the meaning and the result of every feature.
 
-\textit{Score distribution (4 features).} Exam difficulty changes a lot: 0.8\% of A00 candidates scored at least 24 points in 2018, but 23.7\% did in 2020. There is also a structural break in 2025. In that year the first students of the 2018 program took the exam. They choose two subjects freely besides Mathematics and Literature. The number of candidates with all three subjects changed suddenly: the 2025/2024 ratio is 0.017 for A02, 0.077 for D07 and 0.396 for D01. So ranks in 2025 are computed on a different group of candidates. The feature \code{score\_prior\_delta} (the rank change caused only by exam difficulty) shows a weakness of decision trees. It is almost constant inside one year, and a tree can only return levels it has already seen, so a year with a new level is predicted badly. It has the highest correlation with the residual (0.319), but it is worse than lag-1 ($-0.0064$). The feature \code{block\_population\_ratio} (the log change in the number of candidates of the block) is the only feature with a positive gain alone ($+0.0046$), but its CI $[-0.0168;\ 0.0254]$ contains zero: the gain changes sign from year to year. It is also a year-level feature, and the 2025 break gives it values never seen in training.
+\textit{Cutoffs (10 features).}
+The rank of a program changes little from year to year: the partial autocorrelation (PACF) of the label is 0.878 at lag 1, but only 0.111 at lag 2.
+Last year almost decides this year, so the ``lag-1'' forecast (``this year equals last year'') is the baseline that every model must beat.
+Many cutoffs also sit at a floor value (15 points is the most common cutoff, with 7,985 of 42,852 in-scope rows), so their rank follows the exam difficulty.
+Examples: \code{prog\_lag2} (the rank two years before) and \code{cutoff\_floor\_lag1}, which marks these floor-level programs.
 
-\textit{School and major (20 features).} These features summarize the ranks of last year's peer programs in the same school, major or major group (mean, median, min, max, standard deviation and count), plus trends, relative positions and interactions. The major is unknown for 11,252 labelled program-years, so the major features are missing for about a quarter of the rows. All 20 features have a negative gain when used alone; two (\code{school\_max\_lag1}, \code{school\_std\_lag1}) are clearly worse.
+\textit{Score distribution (4 features).}
+Exam difficulty changes a lot (Table~\ref{tab:share24}), and in 2025 the first students of the 2018 education program changed the pool of candidates (the 2025/2024 ratio of A02 candidates is 0.017).
+Example: \code{score\_prior\_delta}, the rank change caused only by exam difficulty.
+Such features are almost constant within a year, and a tree cannot return a level it has not seen, so a year with a new level is predicted badly.
 
-\textit{Google Trends (4 features).} The feature is the log year-over-year growth in the January--June window:
-\begin{equation}
-\text{yoy}_{\text{entity},\text{year}} = \ln\frac{\text{window\_sum}_{\text{year}} + 1}{\text{window\_sum}_{\text{year}-1} + 1}.
-\end{equation}
-We use only January to June because the peak months July and August come after the exam (seasonality below), so their interest may already react to exam scores and cutoffs. We compare an entity only with itself, because Google scales each series by an unknown constant. The data quality is low: the queries were sent five per request, and Google scales the five series together. As a result, 80.0\% of the series never reach 100, the median peak of the other series is 4, and 19.1\% of the series are all zero. The seasonality is clear, with a peak in July (1.45 times the mean). No Trends feature beats lag-1, and their correlation with the label is at most 0.03 in absolute value. We keep the Trends data only for description in the interface.
+\textit{School and major (20 features).}
+These features summarize last year's ranks of peer programs in the same school, major or major group, for example \code{school\_mean\_lag1}.
+The major is unknown for about a quarter of the rows, so the major features are often missing.
+
+\textit{Google Trends (4 features).}
+Each feature is the log year-over-year growth of search interest in January--June, before the exam, for example \code{trend\_school\_yoy}.
+The data are weak: the queries were sent five per request and scaled together, so 80.0\% of the series never reach 100 and 19.1\% are all zero.
+
+\textit{Conclusion.}
+Every source shows a clear pattern, but the patterns are either already in lag-1 or change from year to year, so they do not give a better forecast (next subsection).
 
 \subsection{Results}
-Table~\ref{tab:featres} sums up the first-round gains by data source. No feature beats lag-1 with a CI above zero; four are worse with a CI below zero, and 37 of 38 have a negative gain. The bootstrap resamples years because the gain of a feature can change sign from one year to the next. Features with $|\rho| > 0.9$ form three groups; the selection also tries each group as one candidate, so features that help only together are not missed. No group beats lag-1 (largest group, nine features around \code{prog\_prior}: $-0.0021$, CI $[-0.0140;\ 0.0117]$).
+Table~\ref{tab:featres} sums up the first-round gains by data source.
+Table~\ref{tab:featall} in the Appendix gives the meaning, gain and CI of every feature.
+No feature beats lag-1 with a CI above zero; four are worse with a CI below zero, and 37 of 38 have a negative gain.
+The bootstrap resamples years because the gain of a feature can change sign from one year to the next.
+Features with $|\rho| > 0.9$ form three groups; the selection also tries each group as one candidate, so features that help only together are not missed.
+No group beats lag-1 (largest group, nine features around \code{prog\_prior}: $-0.0021$, CI $[-0.0140;\ 0.0117]$).
 
 \begin{table}[!t]
 \caption{First-Round Gain Over Lag-1 by Data Source (38 Features)\label{tab:featres}}
@@ -270,18 +370,25 @@ Total & 38 & 0 & 4\\
 
 %=====================================================================
 \subsection{Correlation Tests}
-We measure two Spearman correlations for each feature: with the label \code{cutoff\_rank}, and with the residual \code{cutoff\_rank} $-$ \code{prog\_prior}, which is the part that lag-1 has not explained. The label correlations are high for the prior-year features: \code{score\_prior} 0.890, \code{prog\_prior} 0.881, \code{inter\_prior\_school} 0.862, and \code{cutoff\_lag1} $-0.824$. Their residual correlations are near zero: \code{score\_prior} 0.035, \code{prog\_prior} $-0.096$, \code{inter\_prior\_school} $-0.074$. The largest residual correlations are \code{block\_population\_ratio} $-0.358$, \code{score\_prior\_delta} 0.319, \code{school\_max\_lag1} $-0.247$ and \code{prog\_history\_years} $-0.222$. These show some association with the residual, but each one failed the first-round test (Table~\ref{tab:featres}).
-
-For cross-correlation, 14 feature pairs have $|\rho| > 0.9$. They form three groups. The highest pairs are \code{trend\_major\_yoy}/\code{\_clean} at 1.000 (the same signal), \code{school\_mean\_lag1}/\code{school\_median\_lag1} at 0.978, \code{prog\_lag2}/\code{prog\_mean\_lag13} at 0.967, and \code{prog\_prior}/\code{inter\_prior\_school} at 0.966. Because of these pairs, the rule tests groups as well as single features.
+Correlations only describe the features; the decision is made by the gain test above.
+We measure the Spearman correlation of each feature with the label \code{cutoff\_rank} and with the residual \code{cutoff\_rank} $-$ \code{prog\_prior}, which is the part that lag-1 does not explain.
+The prior-year features correlate strongly with the label but hardly with the residual (\code{prog\_prior}: 0.881 and $-0.096$), so they repeat what lag-1 already knows.
+The largest residual correlation, \code{block\_population\_ratio} ($-0.358$), still fails the gain test, so a correlation with the residual does not mean a better forecast.
+Between features, 14 pairs have $|\rho| > 0.9$ (for example \code{school\_mean\_lag1} and \code{school\_median\_lag1}, 0.978).
+They form three groups, which the selection also tests as single candidates.
+Tables~\ref{tab:spearman} and~\ref{tab:pairs} in the Appendix give all values.
 
 \section{Distribution Model and Admission Probability}\label{sec:model}
 %=====================================================================
 \subsection{Logit Space}
-A rank is always in $[0, 1]$, but a normal distribution spreads to infinity on both sides. For a top-2\% program, a normal distribution around 0.02 would put some probability below zero. We therefore model the rank in logit space:
+A rank is always in $[0, 1]$, but a normal distribution spreads to infinity on both sides.
+For a top-2\% program, a normal distribution around 0.02 would put some probability below zero.
+We therefore model the rank in logit space:
 \begin{equation}
 g(\text{cutoff\_rank}) = \ln\frac{\text{cutoff\_rank}}{1-\text{cutoff\_rank}} \sim \mathcal{N}(\mu, \sigma^2),
 \end{equation}
-where the rank is clipped to $[10^{-4}, 1-10^{-4}]$ first. The choice between this space and the raw space was made with data (Section~\ref{sec:results}).
+where the rank is clipped to $[10^{-4}, 1-10^{-4}]$ first.
+The choice between this space and the raw space was made with data (Section~\ref{sec:results}).
 
 \subsection{Model Components}
 Each component is a five-seed ensemble that learns the change from lag-1 in $g$ space (the point forecast that steps 1--2 score with RMSE learns the same change on the rank scale):
@@ -292,40 +399,68 @@ Each component is a five-seed ensemble that learns the change from lag-1 in $g$ 
 With no feature, the model is lag-1: $\hat f = 0$, and each quantile is the empirical quantile of the change on the training years.
 
 \subsection{Conformal Calibration}
-The raw quantile interval aims to contain the true value 80\% of the time, but in practice it is often too narrow or too wide (raw coverage 0.529 to 0.859 by year, Table~\ref{tab:coverage}). CQR fixes it with the out-of-time forecasts of the previous year. Let $w = \widehat{\text{quantile}}_{0.9} - \widehat{\text{quantile}}_{0.1}$ be the width of the raw interval. For each sample of the previous year:
+The raw quantile interval aims to contain the true value 80\% of the time, but in practice it is often too narrow or too wide (raw coverage 0.529 to 0.859 by year, Table~\ref{tab:coverage}).
+CQR fixes it with the out-of-time forecasts of the previous year.
+Let $w = \widehat{\text{quantile}}_{0.9} - \widehat{\text{quantile}}_{0.1}$ be the width of the raw interval.
+For each sample of the previous year:
 \begin{equation}
 \begin{aligned}
 \text{conformity} = \max\bigl(&\widehat{\text{quantile}}_{0.1} - g(\text{cutoff\_rank}),\\
 &g(\text{cutoff\_rank}) - \widehat{\text{quantile}}_{0.9}\bigr)\,/\,w.
 \end{aligned}
 \end{equation}
-The correction $\widehat{\text{correction}}$ is the $\lceil(n+1)\cdot 0.8\rceil$-th smallest conformity value, where $n$ is the number of samples. The interval for the forecast year is
+The correction $\widehat{\text{correction}}$ is the $\lceil(n+1)\cdot 0.8\rceil$-th smallest conformity value, where $n$ is the number of samples.
+The interval for the forecast year is
 \begin{equation}
 \begin{aligned}
 \text{lower} &= g^{-1}\bigl(\widehat{\text{quantile}}_{0.1} - \widehat{\text{correction}}\cdot w\bigr),\\
 \text{upper} &= g^{-1}\bigl(\widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}\cdot w\bigr).
 \end{aligned}
 \end{equation}
-The method assumes that the errors of two neighboring years are exchangeable. We check this assumption with the coverage of each year. Dividing by $w$ makes the correction a share of the interval width, so it still fits when the previous year had much wider or narrower intervals. A positive correction widens the interval, and a negative one narrows it. Since conformity is at least $-0.5$, the lower bound can never pass the upper bound.
+The method assumes that the errors of two neighboring years are exchangeable.
+We check this assumption with the coverage of each year.
+Dividing by $w$ makes the correction a share of the interval width, so it still fits when the previous year had much wider or narrower intervals.
+A positive correction widens the interval, and a negative one narrows it.
+Since conformity is at least $-0.5$, the lower bound can never pass the upper bound.
 
-The spread $\sigma$ can be computed in two ways. The \textit{interval} method takes $\sigma$ from the width of the 80\% interval, $\sigma = (g(\text{upper}) - g(\text{lower}))/(2\,\Phi^{-1}(0.9))$. With features, the quantile models give each program its own width. With lag-1 there are no features, so the quantile models give one shared quantile of the change, and in logit space $\sigma$ is the same for all programs in a year. The \textit{residual} method uses one $\sigma$ for all programs: the root mean square of last year's out-of-time errors in $g$ space.
+The spread $\sigma$ can be computed in two ways.
+The \textit{interval} method takes $\sigma$ from the width of the 80\% interval, $\sigma = (g(\text{upper}) - g(\text{lower}))/(2\,\Phi^{-1}(0.9))$.
+With features, the quantile models give each program its own width.
+With lag-1 there are no features, so the quantile models give one shared quantile of the change, and in logit space $\sigma$ is the same for all programs in a year.
+The \textit{residual} method uses one $\sigma$ for all programs: the root mean square of last year's out-of-time errors in $g$ space.
 
 \subsection{Admission Probability}
-A student passes when their rank is not larger than the cutoff rank. Because $g$ is increasing,
+A student passes when their rank is not larger than the cutoff rank.
+Because $g$ is increasing,
 \begin{equation}
 \label{eq:final}
 \text{probability} = \Phi\!\left(\frac{\mu_{\text{program},\text{year}} - g(\text{student\_rank})}{\sigma_{\text{program},\text{year}}}\right),
 \end{equation}
-where $\text{student\_rank} = \text{rank}_{\text{block},\text{year}}(\text{score}_{\text{student},\text{block},\text{year}})$ and $\Phi$ is the standard normal CDF. For example (illustration on the raw scale), with $\mu = 0.12$ and $\sigma = 0.04$, a top-8\% student gets $\Phi(1) \approx 0.84$, a top-12\% student gets $0.50$, and a top-16\% student gets $\Phi(-1) \approx 0.16$. A program has one rank forecast for all its blocks; the student chooses one block, and the probability uses the rank of their score in that block. The interface shows three tiers: safe ($\ge 0.91$), competitive ($[0.31,\ 0.91)$) and high risk ($< 0.31$). The thresholds come from the data (Section~\ref{sec:results}).
+where $\text{student\_rank} = \text{rank}_{\text{block},\text{year}}(\text{score}_{\text{student},\text{block},\text{year}})$ and $\Phi$ is the standard normal CDF.
+For example (illustration on the raw scale), with $\mu = 0.12$ and $\sigma = 0.04$, a top-8\% student gets $\Phi(1) \approx 0.84$, a top-12\% student gets $0.50$, and a top-16\% student gets $\Phi(-1) \approx 0.16$.
+A program has one rank forecast for all its blocks; the student chooses one block, and the probability uses the rank of their score in that block.
+The interface shows three tiers: safe ($\ge 0.91$), competitive ($[0.31,\ 0.91)$) and high risk ($< 0.31$).
+The thresholds come from the data (Section~\ref{sec:results}).
 
 \subsection{Checking Probabilities With Proxy Labels}
-We have no data on which real students passed or failed. So, for each labelled program-year, we create virtual student ranks at every point of a grid, \code{RANK\_GRID} $=\{0.01, 0.02, \ldots, 0.99\}$, and set $\text{proxy\_admitted} = \mathds{1}\{\text{student\_rank} \le \text{cutoff\_rank}\}$. We compare the out-of-time probabilities with these labels using the Brier score, the log loss and the expected calibration error (ECE, 10 bins). The log loss punishes a model most when it is confident and wrong, for example when it says ``95\% safe'' and the student fails.
+We have no data on which real students passed or failed.
+So, for each labelled program-year, we create virtual student ranks at every point of a grid, \code{RANK\_GRID} $=\{0.01, 0.02, \ldots, 0.99\}$, and set $\text{proxy\_admitted} = \mathds{1}\{\text{student\_rank} \le \text{cutoff\_rank}\}$.
+We compare the out-of-time probabilities with these labels using the Brier score, the log loss and the expected calibration error (ECE, 10 bins).
+The log loss punishes a model most when it is confident and wrong, for example when it says ``95\% safe'' and the student fails.
 
 %=====================================================================
 \section{Experiments and Results}\label{sec:results}
 %=====================================================================
 \subsection{Protocol: One Decision Rule}
-Every modeling decision follows one rule. The start state is the lag-1 baseline. Each step proposes a change and compares it with the current state on the development years 2019--2023, using out-of-time errors and the two-way bootstrap by school and year (500 repeats). Step 3 uses only 2020--2023, because the CQR interval needs the out-of-time forecasts of the previous year. The change is kept only if the lower bound of the 95\% CI of its gain is above 0. In steps that retrain models, this must also hold when the models are retrained with two other seed sets. Otherwise the current state is kept. Table~\ref{tab:protocol} lists the three steps. The holdout years 2024--2025 are used only for reporting, and the released model is simply the result of the three steps.
+Every modeling decision follows one rule.
+The start state is the lag-1 baseline.
+Each step proposes a change and compares it with the current state on the development years 2019--2023, using out-of-time errors and the two-way bootstrap by school and year (500 repeats).
+Step 3 uses only 2020--2023, because the CQR interval needs the out-of-time forecasts of the previous year.
+The change is kept only if the lower bound of the 95\% CI of its gain is above 0.
+In steps that retrain models, this must also hold when the models are retrained with two other seed sets.
+Otherwise the current state is kept.
+Table~\ref{tab:protocol} lists the three steps.
+The holdout years 2024--2025 are used only for reporting, and the released model is simply the result of the three steps.
 
 \begin{table}[!t]
 \caption{Decision Steps and Their Results (Gain in RMSE for Steps 1--2, in Log Loss for Step 3)\label{tab:protocol}}
@@ -343,19 +478,43 @@ Step & Candidate & Gain [95\% CI] & Result\\
 \end{table}
 
 \subsection{Random K-Fold Is Too Optimistic}
-With the full pool, random K-fold gives a development RMSE of 0.1145, while the split by year gives 0.1679. K-fold looks 32\% better only because the same program in a later year can fall into the training set, so the model ``sees the future''. All later steps use the split by year.
+With the full pool, random K-fold gives a development RMSE of 0.1145, while the split by year gives 0.1679.
+K-fold looks 32\% better only because the same program in a later year can fall into the training set, so the model ``sees the future''.
+All later steps use the split by year.
 
 \subsection{Target: Residual or Direct}
-We compare two targets with the same features (the full pool of 38), the same expanding training windows and five seeds. The residual target learns $\text{cutoff\_rank} - \text{prog\_prior}$ and predicts $\text{prog\_prior} + \hat f$. The direct target learns $\text{cutoff\_rank}$ itself. Over the development years, the RMSE is 0.1679 for the residual target, 0.1814 for the direct target, and 0.1693 for lag-1. The difference, direct minus residual, is 0.0135 with CI 95\% $[0.0017; 0.0274]$, so the residual target is significantly better. The residual target beats lag-1 in four of five years but is worse in 2019 (0.1951 against 0.1691). The comparison is in the notebook \code{target-parametrization.ipynb}, which calls the same model, seeds and bootstrap functions as the pipeline.
+We compare two targets with the same features (the full pool of 38), the same expanding training windows and five seeds.
+The residual target learns $\text{cutoff\_rank} - \text{prog\_prior}$ and predicts $\text{prog\_prior} + \hat f$.
+The direct target learns $\text{cutoff\_rank}$ itself.
+Over the development years, the RMSE is 0.1679 for the residual target, 0.1814 for the direct target, and 0.1693 for lag-1.
+The difference, direct minus residual, is 0.0135 with CI 95\% $[0.0017; 0.0274]$, so the residual target is significantly better.
+The residual target beats lag-1 in four of five years but is worse in 2019 (0.1951 against 0.1691).
 
 \subsection{Step 1: Features}
-Forward selection starts from lag-1. The candidates are the 38 features and the three correlated groups. In each round the candidate that reduces the RMSE most is tested with the rule. In round 1, the best candidate, \code{block\_population\_ratio}, has a gain of 0.0046 with CI [$-0.0168$; 0.0254], so the selection stops with no feature. Its gain changes sign from year to year, and resampling years puts this risk into the CI. The result is negative for single features: none beats lag-1 with a CI above zero. The rule tests features one at a time, so a set that helps only in combination would not pass, and this work does not test such sets.
+Forward selection starts from lag-1.
+The candidates are the 38 features and the three correlated groups.
+In each round the candidate that reduces the RMSE most is tested with the rule.
+In round 1, the best candidate, \code{block\_population\_ratio}, has a gain of 0.0046 with CI [$-0.0168$; 0.0254], so the selection stops with no feature.
+Its gain changes sign from year to year, and resampling years puts this risk into the CI.
+The result is negative for single features: none beats lag-1 with a CI above zero.
+The rule tests features one at a time, so a set that helps only in combination would not pass, and this work does not test such sets.
 
 \subsection{Step 2: Hyperparameters and Ablation}
-The grid has 27 combinations of \code{num\_leaves} $\in \{7, 15, 31\}$, \code{min\_child\_samples} $\in \{20, 40, 80\}$ and \code{n\_estimators} $\in \{200, 400, 800\}$. We do not take the setting with the lowest out-of-time RMSE. We take the simplest setting whose RMSE is within one standard error of the best one. The standard error comes from a paired cluster bootstrap over schools and years (500 draws). With no feature, every setting gives the same lag-1 forecast. The rule then picks the simplest setting (7 leaves, 200 trees, minimum child 80), the gain is 0, and the step keeps the defaults. There is no kept feature, so the ablation is empty.
+The grid has 27 combinations of \code{num\_leaves} $\in \{7, 15, 31\}$, \code{min\_child\_samples} $\in \{20, 40, 80\}$ and \code{n\_estimators} $\in \{200, 400, 800\}$.
+We do not take the setting with the lowest out-of-time RMSE.
+We take the simplest setting whose RMSE is within one standard error of the best one.
+The standard error comes from a paired cluster bootstrap over schools and years (500 draws).
+With no feature, every setting gives the same lag-1 forecast.
+The rule then picks the simplest setting (7 leaves, 200 trees, minimum child 80), the gain is 0, and the step keeps the defaults.
+There is no kept feature, so the ablation is empty.
 
 \subsection{Distribution Space and Coverage}
-\textit{Step 3.} Table~\ref{tab:dist} compares the four options on the development years. The option with the lowest log loss, logit / residual, is the candidate. The current state is the lag-1 distribution: the raw / interval option of the no-feature model. The candidate lowers the log loss by 0.0643 [0.0269; 0.1256] (two-way bootstrap on the log loss of each program), so it is kept. It is also the best option on the Brier score and ECE. The logit space works better because ranks near 0 have small errors and ranks in the middle have large errors (median absolute error of lag-1 on the development years: 0.014 for ranks up to 0.1, 0.179 for ranks 0.3--0.7); the logit scale stretches both ends, so one $\sigma$ in logit space fits both regions.
+\textit{Step 3.} Table~\ref{tab:dist} compares the four options on the development years.
+The option with the lowest log loss, logit / residual, is the candidate.
+The current state is the lag-1 distribution: the raw / interval option of the no-feature model.
+The candidate lowers the log loss by 0.0643 [0.0269; 0.1256] (two-way bootstrap on the log loss of each program), so it is kept.
+It is also the best option on the Brier score and ECE.
+The logit space works better because ranks near 0 have small errors and ranks in the middle have large errors (median absolute error of lag-1 on the development years: 0.014 for ranks up to 0.1, 0.179 for ranks 0.3--0.7); the logit scale stretches both ends, so one $\sigma$ in logit space fits both regions.
 
 \begin{table}[!t]
 \caption{Distribution Options on the Development Years 2020--2023\label{tab:dist}}
@@ -367,68 +526,80 @@ Option & Brier & Log loss & ECE\\
 \textbf{logit / residual} & \textbf{0.0789} & \textbf{0.2663} & \textbf{0.0169}\\
 logit / interval & 0.0795 & 0.2747 & 0.0205\\
 raw / residual & 0.0842 & 0.2935 & 0.0343\\
-raw / interval (lag-1) & 0.0822 & 0.3306 & 0.0323\\
+raw / interval\textsuperscript{*} & 0.0822 & 0.3306 & 0.0323\\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\footnotesize \textsuperscript{*}The lag-1 distribution (current state). Lower is better.}
 \end{table}
 
-Table~\ref{tab:coverage} shows the coverage of the 80\% interval. Year 2019 is missing because CQR needs out-of-time forecasts of the previous year. In shock years, 2020 (an easy exam) and 2025 (the structural break), the coverage stays low: the errors are much larger than in the year before, so the correction from last year is not enough. In 2025 the correction learned from the calm year 2024 is even negative ($-0.106$) and lowers the coverage from 0.699 to 0.580. Together, the two shock years have coverage 0.638 (RMSE 0.1773), while the normal years 2021--2024 reach 0.825 (RMSE 0.1610). Because the correction is a share of the width, it stays between $-0.106$ and 0.360, and no interval is inverted or has zero width.
+Table~\ref{tab:coverage} shows the coverage of the 80\% interval, the share of programs whose real \code{cutoff\_rank} falls inside it (target 0.80).
+CQR assumes that this year's errors look like last year's.
+In normal years (2021--2024) this holds, and the coverage is 0.825.
+In shock years, 2020 (an easy exam) and 2025 (the structural break), it fails, and the coverage is 0.638.
+In 2025 the correction learned from the calm year 2024 is even negative ($-0.106$), so the interval becomes narrower exactly when it should become wider.
+There is no 2019 value because CQR needs the forecasts of the previous year.
 
 \begin{table}[!t]
 \caption{Coverage of the 80\% Interval by Year\label{tab:coverage}}
 \centering
-\begin{tabular}{llrrr}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
 \toprule
-Year & Set & Raw & After CQR & Mean width\\
+ & \multicolumn{4}{c}{Development} & \multicolumn{2}{c}{Holdout}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+ & 2020 & 2021 & 2022 & 2023 & 2024 & 2025\\
 \midrule
-2020 & development & 0.529 & 0.718 & 0.306\\
-2021 & development & 0.572 & 0.722 & 0.299\\
-2022 & development & 0.795 & 0.912 & 0.451\\
-2023 & development & 0.828 & 0.836 & 0.290\\
-2024 & holdout & 0.859 & 0.821 & 0.231\\
-2025 & holdout & 0.699 & 0.580 & 0.198\\
+Raw & 0.529 & 0.572 & 0.795 & 0.828 & 0.859 & 0.699\\
+After CQR & 0.718 & 0.722 & 0.912 & 0.836 & 0.821 & 0.580\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Holdout Evaluation}
-Table~\ref{tab:holdout} gives the results on 6,954 holdout program-years. The released point forecast is lag-1, so its errors are those of lag-1. The error is larger in 2025, the year of the structural break.
+Table~\ref{tab:holdout} gives the results of the release on 6,954 holdout program-years.
+\begin{itemize}
+\item The point forecast is lag-1, so its rank errors are those of lag-1.
+\item The release distribution is better than the lag-1 distribution on Brier (0.0742 against 0.0778), log loss (0.2612 against 0.3482) and ECE (0.0332 against 0.0505), as step 3 found on the development years.
+Its interval is narrower, so its coverage is lower (0.699 against 0.754).
+\item Every metric is worse in 2025, the year of the structural break.
+\end{itemize}
 
 \begin{table}[!t]
-\caption{Rank Forecast of the Release (Lag-1) on the Holdout Years\label{tab:holdout}}
+\caption{Release on the Holdout Years 2024--2025\label{tab:holdout}}
 \centering
-\begin{tabular}{lrrr}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrrr}
 \toprule
-Part & $n$ & RMSE & MAE\\
+ & & \multicolumn{2}{c}{Rank forecast} & \multicolumn{4}{c}{Admission probability}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}
+Part & $n$ & RMSE & MAE & Brier & Log loss & ECE & Cov.\\
 \midrule
-Total & 6,954 & 0.1617 & 0.0972\\
-2024 & 3,428 & 0.1416 & 0.0747\\
-2025 & 3,526 & 0.1791 & 0.1192\\
+Total & 6,954 & 0.1617 & 0.0972 & 0.0742 & 0.2612 & 0.0332 & 0.699\\
+2024 & 3,428 & 0.1416 & 0.0747 & 0.0611 & 0.2150 & 0.0280 & 0.821\\
+2025 & 3,526 & 0.1791 & 0.1192 & 0.0869 & 0.3061 & 0.0556 & 0.580\\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\footnotesize Probabilities on \code{RANK\_GRID}. Cov.: coverage of the 80\% interval.}
 \end{table}
 
-For the probabilities (Table~\ref{tab:prob}), the released distribution is better than the lag-1 distribution on all three metrics, as step 3 found on the development years. Its interval is narrower, so its coverage is lower. By year, the release has Brier 0.0611 and 0.0869, log loss 0.2150 and 0.3061, and ECE 0.0280 and 0.0556 in 2024 and 2025: all metrics are worse in the break year.
-
-\begin{table}[!t]
-\caption{Admission Probability on the Holdout Years (\code{RANK\_GRID})\label{tab:prob}}
-\centering
-\begin{tabular}{lrr}
-\toprule
-Metric & Release & Lag-1 dist.\\
-\midrule
-Brier score & \textbf{0.0742} & 0.0778\\
-Log loss & \textbf{0.2612} & 0.3482\\
-ECE & \textbf{0.0332} & 0.0505\\
-80\% coverage & 0.699 & \textbf{0.754}\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textit{Grid and tiers.} The Brier score depends on the grid of virtual student ranks (holdout 0.0742 on \code{RANK\_GRID}, 0.0302 on a log grid denser at top ranks), but the Murphy decomposition shows that the reliability part is small on both (0.0021 and 0.0001); the difference comes from uncertainty and resolution. We keep \code{RANK\_GRID}, which weights all students equally. For the tiers we fixed targets first: in every probability band (width 0.05) of the safe tier, the lower CI bound of the proxy admit rate must be at least 0.90, and in the high-risk tier the upper bound at most 0.50. The targets 0.90 and 0.50 are a design choice with no source. On the development years they give 0.91 and 0.31; the old threshold 0.8 fails (band 0.80--0.85: 0.873, CI [0.806; 0.949]). On the holdout, the safe tier has admit rates 0.979 (2024) and 0.939 (2025).
+\textit{Grid and tiers.} The Brier score depends on the grid of virtual student ranks (holdout 0.0742 on \code{RANK\_GRID}, 0.0302 on a log grid denser at top ranks), but the Murphy decomposition shows that the reliability part is small on both (0.0021 and 0.0001); the difference comes from uncertainty and resolution.
+We keep \code{RANK\_GRID}, which weights all students equally.
+For the tiers we fixed targets first: in every probability band (width 0.05) of the safe tier, the lower CI bound of the proxy admit rate must be at least 0.90, and in the high-risk tier the upper bound at most 0.50.
+The targets 0.90 and 0.50 are a design choice with no source.
+On the development years they give 0.91 and 0.31; the old threshold 0.8 fails (band 0.80--0.85: 0.873, CI [0.806; 0.949]).
+On the holdout, the safe tier has admit rates 0.979 (2024) and 0.939 (2025).
 
 \subsection{Check With Real 2026 Cutoffs}
-The raw data contain real 2026 cutoffs for 1,177 in-scope programs; 596 of them match a forecast row. The 2026 score distribution is not yet available, so we turned the forecast rank into points with the 2025 distribution. Table~\ref{tab:y2026} shows that the release is close to simply keeping the 2025 cutoff. This is expected: its rank forecast is the 2025 rank, so turning it into points with the 2025 distribution nearly gives the 2025 cutoff back, and the small gap is the error of the conversion, not of the model. A real check of the rank forecast needs the 2026 distribution.
+The raw data contain real 2026 cutoffs for 1,177 in-scope programs; 596 of them match a forecast row.
+The 2026 score distribution is not yet available, so we turned the forecast rank into points with the 2025 distribution.
+Table~\ref{tab:y2026} shows that the release is close to simply keeping the 2025 cutoff.
+This is expected: its rank forecast is the 2025 rank, so turning it into points with the 2025 distribution nearly gives the 2025 cutoff back, and the small gap is the error of the conversion, not of the model.
+A real check of the rank forecast needs the 2026 distribution.
 
 \begin{table}[!t]
 \caption{Check With Real 2026 Cutoffs (596 Programs)\label{tab:y2026}}
@@ -447,29 +618,221 @@ Keep 2025 cutoff & \textbf{1.19} & \textbf{59.7\%} & 0.20\\
 %=====================================================================
 \section{Deployed System}\label{sec:deploy}
 %=====================================================================
-The release \code{20261216-142111-63b5ea} is the result of the three decision steps: the lag-1 point forecast (no feature; the quantile models are stored as constants) and the logit / residual distribution. It also stores the out-of-time forecasts of 2020--2025 (18,583 program-years) as a forecast history. The pipeline is deterministic: two \code{train} runs give the same metadata and the same forecast history, apart from the release id and time.
+The release \code{20261216-142111-63b5ea} is the result of the three decision steps: the lag-1 point forecast (no feature; the quantile models are stored as constants) and the logit / residual distribution.
+It also stores the out-of-time forecasts of 2020--2025 (18,583 program-years) as a forecast history.
+The pipeline is deterministic: two \code{train} runs give the same metadata and the same forecast history, apart from the release id and time.
 
-A forecast works as follows. The user enters a block total score or a rank. The BE looks up the student's rank in the score distribution, applies (\ref{eq:final}) with the $\mu$ and $\sigma$ of the chosen program, and the FE shows the probability, the tier and the competitive and relaxed scenarios ($\text{lower}$ and $\text{upper}$). The API at \code{/api/v1} offers endpoints such as \code{predict}, \code{programs}, \code{cdf} and \code{trends}. The BE does not need Spark.
+A forecast works as follows.
+The user enters a block total score or a rank.
+The BE looks up the student's rank in the score distribution, applies (\ref{eq:final}) with the $\mu$ and $\sigma$ of the chosen program, and the FE shows the probability, the tier and the competitive and relaxed scenarios ($\text{lower}$ and $\text{upper}$).
+The API at \code{/api/v1} offers endpoints such as \code{predict}, \code{programs}, \code{cdf} and \code{trends}.
+The BE does not need Spark.
 
-The holdout does not block a release: what is released is decided only by the steps on the development years. When a step keeps nothing, the release keeps the current state of that step (lag-1 for the features and the distribution, the default settings for the hyperparameters), and the API reports which predictor is served. Every forecast is shown with the cutoff history of the program and with the model's past out-of-time forecasts next to the real cutoffs. Users can see for themselves how often the real cutoff fell inside the 80\% interval.
+The holdout does not block a release: what is released is decided only by the steps on the development years.
+When a step keeps nothing, the release keeps the current state of that step (lag-1 for the features and the distribution, the default settings for the hyperparameters), and the API reports which predictor is served.
+Every forecast is shown with the cutoff history of the program and with the model's past out-of-time forecasts next to the real cutoffs.
+Users can see for themselves how often the real cutoff fell inside the 80\% interval.
 
 %=====================================================================
 \section{Limitations}\label{sec:limits}
 %=====================================================================
-\textit{Data.} We have no quotas, application counts, results of the national ``virtual filtering'' of applications or regional priority points, so all supply and demand changes go into $\sigma$. The 2025 break is both the last labelled year and a holdout year. Google Trends was collected five queries per request and lost most of its resolution.
+\textit{Data.} We have no quotas, application counts, results of the National ``virtual filtering'' of applications or regional priority points, so all supply and demand changes go into $\sigma$.
+The 2025 break is both the last labelled year and a holdout year.
+Google Trends was collected five queries per request and lost most of its resolution.
 
-\textit{Scope.} At the holdout years, 29--32\% of the labelled program-years are not forecast because of the history rule. New programs have no forecast yet. Programs with weighted subjects are removed because their scale is unknown.
+\textit{Scope.} At the holdout years, 29--32\% of the labelled program-years are not forecast because of the history rule.
+New programs have no forecast yet.
+Programs with weighted subjects are removed because their scale is unknown.
 
-\textit{Method.} No feature beats lag-1 across years, so the point forecast adds nothing to lag-1; the work adds only the distribution. Trees cannot extrapolate year-level features such as exam difficulty or the number of candidates. The bootstrap resamples only four or five years, so even its CI may be too narrow. The rule tests only the best of many candidates, so the CI of the winner is optimistic and there is no correction for multiple comparisons. Because the rule tests features one at a time, it cannot find features that help only together. With no feature selected, the release is lag-1, so the absence of a feature is a result of this test and not proof that no signal exists. The $\sigma$ is shared by all programs in a year.
+\textit{Method.} No feature beats lag-1 across years, so the point forecast adds nothing to lag-1; the work adds only the distribution.
+Trees cannot extrapolate year-level features such as exam difficulty or the number of candidates.
+The bootstrap resamples only four or five years, so even its CI may be too narrow.
+The rule tests only the best of many candidates, so the CI of the winner is optimistic and there is no correction for multiple comparisons.
+Because the rule tests features one at a time, it cannot find features that help only together.
+With no feature selected, the release is lag-1, so the absence of a feature is a result of this test and not proof that no signal exists.
+The $\sigma$ is shared by all programs in a year.
 
-\textit{Evaluation.} The holdout years were seen in earlier versions of this work, so the holdout is not fully independent. Probabilities and tier thresholds are checked only with proxy labels. The 80\% interval is too narrow in shock years (coverage 0.638), and CQR narrows it further when the previous year was calm (2025).
+\textit{Evaluation.} Probabilities and tier thresholds are checked only with proxy labels.
+The 80\% interval is too narrow in shock years (coverage 0.638), and CQR narrows it further when the previous year was calm (2025).
 
 %=====================================================================
 \section{Conclusion}\label{sec:conclusion}
 %=====================================================================
-We built an end-to-end framework that estimates the university admission probability of Vietnamese students from public data only. The framework moves cutoffs to a rank scale, forecasts a distribution of the cutoff rank with a conformally calibrated 80\% interval, and turns the distribution into a probability for each student. All choices follow one decision rule with out-of-time validation: start from the last-year baseline and keep a change only if it is clearly better. When the bootstrap resamples both schools and years, no feature passes the rule, so the released point forecast is the last-year baseline; the rule keeps the logit distribution, which also has a better log loss than the baseline distribution on the 2024--2025 holdout (0.2612 vs.\ 0.3482). The main lesson is that a feature must be checked for stability across years, not only across schools: the best single feature, \code{block\_population\_ratio}, helps in some years and hurts in others. Every forecast is therefore shown with its own forecast history so that users can judge it.
+We built an end-to-end framework that estimates the university admission probability of Vietnamese students from public data only.
+The framework moves cutoffs to a rank scale, forecasts a distribution of the cutoff rank with a conformally calibrated 80\% interval, and turns the distribution into a probability for each student.
+All choices follow one decision rule with out-of-time validation: start from the last-year baseline and keep a change only if it is clearly better.
+When the bootstrap resamples both schools and years, no feature passes the rule, so the released point forecast is the last-year baseline; the rule keeps the logit distribution, which also has a better log loss than the baseline distribution on the 2024--2025 holdout (0.2612 vs.\ 0.3482).
+The main lesson is that a feature must be checked for stability across years, not only across schools: the best single feature, \code{block\_population\_ratio}, helps in some years and hurts in others.
+Every forecast is therefore shown with its own forecast history so that users can judge it.
 
-Future work includes: better and more data sources for more varied features, such as a new Google Trends collection that keeps the resolution and labor market signals; a way to handle the break caused by the change of the education program (the 2018 program from 2025), for example a linear model for year-level features (exam difficulty, number of candidates) to avoid the extrapolation problem of trees; a method for new programs; real admission outcomes to check the tiers; and a separation of the two error sources of 2026 once its score distribution is published.
+Future work includes: better and more data sources for more varied features, such as a new Google Trends collection that keeps the resolution and social signals; a way to handle the break caused by the change of the education program (the 2018 program from 2025), for example a linear model for year-level features (exam difficulty, number of candidates) to avoid the extrapolation problem of trees; a method for new programs; real admission outcomes to check the tiers; and a separation of the two error sources of 2026 once its score distribution is published.
+
+%=====================================================================
+\appendix[First-Round Results of All Features]
+%=====================================================================
+Table~\ref{tab:spearman} gives the missing rate and the two Spearman correlations of Section~\ref{sec:features} for every feature, and Table~\ref{tab:pairs} lists the feature pairs with $|\rho| > 0.9$ that form the three groups.
+These correlations only describe the features; they decide nothing.
+Table~\ref{tab:featall} lists every candidate of the first selection round: the 38 features, grouped by data source, and the three groups of correlated features.
+Each candidate is added alone to lag-1 and tested with the rule of Section~\ref{sec:results}.
+
+\begin{table}[!t]
+\caption{Missing Rate and Spearman Correlation of All 38 Features\label{tab:spearman}}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Feature & Missing & $\rho$ label & $\rho$ residual\\
+\midrule
+\multicolumn{4}{l}{\textit{Cutoffs: label history}}\\
+\code{prog\_prior} & 0.0\% & $0.881$ & $-0.096$\\
+\code{prog\_lag2} & 5.8\% & $0.800$ & $-0.048$\\
+\code{prog\_lag3} & 29.3\% & $0.733$ & $-0.004$\\
+\code{prog\_mean\_lag13} & 0.0\% & $0.856$ & $-0.056$\\
+\code{prog\_change\_lag12} & 5.8\% & $0.297$ & $-0.025$\\
+\code{prog\_std\_lag13} & 1.1\% & $0.237$ & $0.005$\\
+\code{prog\_history\_years} & 0.0\% & $0.066$ & $-0.222$\\
+\midrule
+\multicolumn{4}{l}{\textit{Cutoffs: cutoff rows}}\\
+\code{cutoff\_lag1} & 0.0\% & $-0.824$ & $-0.159$\\
+\code{cutoff\_floor\_lag1} & 0.0\% & $0.723$ & $0.155$\\
+\code{cutoff\_rows\_lag1} & 0.0\% & $-0.172$ & $0.012$\\
+\midrule
+\multicolumn{4}{l}{\textit{Score distribution}}\\
+\code{score\_prior} & 0.0\% & $0.890$ & $0.035$\\
+\code{score\_prior\_delta} & 0.0\% & $0.107$ & $0.319$\\
+\code{score\_density\_at\_prior} & 0.0\% & $-0.199$ & $0.007$\\
+\code{block\_population\_ratio} & 0.0\% & $-0.045$ & $-0.358$\\
+\midrule
+\multicolumn{4}{l}{\textit{School}}\\
+\code{school\_mean\_lag1} & 0.0\% & $0.752$ & $-0.067$\\
+\code{school\_median\_lag1} & 0.0\% & $0.741$ & $-0.073$\\
+\code{school\_min\_lag1} & 0.0\% & $0.617$ & $0.066$\\
+\code{school\_max\_lag1} & 0.0\% & $0.550$ & $-0.247$\\
+\code{school\_std\_lag1} & 0.8\% & $-0.040$ & $-0.123$\\
+\code{school\_n\_lag1} & 0.0\% & $-0.127$ & $-0.078$\\
+\code{school\_change\_lag12} & 3.5\% & $0.216$ & $0.055$\\
+\code{school\_major\_city} & 0.0\% & $-0.321$ & $-0.039$\\
+\code{delta\_prog\_school} & 0.0\% & $0.526$ & $-0.043$\\
+\code{inter\_prior\_school} & 0.0\% & $0.862$ & $-0.074$\\
+\midrule
+\multicolumn{4}{l}{\textit{Major and major group}}\\
+\code{major\_mean\_lag1} & 25.6\% & $0.569$ & $-0.088$\\
+\code{major\_median\_lag1} & 25.6\% & $0.538$ & $-0.118$\\
+\code{major\_n\_lag1} & 25.6\% & $0.083$ & $0.004$\\
+\code{major\_std\_lag1} & 27.2\% & $0.007$ & $-0.207$\\
+\code{major\_change\_lag12} & 25.8\% & $0.124$ & $0.066$\\
+\code{group\_mean\_lag1} & 25.6\% & $0.486$ & $-0.107$\\
+\code{group\_n\_lag1} & 25.6\% & $-0.197$ & $-0.107$\\
+\code{delta\_prog\_major} & 25.6\% & $0.676$ & $-0.059$\\
+\code{delta\_major\_group} & 25.6\% & $0.281$ & $0.012$\\
+\code{inter\_school\_major} & 25.6\% & $0.811$ & $-0.069$\\
+\midrule
+\multicolumn{4}{l}{\textit{Google Trends}}\\
+\code{trend\_school\_yoy} & 22.3\% & $-0.030$ & $-0.125$\\
+\code{trend\_major\_yoy} & 57.7\% & $0.001$ & $0.009$\\
+\code{trend\_group\_yoy} & 56.6\% & $0.018$ & $-0.058$\\
+\code{trend\_major\_yoy\_clean} & 59.8\% & $0.007$ & $0.021$\\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\footnotesize Label: \code{cutoff\_rank}. Residual: \code{cutoff\_rank} $-$ \code{prog\_prior}, the part that lag-1 does not explain. Computed on all labelled program-years up to 2023; the holdout years are not used.}
+\end{table}
+
+\begin{table}[!t]
+\caption{The 14 Feature Pairs With $|\rho| > 0.9$\label{tab:pairs}}
+\centering
+\footnotesize
+\begin{tabular}{llr}
+\toprule
+Feature A & Feature B & $\rho$\\
+\midrule
+\code{trend\_major\_yoy} & \code{trend\_major\_yoy\_clean} & $1.000$\\
+\code{school\_mean\_lag1} & \code{school\_median\_lag1} & $0.978$\\
+\code{prog\_lag2} & \code{prog\_mean\_lag13} & $0.967$\\
+\code{prog\_prior} & \code{inter\_prior\_school} & $0.966$\\
+\code{major\_mean\_lag1} & \code{major\_median\_lag1} & $0.957$\\
+\code{prog\_prior} & \code{prog\_mean\_lag13} & $0.948$\\
+\code{prog\_prior} & \code{score\_prior} & $0.942$\\
+\code{school\_mean\_lag1} & \code{inter\_prior\_school} & $0.942$\\
+\code{prog\_lag3} & \code{prog\_mean\_lag13} & $0.931$\\
+\code{inter\_prior\_school} & \code{inter\_school\_major} & $0.931$\\
+\code{prog\_mean\_lag13} & \code{inter\_prior\_school} & $0.925$\\
+\code{school\_median\_lag1} & \code{inter\_prior\_school} & $0.922$\\
+\code{score\_prior} & \code{inter\_prior\_school} & $0.909$\\
+\code{school\_mean\_lag1} & \code{inter\_school\_major} & $0.902$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[!t]
+\caption{First-Round Gain Over Lag-1 of All 38 Features and the Three Correlated Groups\label{tab:featall}}
+\centering
+\footnotesize
+\begin{tabular*}{\textwidth}{@{}l@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{9.4cm}rr@{}}
+\toprule
+Feature & Meaning & Gain & 95\% CI\\
+\midrule
+\multicolumn{4}{l}{\textit{Cutoffs: label history}}\\
+\code{prog\_prior} & Last year's cutoff rank of the program (the lag-1 forecast itself) & $\mathbf{-0.0141}$ & $[-0.0273;\ -0.0028]$\\
+\code{prog\_lag2} & Cutoff rank two years before & $-0.0058$ & $[-0.0312;\ 0.0179]$\\
+\code{prog\_lag3} & Cutoff rank three years before & $-0.0071$ & $[-0.0354;\ 0.0190]$\\
+\code{prog\_mean\_lag13} & Mean cutoff rank of the last three years & $-0.0079$ & $[-0.0310;\ 0.0125]$\\
+\code{prog\_change\_lag12} & Rank change between the last two years (trend) & $-0.0102$ & $[-0.0320;\ 0.0111]$\\
+\code{prog\_std\_lag13} & Standard deviation of the last three ranks (how unstable the program is) & $-0.0118$ & $[-0.0377;\ 0.0120]$\\
+\code{prog\_history\_years} & Number of past years in which the program has a label & $-0.0083$ & $[-0.0370;\ 0.0176]$\\
+\midrule
+\multicolumn{4}{l}{\textit{Cutoffs: cutoff rows}}\\
+\code{cutoff\_lag1} & Last year's raw cutoff score (mean of its rows) & $-0.0110$ & $[-0.0352;\ 0.0163]$\\
+\code{cutoff\_floor\_lag1} & 1 if last year's cutoff is at most 18 points and a whole or half point (a floor-level program) & $-0.0051$ & $[-0.0268;\ 0.0168]$\\
+\code{cutoff\_rows\_lag1} & Number of cutoff rows of the program last year & $-0.0058$ & $[-0.0306;\ 0.0161]$\\
+\midrule
+\multicolumn{4}{l}{\textit{Score distribution}}\\
+\code{score\_prior} & Rank of last year's raw cutoff on this year's score distribution & $\mathbf{-0.0317}$ & $[-0.0612;\ -0.0016]$\\
+\code{score\_prior\_delta} & \code{score\_prior} minus last year's rank: the rank change caused only by exam difficulty & $-0.0064$ & $[-0.0281;\ 0.0174]$\\
+\code{score\_density\_at\_prior} & Share of candidates within 0.5 points of last year's cutoff & $-0.0119$ & $[-0.0342;\ 0.0078]$\\
+\code{block\_population\_ratio} & Log change in the number of candidates of the block & $0.0046$ & $[-0.0168;\ 0.0254]$\\
+\midrule
+\multicolumn{4}{l}{\textit{School}}\\
+\code{school\_mean\_lag1} & Mean of last year's rank of programs in the same school & $-0.0136$ & $[-0.0331;\ 0.0036]$\\
+\code{school\_median\_lag1} & Median of last year's rank of programs in the same school & $-0.0108$ & $[-0.0275;\ 0.0055]$\\
+\code{school\_min\_lag1} & Minimum of last year's rank of programs in the same school & $-0.0096$ & $[-0.0298;\ 0.0120]$\\
+\code{school\_max\_lag1} & Maximum of last year's rank of programs in the same school & $\mathbf{-0.0149}$ & $[-0.0311;\ -0.0003]$\\
+\code{school\_std\_lag1} & Standard deviation of last year's rank of programs in the same school & $\mathbf{-0.0201}$ & $[-0.0394;\ -0.0016]$\\
+\code{school\_n\_lag1} & Number of programs of the school with a label last year & $-0.0108$ & $[-0.0317;\ 0.0105]$\\
+\code{school\_change\_lag12} & Change of \code{school\_mean} between the last two years & $-0.0182$ & $[-0.0392;\ 0.0025]$\\
+\code{school\_major\_city} & School in Hanoi (1), Ho Chi Minh City (2) or elsewhere (0) & $-0.0056$ & $[-0.0297;\ 0.0160]$\\
+\code{delta\_prog\_school} & \code{prog\_prior} minus \code{school\_mean\_lag1}: position of the program in its school & $-0.0104$ & $[-0.0356;\ 0.0127]$\\
+\code{inter\_prior\_school} & \code{prog\_prior} times \code{school\_mean\_lag1} & $-0.0127$ & $[-0.0325;\ 0.0082]$\\
+\midrule
+\multicolumn{4}{l}{\textit{Major and major group}}\\
+\code{major\_mean\_lag1} & Mean of last year's rank of programs in the same major in the whole country & $-0.0111$ & $[-0.0367;\ 0.0125]$\\
+\code{major\_median\_lag1} & Median of last year's rank of programs in the same major in the whole country & $-0.0111$ & $[-0.0370;\ 0.0133]$\\
+\code{major\_n\_lag1} & Number of programs of the major with a label last year & $-0.0092$ & $[-0.0333;\ 0.0118]$\\
+\code{major\_std\_lag1} & Standard deviation of last year's rank of programs in the same major & $-0.0097$ & $[-0.0291;\ 0.0097]$\\
+\code{major\_change\_lag12} & Change of \code{major\_mean} between the last two years & $-0.0127$ & $[-0.0364;\ 0.0070]$\\
+\code{group\_mean\_lag1} & Mean of last year's rank of programs in the same major group & $-0.0118$ & $[-0.0394;\ 0.0146]$\\
+\code{group\_n\_lag1} & Number of programs of the major group with a label last year & $-0.0176$ & $[-0.0401;\ 0.0017]$\\
+\code{delta\_prog\_major} & \code{prog\_prior} minus \code{major\_mean\_lag1}: position of the program in its major & $-0.0079$ & $[-0.0292;\ 0.0119]$\\
+\code{delta\_major\_group} & \code{major\_mean\_lag1} minus \code{group\_mean\_lag1}: position of the major in its group & $-0.0113$ & $[-0.0329;\ 0.0100]$\\
+\code{inter\_school\_major} & \code{school\_mean\_lag1} times \code{major\_mean\_lag1} & $-0.0081$ & $[-0.0349;\ 0.0169]$\\
+\midrule
+\multicolumn{4}{l}{\textit{Google Trends}}\\
+\code{trend\_school\_yoy} & Log year-over-year growth of search interest in the school (January--June) & $-0.0154$ & $[-0.0388;\ 0.0066]$\\
+\code{trend\_major\_yoy} & The same for the major & $-0.0093$ & $[-0.0337;\ 0.0128]$\\
+\code{trend\_group\_yoy} & The same for the major group & $-0.0112$ & $[-0.0327;\ 0.0109]$\\
+\code{trend\_major\_yoy\_clean} & \code{trend\_major\_yoy}, empty when the major keyword was matched to a school topic & $-0.0093$ & $[-0.0335;\ 0.0132]$\\
+\midrule
+\multicolumn{4}{l}{\textit{Correlated groups ($|\rho| > 0.9$), each tried as one candidate}}\\
+Group of 9 & \code{prog\_prior}, \code{prog\_lag2}, \code{prog\_lag3}, \code{prog\_mean\_lag13}, \code{score\_prior}, \code{school\_mean\_lag1}, \code{school\_median\_lag1}, \code{inter\_prior\_school}, \code{inter\_school\_major} & $-0.0021$ & $[-0.0140;\ 0.0117]$\\
+Group of 2 & \code{major\_mean\_lag1}, \code{major\_median\_lag1} & $-0.0094$ & $[-0.0351;\ 0.0139]$\\
+Group of 2 & \code{trend\_major\_yoy}, \code{trend\_major\_yoy\_clean} & $-0.0096$ & $[-0.0332;\ 0.0116]$\\
+\bottomrule
+\end{tabular*}
+
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Gain $= \text{RMSE}(\text{lag-1}) - \text{RMSE}(\text{lag-1} + \text{feature})$ on the development years 2019--2023; a positive gain means better than lag-1. CI: two-way bootstrap over schools and years, 500 repeats. Bold: the CI does not contain 0.}
+\end{table*}
 
 \section*{Acknowledgments}
 The authors thank MSc. Nguyễn Hồ Duy Trí for his guidance during this project.

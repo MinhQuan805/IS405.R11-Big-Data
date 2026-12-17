@@ -70,7 +70,7 @@ lấy từ dữ liệu được ghi rõ là *minh họa*; mọi con số khác �
 
 ## 1. Định nghĩa bài toán
 
-**Tên đề tài:** Framework dự đoán khả năng trúng tuyển Đại học tại Việt Nam dựa trên dữ liệu công khai bên ngoài nhà trường:
+**Tên đề tài:** Framework dự đoán khả năng trúng tuyển Đại học tại Việt Nam dựa trên dữ liệu công khai:
 tích hợp điểm chuẩn, phổ điểm thi và mức quan tâm tìm kiếm trực tuyến.
 
 **Bối cảnh và khoảng trống nghiên cứu.** Đề tài xuất phát từ hai hạn chế của các mô hình dự đoán trúng tuyển hiện có:
@@ -484,9 +484,15 @@ có nhãn nằm ngoài phạm vi mô hình (2024: 1.426/4.854; 2025: 1.642/5.168
 - **Điểm gãy cấu trúc 2025.** Theo CT2018 thí sinh tự chọn hai môn ngoài Toán và Văn, nên số thí sinh có đủ ba môn của tổ hợp
   giảm mạnh. Tỷ lệ 2025/2024: A00 0,481; A01 0,452; **A02 0,017**; B00 0,136; C00 0,440; C01 1,024; D01 0,396; **D07 0,077**.
   Phân vị 2025 được tính trên quần thể tự chọn, khác các năm trước.
-- **Độ khó đề thay đổi mạnh giữa các năm.** Tỷ lệ thí sinh đạt từ 24 điểm khối A00: 0,8% (2018, 382.744 thí
-  sinh có đủ khối), 3,2% (2019, 333.194), 23,7% (2020, 295.539); khối D01: 0,3% (2018, 811.678), 14,2% (2021, 875.676), 3,8%
-  (2025, 360.248). Đây là căn cứ để giải bài toán trên thang phân vị.
+- **Độ khó đề thay đổi mạnh giữa các năm.** Tỷ lệ thí sinh đạt từ 24 điểm (trong ngoặc: năm, số thí sinh có đủ khối):
+  - khối A00: 3,9% (2016, 247.746); 7,6% (2017, 399.962); 0,8% (2018, 382.744); 3,2% (2019, 333.194);
+    23,7% (2020, 295.539); 17,5% (2021, 347.671); 19,0% (2022, 323.673); 13,9% (2023, 325.902); 19,0% (2024, 343.800);
+    17,6% (2025, 165.467);
+  - khối D01: 0,4% (2016, 652.688); 2,7% (2017, 736.163); 0,3% (2018, 811.678); 1,6% (2019, 788.567);
+    6,4% (2020, 778.030); 14,2% (2021, 875.676); 7,9% (2022, 866.730); 9,5% (2023, 878.007); 11,8% (2024, 908.866);
+    3,8% (2025, 360.248).
+
+  Đây là căn cứ để giải bài toán trên thang phân vị.
 - Đợt `20-2` trùng hoàn toàn đợt `20` và đã bị Cleaner loại (mục 4.1).
 - *Minh chứng:* [clean_audit.json](../../reports/clean_audit.json) (`rows_written_by_year_program`: 2025 có 1.130.984 CT2018 và 22.088 CT2006); [feature_analysis.json](../../reports/feature_analysis.json) (`population_2025_over_2024`, `duplicate_rounds`); [spec_verification.json](../../reports/spec_verification.json) (tỷ lệ thí sinh đạt 24 điểm, `A00_*`, `D01_*`).
 
@@ -1738,6 +1744,29 @@ lưu, `reports/` trong lịch sử git) đã được đối chiếu ở bản 5
   repo có: script Google Trends (Python); tệp điểm chuẩn, phổ điểm là đầu vào cho sẵn (mục 3). Theo quyết định của chủ dự án, **không thêm nguồn mới** vào `references.bib`: câu nào không có trong bốn bài thì không trích, chỉ mô tả việc hệ thống làm (CQR, Spark, LightGBM). Sửa thêm hai câu trích vượt quá nguồn: `dasgupta2026` chỉ ghi chia 70/30, không ghi "ngẫu nhiên", nên báo cáo ghi "kiểm tra trên phần hồ sơ giữ lại (30%, 20%), không bài nào báo cáo kiểm định theo năm"; `civan2026` không tự kết luận "không có nghiên cứu Việt Nam dự báo điểm chuẩn", nên báo cáo, slide ghi ba nghiên cứu Việt Nam trong tổng quan đều là chatbot và không nghiên cứu nào dự báo. Rà từng câu tóm tắt và slide với mã: đóng góp "phân phối hiệu chỉnh bằng CQR cho ra xác suất" (báo cáo, slide) sửa thành phân phối cho ra xác suất, kèm khoảng 80% hiệu chỉnh bằng CQR, vì bản phát hành dùng σ residual (RMSE ngoài mẫu năm trước, không qua CQR); "hệ thống xoay quanh Spark" (báo cáo, slide) sửa thành Spark cho làm sạch và dựng nhãn, LightGBM huấn luyện; tóm tắt: luật cận dưới bootstrap > 0 so với lựa chọn hiện tại (bắt đầu từ lag-1; siêu tham số so với bộ mặc định sau khi lọc bằng quy tắc một sai số chuẩn), không phải luôn so với lag-1; báo cáo ghi rõ ví dụ $\text{rank}(24)=0{,}12$ là minh họa; Deployed System ghi $\mu$, $\sigma$ "của chương trình được chọn" (`predict` nhận một chương trình mỗi yêu cầu); Conclusion không còn gọi phân phối là "calibrated", chỉ khoảng 80% được hiệu chỉnh conformal; tóm tắt, slide, abstract không còn nói mọi mô hình đã xem dùng hồ sơ "do nhà trường nắm giữ" (`dasgupta2026` lấy hồ sơ từ công ty tư vấn), chỉ nói dữ liệu riêng; lý do bootstrap theo năm ghi đúng căn cứ D23 (mức lợi đổi dấu giữa các năm); lý do chọn logit kèm số mới (khóa `mục 6.5 (sai số lag-1 theo vùng phân vị)` của `verify_spec_numbers.py`).
 - **Thêm `scripts/export_source.sh`**: nén mã nguồn thành zip (tham số: đường dẫn đầu ra), bỏ dữ liệu (`data-raw/`,
   `lakehouse/`, `models/releases/`, `*.parquet`), mọi `CLAUDE.md`, `docs/references/` và `.claude/`.
+- **Rút gọn tên đề tài** (mục 1; báo cáo, tóm tắt, slide): bỏ "bên ngoài nhà trường" / "Outside the University" khỏi tên, còn
+  "dựa trên dữ liệu công khai" / "from Public Data". Không đổi phạm vi: thân bài vẫn ghi chỉ dùng dữ liệu công khai bên ngoài nhà trường.
+- **Tỷ lệ thí sinh đạt từ 24 điểm tính đủ 2016–2025** cho A00 và D01 (mục 4.1; bảng của báo cáo và slide, trước chỉ có vài năm
+  tiêu biểu và để trống các năm còn lại): `exam_checks` của `verify_spec_numbers.py` lặp qua mọi năm; thêm 28 khóa, các khóa cũ
+  không đổi giá trị.
+- **Báo cáo:** mục Related Work bỏ phần lặp với Introduction (câu về `civan2026`, câu tóm tắt ba điểm khác biệt, câu về Spark);
+  tệp `main.tex` viết mỗi câu một dòng để dễ rà soát (nội dung không đổi). Tóm tắt sửa câu về `civan2026` ("only a few studies
+  come from Vietnam, and most of them build advising chatbots").
+- **Báo cáo thêm Phụ lục** (một phụ lục, không đánh chữ cái) (bảng `tab:featall`): ý nghĩa, gain vòng 1 và CI 95% của đủ 38 đặc trưng và ba nhóm tương quan,
+  sinh từ `feature_selection.steps[1].candidates` của [evaluation.json](../../reports/evaluation.json) (cùng số với bảng mục 5.1–5.4
+  và slide); thêm bảng tỷ lệ khuyết và hai tương quan Spearman của 38 đặc trưng (`tab:spearman`) và 14 cặp |Spearman| > 0,9
+  (`tab:pairs`), sinh từ `features` và `correlated_pairs` của [feature_analysis.json](../../reports/feature_analysis.json)
+  (tính trên mọi năm có nhãn đến 2023). Mục 4 của báo cáo đổi tên thành *Feature Analysis and Testing*. Hai tiểu mục *Findings and Features by
+  Data Source* và *Correlation Tests* rút gọn còn mục đích, vài ví dụ và kết luận (chi tiết ở phụ lục; không đổi số). Báo cáo 9 trang:
+  thân bài hết ở trang 7, hai bảng Spearman ở trang 8, bảng gain ở trang 9.
+- **Slide Bước 3.2** ghi rõ $q_{0,1}, q_{0,9}$ là hồi quy phân vị LightGBM với pinball loss (không đặc trưng: phân vị
+  thực nghiệm), khớp báo cáo (*Model Components*) và mục 6 của đặc tả.
+- **Slide thêm một trang sau Bước 2.2** (*Vì sao chia theo năm*): K-fold ngẫu nhiên RMSE 0,1145 so với cửa sổ mở rộng 0,1679
+  trên năm phát triển (14.000 chương trình-năm), khớp mục 6.1 và báo cáo; số lấy từ khóa `mục 6.1` của
+  [spec_verification.json](../../reports/spec_verification.json).
+- **Báo cáo gọn bảng kết quả theo slide** (không đổi số): bảng độ bao phủ xoay thành hai dòng (thô, sau CQR) theo năm, bỏ
+  cột độ rộng trung bình; gộp bảng holdout của dự báo rank và bảng xác suất thành một bảng (như slide *Đánh giá trên holdout*),
+  số so với phân phối lag-1 chuyển vào lời văn. Lời văn bỏ RMSE năm sốc/năm thường và biên của hệ số CQR (vẫn ở mục 6.5, 6.7).
 
 ### Bản 5.6 (so với 5.5)
 
