@@ -539,6 +539,22 @@ def cqr_checks() -> dict:
     return out
 
 
+def sigma_interval_checks() -> dict:
+    """#27: số giá trị khác nhau của sigma_interval và sigma_residual trong từng năm (dự báo ngoài mẫu đã phát hành).
+
+    Mô hình phân vị không đặc trưng (NoChange) trả một phân vị chung, nên khoảng có cùng độ rộng trên thang g và
+    sigma_interval chung cho mọi chương trình trong năm.
+    """
+    oof = pd.read_parquet(ROOT / "reports" / "out_of_time_predictions.parquet")
+    out = {}
+    for (space, year), g in oof.groupby(["space", "score_year"]):
+        out[f"{space} {int(year)}"] = {"n": int(len(g)), "sigma_interval_distinct": int(g.sigma_interval.round(6).nunique()),
+                                       "sigma_interval": r(g.sigma_interval.median()),
+                                       "sigma_residual_distinct": int(g.sigma_residual.round(6).nunique()),
+                                       "sigma_residual": r(g.sigma_residual.median())}
+    return out
+
+
 # ---------------------------------------------------------------- mục 6.7: phân tích bổ sung (#4, #12, #13, #14, #16)
 TIER_TARGETS = {"safe_min_admit": 0.90, "risky_max_admit": 0.50}  # quyết định sản phẩm, chốt trước khi xem số (D24)
 SHOCK_YEARS = (2020, 2025)  # 2020: đề dễ; 2025: điểm gãy CT2018 (#4, #13)
@@ -572,10 +588,10 @@ def _proxy_pairs(frame, space):
 def tier_thresholds(reps: int = 500, seed: int = 20261215) -> dict:
     """#16: ngưỡng phân tầng theo mức rủi ro mục tiêu của từng thí sinh, trên năm phát triển; holdout chỉ kiểm chứng.
 
-    Nhãn tầng là lời hứa với từng thí sinh, nên tiêu chí đặt trên tỷ lệ đỗ (nhãn thay thế) trong từng dải xác suất hẹp
+    Nhãn tầng là lời hứa với từng thí sinh, nên tiêu chí đặt trên tỷ lệ đỗ (nhãn thay thế) trong từng dãy xác suất hẹp
     [t, t + BAND), không trên trung bình cả tầng (trung bình cả tầng cho ngưỡng thấp vì được các cặp xác suất gần 1 kéo lên).
-    safe: t nhỏ nhất (bước 0,01) mà mọi dải từ t trở lên có cận dưới CI 95% (bootstrap hai chiều) của tỷ lệ đỗ >= 0,90.
-    risky: t lớn nhất (<= 0,5) mà mọi dải dưới t có cận trên CI 95% của tỷ lệ đỗ <= 0,50.
+    safe: t nhỏ nhất (bước 0,01) mà mọi dãy từ t trở lên có cận dưới CI 95% (bootstrap hai chiều) của tỷ lệ đỗ >= 0,90.
+    risky: t lớn nhất (<= 0,5) mà mọi dãy dưới t có cận trên CI 95% của tỷ lệ đỗ <= 0,50.
     """
     band = 0.05
     ev, oof, space, dev, hold = _released_oof()
@@ -596,7 +612,7 @@ def tier_thresholds(reps: int = 500, seed: int = 20261215) -> dict:
         rates = (w @ band_k) / (w @ band_n)
     low, high = np.nanquantile(rates, 0.025, axis=0), np.nanquantile(rates, 0.975, axis=0)
     safe_band = low >= TIER_TARGETS["safe_min_admit"]
-    # mọi dải từ t trở lên đạt: tích lũy từ phải sang trái
+    # mọi dãy từ t trở lên đạt: tích lũy từ phải sang trái
     safe_all = np.flip(np.logical_and.accumulate(np.flip(safe_band)))
     t_safe = float(starts[safe_all].min()) if safe_all.any() else None
     risky_band = high <= TIER_TARGETS["risky_max_admit"]
@@ -714,6 +730,21 @@ def shock_year_checks() -> dict:
     return out
 
 
+def holdout_probability_by_year() -> dict:
+    """Brier, log loss, ECE (RANK_GRID) và độ bao phủ 80% của bộ dự báo đã phát hành, tổng holdout và từng năm holdout.
+
+    Cùng hàm calibration_table của pipeline, nên dòng "tổng" phải trùng holdout.probability của evaluation.json."""
+    from admission_core.probability import calibration_table
+    ev, oof, space, dev, hold = _released_oof()
+    part = oof[oof.score_year.isin(hold)]
+    out = {}
+    for name, g in [("total", part)] + [(str(int(yr)), f) for yr, f in part.groupby("score_year")]:
+        t = calibration_table(g.mu_space, g.sigma, g.cutoff_rank, space=space)
+        out[name] = {"n": int(len(g)), "brier": r(t["brier"]), "log_loss": r(t["log_loss"]), "ece": r(t["ece"]),
+                     "coverage": r(((g.cutoff_rank >= g.lo) & (g.cutoff_rank <= g.hi)).mean())}
+    return out
+
+
 def main() -> None:
     result = {
         "mục 3, 4.4 (Trends)": trend_checks(),
@@ -723,10 +754,12 @@ def main() -> None:
         "mục 5.0 (Phạm vi)": scope_checks(),
         "mục 5.5 (cặp đặc trưng có |Spearman| > 0,9)": pair_checks(),
         "mục 6.5 (khoảng CQR theo năm)": cqr_checks(),
+        "mục 5.6 (sigma interval theo năm, #27)": sigma_interval_checks(),
         "mục 6.7 (ngưỡng phân tầng, #16)": tier_thresholds(),
         "mục 6.7 (lưới hậu kiểm xác suất, #14)": probability_grid_checks(),
         "mục 6.7 (MAE so với lag-1, #12)": mae_checks(),
         "mục 6.7 (năm sốc, #4, #13)": shock_year_checks(),
+        "mục 6.5 (xác suất holdout theo năm)": holdout_probability_by_year(),
         "lịch sử (bản phát hành cũ)": historical_release_checks(),
     }
     if "--with-model" in sys.argv:

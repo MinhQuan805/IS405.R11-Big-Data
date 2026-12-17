@@ -26,8 +26,8 @@ TARGET = "cutoff_rank"
 QUANTILES = (0.1, 0.5, 0.9)
 Z_90 = 1.2815515655446004  # Phi^{-1}(0.9)
 
-# Ngưỡng theo mức rủi ro mục tiêu của từng thí sinh (đặc tả D24): An toàn khi tỷ lệ đỗ thực tế (nhãn thay thế) của mọi dải
-# xác suất rộng 0,05 từ ngưỡng trở lên có cận dưới CI 95% >= 0,90; Rủi ro cao khi mọi dải dưới ngưỡng có cận trên <= 0,50.
+# Ngưỡng theo mức rủi ro mục tiêu của từng thí sinh (đặc tả D24): An toàn khi tỷ lệ đỗ thực tế (nhãn thay thế) của mọi dãy
+# xác suất rộng 0,05 từ ngưỡng trở lên có cận dưới CI 95% >= 0,90; Rủi ro cao khi mọi dãy dưới ngưỡng có cận trên <= 0,50.
 # Tính trên năm phát triển bằng scripts-processing/verify_spec_numbers.py (mục 6.7); kiểm lại sau mỗi bản phát hành.
 DECISION_TIERS = (
     (0.91, "safe", "An toàn"),

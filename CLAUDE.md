@@ -31,7 +31,7 @@ sửa).
 | Cleaner (`src/admission_core/cleaner/`), bảng `lakehouse/silver/` | Đặc tả mục 4; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 3; số làm sạch trong báo cáo (Cleaning) và slide "Kiến trúc hệ thống" (khung Cleaner) |
 | Modeler dữ liệu (`modeler/`, Gold, đặc trưng) | Đặc tả mục 5; `docs/draft/data-contract.md` mục 2; `docs/draft/big-data-pipeline-specification.md` mục 4; báo cáo mục Feature Testing; slide "Phân tích đặc trưng" |
 | Huấn luyện, hiệu chỉnh, đánh giá, bản phát hành | Đặc tả mục 6, 8, 9; `docs/draft/big-data-pipeline-specification.md` mục 5; `docs/draft/data-contract.md` mục 3, 4; báo cáo mục Experiments, Deployed System, Limitations; slide "Xây dựng mô hình" (Kết quả thực nghiệm) |
-| BE (`api.py`, `inference.py`, `probability.py`), FE (`frontend/`) | Đặc tả mục 7; `docs/draft/data-contract.md` mục 5 (API); `docs/draft/huong-dan-van-hanh.md` mục 5; báo cáo mục Deployed System; slide "Triển khai hệ thống" |
+| BE (`api.py`, `inference.py`, `probability.py`), FE (`frontend/`) | Đặc tả mục 7; `docs/draft/data-contract.md` mục 5 (API); `docs/draft/huong-dan-van-hanh.md` mục 5; báo cáo mục Deployed System |
 | Cấu hình `config/pipeline.yaml` | Mọi mục của đặc tả nhắc khóa đó; `docs/draft/huong-dan-van-hanh.md` |
 | Lệnh chạy, cài đặt, phụ thuộc (`requirements.txt`, `pyproject.toml`) | `docs/draft/huong-dan-van-hanh.md`; `README.md` mục "Chạy nhanh" |
 | Thêm, xóa, đổi tên tệp hay thư mục | `docs/draft/cau-truc-du-an.md`; bảng tài liệu trong `README.md`; mọi liên kết tới tệp đó |
@@ -56,8 +56,8 @@ sửa).
 - **Báo cáo** (`docs/report/main-report/main.tex`): mẫu IEEEtran journal theo `docs/report/sample-report/`; tiếng Anh mức B1–B2
   (câu ngắn, từ thông dụng); dài 6–8 trang; tài liệu tham khảo nằm trong `docs/report/main-report/references.bib`, giống hệt `docs/report/slide/references.bib` (chủ dự án chọn nguồn; không tự thêm; sửa một bản thì chép sang bản kia, `test/test_docs_sync.py` kiểm tra). Biên dịch:
   `latexmk -xelatex main.tex` (cần XeLaTeX cho tên tiếng Việt). Kiểm tra số trang và cảnh báo `Overfull` sau mỗi lần sửa.
-- **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. 8 phần: Giới thiệu, Phát biểu bài toán,
-  Kiến trúc hệ thống, Phân tích đặc trưng, Xây dựng mô hình, Triển khai hệ thống, Kết luận, Tài liệu tham khảo. Slide không
+- **Slide** (`docs/report/slide/main.tex`): Beamer, tiếng Việt, biên dịch bằng XeLaTeX. 7 phần: Giới thiệu, Phát biểu bài toán,
+  Kiến trúc hệ thống, Phân tích đặc trưng, Xây dựng mô hình, Kết luận, Tài liệu tham khảo. Slide không
   `\cite` trong nội dung; phần cuối liệt kê toàn bộ `docs/report/slide/references.bib` (`\nocite{*}`), giống hệt tệp của báo cáo.
 - Nút Build của LaTeX Workshop dùng recipe `latexmk (xelatex)` khai báo trong `.vscode/settings.json`; không đổi về
   pdflatex vì `fontspec` cần XeLaTeX.

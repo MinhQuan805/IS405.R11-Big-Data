@@ -188,6 +188,50 @@
       "n": 3526
     }
   },
+  "mục 5.6 (sigma interval theo năm, #27)": {
+    "logit 2020": {
+      "n": 2548,
+      "sigma_interval_distinct": 1,
+      "sigma_interval": 0.7711,
+      "sigma_residual_distinct": 1,
+      "sigma_residual": 1.0493
+    },
+    "logit 2021": {
+      "n": 2816,
+      "sigma_interval_distinct": 1,
+      "sigma_interval": 1.0188,
+      "sigma_residual_distinct": 1,
+      "sigma_residual": 1.1915
+    },
+    "logit 2022": {
+      "n": 3088,
+      "sigma_interval_distinct": 1,
+      "sigma_interval": 1.5142,
+      "sigma_residual_distinct": 1,
+      "sigma_residual": 1.1032
+    },
+    "logit 2023": {
+      "n": 3177,
+      "sigma_interval_distinct": 1,
+      "sigma_interval": 0.9258,
+      "sigma_residual_distinct": 1,
+      "sigma_residual": 1.1149
+    },
+    "logit 2024": {
+      "n": 3428,
+      "sigma_interval_distinct": 1,
+      "sigma_interval": 0.7569,
+      "sigma_residual_distinct": 1,
+      "sigma_residual": 1.0332
+    },
+    "logit 2025": {
+      "n": 3526,
+      "sigma_interval_distinct": 1,
+      "sigma_interval": 0.6732,
+      "sigma_residual_distinct": 1,
+      "sigma_residual": 0.876
+    }
+  },
   "mục 6.7 (ngưỡng phân tầng, #16)": {
     "targets": {
       "safe_min_admit": 0.9,
@@ -514,6 +558,29 @@
       "rmse_lag1": 0.161,
       "gain": 0.0,
       "coverage": 0.825
+    }
+  },
+  "mục 6.5 (xác suất holdout theo năm)": {
+    "total": {
+      "n": 6954,
+      "brier": 0.0742,
+      "log_loss": 0.2612,
+      "ece": 0.0332,
+      "coverage": 0.699
+    },
+    "2024": {
+      "n": 3428,
+      "brier": 0.0611,
+      "log_loss": 0.215,
+      "ece": 0.028,
+      "coverage": 0.8212
+    },
+    "2025": {
+      "n": 3526,
+      "brier": 0.0869,
+      "log_loss": 0.3061,
+      "ece": 0.0556,
+      "coverage": 0.5803
     }
   },
   "lịch sử (bản phát hành cũ)": {

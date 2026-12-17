@@ -1043,7 +1043,9 @@ Bước hiệu chỉnh của bản 5.2 chọn **logit** (mục 6.4). Ký hiệu 
 trình top 2%, phân phối chuẩn quanh 0,02 sẽ đặt một phần xác suất vào vùng âm, vô nghĩa. Phép logit kéo giãn $[0, 1]$ thành
 toàn trục số, nên phân phối chuẩn trên thang logit luôn cho phân vị hợp lệ khi đổi ngược lại. Hệ quả thêm: gần hai đầu (top
 rất cao hoặc gần như ai cũng đỗ), một khoảng nhỏ trên thang phân vị tương ứng một khoảng lớn trên thang logit, nên mô hình
-phân biệt tốt hơn ở hai đầu.
+phân biệt tốt hơn ở hai đầu. Ví dụ: $g(0{,}02) \approx -3{,}89$, $g(0{,}2) \approx -1{,}39$, $g(0{,}5) = 0$, $g(0{,}8) \approx
+1{,}39$, $g(0{,}98) \approx 3{,}89$; khoảng 0,02–0,2 trên thang phân vị rộng 2,51 trên thang logit, còn khoảng 0,2–0,5 chỉ
+rộng 1,39.
 
 **Thành phần** (mỗi thành phần là một `SeedEnsemble` 5 seed).
 - **Mục tiêu học** (D19): mọi thành phần học phần thay đổi so với lag-1, $g(\text{cutoff\_rank}) - g(\text{prog\_prior})$, rồi
@@ -1078,16 +1080,22 @@ phân biệt tốt hơn ở hai đầu.
   gốc quá rộng). Rồi áp cùng mức đó cho năm $\text{year}$. Cách này đúng nếu năm
   nay "giống" năm trước về mức sai số; năm có cú sốc (đề dễ bất thường, đổi chương trình học) thì không đúng.
 - $\sigma$: một trong hai cách, chọn bằng dữ liệu (mục 6.4):
-  - `interval`: $\sigma = \left(g(\text{upper}) - g(\text{lower})\right) / \left(2\,\Phi^{-1}(0{,}9)\right)$, riêng cho từng chương trình;
-  - `residual`: độ lệch chuẩn sai số ngoài mẫu năm trước trong không gian $g$, chung cho mọi chương trình.
+  - `interval`: $\sigma = \left(g(\text{upper}) - g(\text{lower})\right) / \left(2\,\Phi^{-1}(0{,}9)\right)$, riêng cho từng chương trình
+    khi mô hình phân vị có đặc trưng; với lag-1 (không đặc trưng) mô hình phân vị trả một phân vị chung của phần thay đổi
+    (`NoChange`), nên trên thang logit mọi chương trình trong năm có cùng độ rộng và cùng $\sigma$ (trên thang raw, khoảng bị
+    cắt về $[0, 1]$ nên chỉ chương trình chạm biên có độ rộng khác) (#27);
+  - `residual`: RMSE (căn của trung bình bình phương) của sai số ngoài mẫu năm trước trong không gian $g$, chung cho mọi
+    chương trình: $\sigma_{\text{year}} = \sqrt{\frac{1}{n}\sum_{\text{program}}\left(g(\text{cutoff\_rank}_{\text{program},\text{year}-1}) - \hat\mu_{\text{program},\text{year}-1}\right)^2}$
+    (`residual_sd_prev` trong `calibrate`; không trừ trung bình sai số).
 
   Bước hiệu chỉnh của bản 5.2 chọn `residual` (mục 6.4). Mốc lag-1 (chỉ để so sánh) dùng `interval` trên khoảng conformal
   đối xứng.
 
   *Giải thích.* $\sigma$ là độ "rộng" của phân phối dự báo. Cách `interval` suy $\sigma$ từ độ rộng khoảng 80% của từng chương
   trình: với phân phối chuẩn, khoảng 80% rộng đúng $2 \times 1{,}2816\,\sigma$ ($\Phi^{-1}(0{,}9) \approx 1{,}2816$), nên chia
-  ngược lại ra $\sigma$. Mỗi chương trình có $\sigma$ riêng. Cách `residual` dùng một $\sigma$ chung cho mọi chương trình, bằng
-  độ lệch chuẩn của sai số dự báo năm trước.
+  ngược lại ra $\sigma$. Mỗi chương trình có $\sigma$ riêng khi mô hình phân vị có đặc trưng; ở bản phát hành hiện tại (lag-1)
+  $\sigma$ `interval` cũng chung trong năm, nên hai cách chỉ khác nhau ở mức $\sigma$ (#27). Cách `residual` dùng một $\sigma$
+  chung cho mọi chương trình, bằng RMSE của sai số dự báo năm trước.
 
 **Kịch bản.** $\text{lower}$ là kịch bản cạnh tranh (phân vị điểm chuẩn nhỏ, tức lấy top cao), $\text{upper}$ là kịch bản
 hạ nhiệt.
@@ -1108,13 +1116,13 @@ nhiêu lần $\sigma$, rồi tra bảng phân phối chuẩn. Thí sinh có phâ
 thì xác suất gần 1; bằng đúng $\mu$ thì xác suất 0,5; lớn hơn hẳn thì gần 0.
 
 *Ví dụ minh họa* (trên thang raw cho dễ hình dung, $g$ là phép đồng nhất): chương trình có $\mu = 0{,}12$, $\sigma = 0{,}04$.
-Thí sinh ở top 8% ($\text{student\_rank} = 0{,}08$): $\Phi((0{,}12 - 0{,}08)/0{,}04) = \Phi(1) \approx 0{,}84$, xếp "an
-toàn". Thí sinh ở top 12%: $\Phi(0) = 0{,}5$, xếp "cạnh tranh". Thí sinh ở top 16%: $\Phi(-1) \approx 0{,}16$, xếp "rủi ro
+Thí sinh ở top 8% ($\text{student\_rank} = 0{,}08$): $\Phi((0{,}12 - 0{,}08)/0{,}04) = \Phi(1) \approx 0{,}84$, xếp "cạnh
+tranh" (chưa tới ngưỡng an toàn 0,91). Thí sinh ở top 12%: $\Phi(0) = 0{,}5$, xếp "cạnh tranh". Thí sinh ở top 16%: $\Phi(-1) \approx 0{,}16$, xếp "rủi ro
 cao".
 
 - Nhiều tổ hợp: $\text{probability}_{\text{student},\text{program},\text{year}} = \max_{\text{block}}
   \text{probability}_{\text{student},\text{program},\text{block},\text{year}}$ trên các tổ hợp của chương trình mà thí sinh có điểm.
-- Phân tầng chỉ dựa trên $\text{probability}$: an toàn $\ge 0{,}8$; cạnh tranh $[0{,}5;\ 0{,}8)$; rủi ro cao $< 0{,}5$.
+- Phân tầng chỉ dựa trên $\text{probability}$: an toàn $\ge 0{,}91$; cạnh tranh $[0{,}31;\ 0{,}91)$; rủi ro cao $< 0{,}31$ (D24, mục 6.7).
 - Năm chưa có phổ điểm: $\text{student\_rank}$ tính trên phổ điểm gần nhất, kết quả có cờ `rank_from_proxy_cdf` và phải hiển
   thị cho người dùng.
 
@@ -1123,8 +1131,8 @@ sinh ảo ở các mức $\text{student\_rank}$ của một lưới, và gán $\
 \text{cutoff\_rank}_{\text{program},\text{year}}\}$. Xác suất dự báo ngoài mẫu được đối chiếu với nhãn này bằng Brier score,
 log loss và sai số hiệu chỉnh kỳ vọng (ECE, 10 bin).
 
-*Giải thích.* Vì không có danh sách ai đỗ ai trượt, hệ thống tự tạo "thí sinh ảo" ở mọi mức phân vị và dùng điểm chuẩn thật
-để biết họ đỗ hay trượt. Ví dụ (*minh họa*): chương trình có $\text{cutoff\_rank}$ thật là 0,12; thí sinh ảo ở 0,05 và 0,10
+*Giải thích.* Vì không có danh sách ai đỗ ai trượt, hệ thống tự tạo các "student_rank ảo" ở mọi mức phân vị (lưới
+`RANK_GRID`) và dùng cutoff_rank thật để biết mỗi mức đó đỗ hay trượt. Ví dụ (*minh họa*): chương trình có $\text{cutoff\_rank}$ thật là 0,12; student_rank ảo 0,05 và 0,10
 được tính là đỗ, ở 0,15 là trượt. Sau đó so xác suất mô hình đưa ra với kết quả này:
 - **Brier score:** trung bình bình phương của (xác suất − kết quả 0/1). Càng nhỏ càng tốt.
 - **Log loss:** phạt rất nặng khi mô hình tự tin mà sai (ví dụ nói 99% đỗ nhưng thực tế trượt). Càng nhỏ càng tốt.
@@ -1352,6 +1360,15 @@ MAE 0,0768; năm 2025 RMSE 0,2323, MAE 0,1846. *Minh chứng:* [backtest.parquet
 
   Trên `LOG_RANK_GRID`: bản phát hành 0,0302 / 0,1091 / 0,0060, lag-1 raw / interval 0,0441 / 0,1759 / 0,0505. Bước 3 dự đoán
   đúng trên holdout: logit / residual tốt hơn phân phối lag-1 ở cả ba chỉ số. *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`holdout.probability`).
+  Tách theo năm (bản phát hành, `RANK_GRID`):
+
+  | Phần | n | Brier | Log loss | ECE | Bao phủ 80% |
+  | --- | --- | --- | --- | --- | --- |
+  | tổng | 6.954 | 0,0742 | 0,2612 | 0,0332 | 0,699 |
+  | 2024 | 3.428 | 0,0611 | 0,2150 | 0,0280 | 0,821 |
+  | 2025 | 3.526 | 0,0869 | 0,3061 | 0,0556 | 0,580 |
+
+  Mọi chỉ số đều kém đi ở 2025 (điểm gãy CT2018). *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (`mục 6.5 (xác suất holdout theo năm)`; dòng tổng trùng `holdout.probability` của [evaluation.json](../../reports/evaluation.json)).
 - Độ bao phủ khoảng 80% trên holdout: 0,699 (khoảng logit của bản phát hành); 0,754 với khoảng raw của mốc lag-1.
 
 **Bản phát hành là kết quả của chuỗi quyết định** (D21, D23; thay D18). Không có bước nào xem holdout. Bản 5.1 có cổng chất
@@ -1393,18 +1410,38 @@ Mọi số trong mục này tính trên dự báo ngoài mẫu của bản phát
 chứng:* [spec_verification.json](../../reports/spec_verification.json) (các khóa `mục 6.7`).
 
 **Ngưỡng phân tầng (#16, D24).** Nhãn tầng là một lời hứa với từng thí sinh ("an toàn" nghĩa là khả năng trượt thấp), nên
-ngưỡng được chọn theo **tỷ lệ đỗ thực tế** (nhãn thay thế) của các thí sinh ảo có xác suất quanh ngưỡng, không theo một con số
+ngưỡng được chọn theo **tỷ lệ đỗ thực tế** (nhãn thay thế) của các student_rank ảo có xác suất quanh ngưỡng, không theo một con số
 tròn. Mục tiêu chốt trước khi tính: tầng An toàn có tỷ lệ đỗ ≥ 0,90, tầng Rủi ro cao có tỷ lệ đỗ ≤ 0,50. Trên năm phát triển,
-chia xác suất thành các dải rộng 0,05; ngưỡng An toàn là mức nhỏ nhất mà **mọi** dải từ đó trở lên có cận dưới CI ≥ 0,90; ngưỡng
-Rủi ro cao là mức lớn nhất (≤ 0,5) mà mọi dải dưới nó có cận trên CI ≤ 0,50.
+chia xác suất thành các dãy rộng 0,05; ngưỡng An toàn là mức nhỏ nhất mà **mọi** dãy từ đó trở lên có cận dưới CI ≥ 0,90; ngưỡng
+Rủi ro cao là mức lớn nhất (≤ 0,5) mà mọi dãy dưới nó có cận trên CI ≤ 0,50. Dãy trượt: $[t, t + 0{,}05)$ với $t$ bước 0,01, nên
+ngưỡng không nhất thiết trùng mốc của bảng dưới (bảng chỉ liệt kê các dãy bắt đầu ở bội của 0,05; dãy 0,90–0,95 có cận dưới
+0,895 nhưng mọi dãy từ 0,91 trở lên đạt).
 
-| Dải xác suất | 0,20–0,25 | 0,30–0,35 | 0,50–0,55 | 0,80–0,85 | 0,85–0,90 | 0,90–0,95 | 0,95–1 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Tỷ lệ đỗ | 0,217 | 0,304 | 0,566 | 0,873 | 0,905 | 0,934 | 0,982 |
-| CI 95% | [0,073; 0,413] | [0,120; 0,540] | [0,385; 0,763] | [0,806; 0,949] | [0,851; 0,961] | [0,895; 0,972] | [0,970; 0,992] |
+| Dãy xác suất | Tỷ lệ đỗ | CI 95% |
+| --- | --- | --- |
+| 0,00–0,05 | 0,017 | [0,008; 0,026] |
+| 0,05–0,10 | 0,067 | [0,028; 0,101] |
+| 0,10–0,15 | 0,123 | [0,043; 0,221] |
+| 0,15–0,20 | 0,175 | [0,053; 0,335] |
+| 0,20–0,25 | 0,217 | [0,073; 0,413] |
+| 0,25–0,30 | 0,263 | [0,092; 0,490] |
+| 0,30–0,35 | 0,304 | [0,120; 0,540] |
+| 0,35–0,40 | 0,348 | [0,156; 0,595] |
+| 0,40–0,45 | 0,406 | [0,228; 0,648] |
+| 0,45–0,50 | 0,488 | [0,300; 0,705] |
+| 0,50–0,55 | 0,566 | [0,385; 0,763] |
+| 0,55–0,60 | 0,639 | [0,483; 0,811] |
+| 0,60–0,65 | 0,715 | [0,587; 0,857] |
+| 0,65–0,70 | 0,762 | [0,652; 0,887] |
+| 0,70–0,75 | 0,801 | [0,706; 0,911] |
+| 0,75–0,80 | 0,842 | [0,757; 0,934] |
+| 0,80–0,85 | 0,873 | [0,806; 0,949] |
+| 0,85–0,90 | 0,905 | [0,851; 0,961] |
+| 0,90–0,95 | 0,934 | [0,895; 0,972] |
+| 0,95–1 | 0,982 | [0,970; 0,992] |
 
 Kết quả: **An toàn ≥ 0,91, Cạnh tranh [0,31; 0,91), Rủi ro cao < 0,31** (`DECISION_TIERS`). Ngưỡng cũ 0,8 đặt An toàn cho
-dải 0,80–0,85, nơi tỷ lệ đỗ chỉ 0,873. Một cách tính khác (tỷ lệ đỗ trung bình của cả tầng ≥ 0,90) cho ngưỡng 0,64, vì các cặp
+dãy 0,80–0,85, nơi tỷ lệ đỗ chỉ 0,873. Một cách tính khác (tỷ lệ đỗ trung bình của cả tầng ≥ 0,90) cho ngưỡng 0,64, vì các cặp
 xác suất gần 1 kéo trung bình lên; cách này bị loại vì một thí sinh có xác suất 0,65 sẽ bị gọi là "an toàn" dù khả năng trượt
 khoảng 35%. Kiểm chứng trên holdout (chỉ báo cáo): tầng An toàn có tỷ lệ đỗ 0,979 (2024) và 0,939 (2025); tầng Rủi ro cao
 0,032 và 0,044; tầng Cạnh tranh 0,663 và 0,482.
@@ -1421,7 +1458,7 @@ khoảng 35%. Kiểm chứng trên holdout (chỉ báo cáo): tầng An toàn c�
 Hai lưới chênh nhau gần gấp đôi ở Brier, nhưng phần độ tin cậy (độ lệch hiệu chỉnh) nhỏ ở cả hai; chênh lệch nằm ở độ bất định
 và độ phân giải, tức ở thành phần thí sinh mà mỗi lưới đặt trọng số. Vậy hiệu chỉnh xác suất không phụ thuộc lưới. Quyết định
 (D25): `RANK_GRID` (trọng số theo thí sinh) là chỉ số chính, dùng ở bước 3 và mọi bảng; `LOG_RANK_GRID` chỉ để phân tích độ nhạy
-cho nhóm điểm cao. Chỉ số **vùng quyết định** (thí sinh ảo tại $g^{-1}(\mu + k\sigma)$, $k = -2, -1{,}5, \dots, 2$, nơi xác suất
+cho nhóm điểm cao. Chỉ số **vùng quyết định** (student_rank ảo tại $g^{-1}(\mu + k\sigma)$, $k = -2, -1{,}5, \dots, 2$, nơi xác suất
 nằm giữa 0,02 và 0,98): Brier 0,1083, log loss 0,3536 trên năm phát triển; 0,1226 và 0,3949 trên holdout. Ở vùng này dự báo khó
 nhất, nên chỉ số cao hơn hẳn hai lưới; đây là sai số mà thí sinh đang cân nhắc thật sự gặp phải.
 
@@ -1546,7 +1583,8 @@ liệu gốc và về điểm nghi vấn tương ứng ở mục 9.2 (ký hiệu
 - **Bước 2 không có tác dụng khi không có đặc trưng** (mức lợi 0, mục 6.3). `model.params` vốn được chọn tay chỉ dùng lại khi
   một bản sau nhận được đặc trưng.
 - **$\sigma$ chung cho mọi chương trình trong năm** (phương án `residual` trong không gian logit, mục 6.4): độ bất định không
-  riêng theo mức biến động lịch sử của từng chương trình.
+  riêng theo mức biến động lịch sử của từng chương trình. Khi không có đặc trưng, phương án `interval` cũng cho $\sigma$ chung
+  (#27), nên bước 3 chưa thật sự so một $\sigma$ riêng từng chương trình.
 
 ### 8.4 Đánh giá và kiểm định
 
@@ -1572,8 +1610,8 @@ liệu gốc và về điểm nghi vấn tương ứng ở mục 9.2 (ký hiệu
 - **Holdout không chặn phát hành** (D21). Mọi quyết định, kể cả phát hành gì, chỉ dựa trên năm phát triển; bản 5.4 là trường
   hợp bản phát hành kém lag-1 trên holdout. Người dùng tự đánh giá qua lịch sử dự báo; trong lịch sử này, các năm 2020–2023 là
   năm phát triển, đã dùng để ra quyết định, nên trông tốt hơn thực tế (mục 7).
-- **Ngưỡng phân tầng 0,91 / 0,31 dựa trên nhãn thay thế** (D24, #16): tỷ lệ đỗ tính trên thí sinh ảo, không phải thí sinh
-  thật; mỗi dải xác suất 0,05 chỉ có vài chục cụm trường × năm nên CI rộng (mục 6.7).
+- **Ngưỡng phân tầng 0,91 / 0,31 dựa trên nhãn thay thế** (D24, #16): tỷ lệ đỗ tính trên student_rank ảo, không phải thí sinh
+  thật; mỗi dãy xác suất 0,05 chỉ có vài chục cụm trường × năm nên CI rộng (mục 6.7).
 - **Chương trình nhiều tổ hợp** có một dự báo phân vị chung (nhãn là trung bình trên các cặp dòng, tổ hợp; #9) và lấy xác suất
   lớn nhất trên các tổ hợp. Điểm quy đổi tính trên phổ điểm của tổ hợp thí sinh hỏi, nên có thể lệch điểm chuẩn công bố của
   tổ hợp đó (mục 5.6, 7).
@@ -1616,7 +1654,7 @@ quyết định, được dẫn lại ở các mục khác (ví dụ "D19" ở m
 | D21 | **Một quy tắc quyết định cho cả hệ thống.** Xuất phát từ mốc lag-1; ba bước (đặc trưng, siêu tham số, phân phối) đều so ứng viên với trạng thái hiện tại trên năm phát triển và nhận chỉ khi cận dưới CI 95% (bootstrap theo trường) của mức lợi > 0, bước có huấn luyện lại phải đạt thêm với hai bộ seed kiểm tra; không nhận thì giữ trạng thái hiện tại. Bước 1 thêm 3 khối đặc trưng tương quan (\|Spearman\| > 0,9) làm ứng viên. Bản phát hành là kết quả của chuỗi quyết định. Phần mô tả đặc trưng chỉ còn tương quan và mức lợi vòng 1, bỏ bốn nhãn | Chủ dự án yêu cầu các quyết định phải nhất quán, có vai trò rõ: đến bản 5.3, mô tả đặc trưng dùng hai mốc (mô hình rỗng, mô hình đủ) khác mốc chọn đặc trưng; mô hình rỗng kém lag-1 (0,1751 so với 0,1693); lưới siêu tham số được dùng dù CI chứa 0; phân phối chọn không qua kiểm định; phát hành không có điều kiện (D18). Kết quả: bước 1 nhận `block_population_ratio` (0,0046 [0,0012; 0,0079]); bước 2 không nhận (0,0006 [−0,0005; 0,0015]); bước 3 nhận logit/residual (log loss 0,0672 [0,0476; 0,0868]; kiểm lại: [spec_verification.json](../../reports/spec_verification.json) `lịch sử 5.4 (D22 và bước 3, dựng lại)`) (số bản 5.4, lịch sử; bản 5.5 đổi CI thành bootstrap hai chiều và mốc lag-1 thành mô hình không đặc trưng, D23) *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`decisions`, `feature_selection`, `tuning`, `distribution`). | `accept`, `cluster_bootstrap`, `forward_feature_selection`, `tune`, `correlated_groups`, `NoChange`, `row_log_loss`; `model.check_seeds`, `model.group_threshold` |
 | D22 | **CQR chuẩn hóa theo độ rộng** (sửa nguyên nhân gốc của #25). Điểm phù hợp $\max(q_{10} - y,\ y - q_{90})$ chia cho độ rộng $q_{90} - q_{10}$; khoảng là $[q_{10} - Q w,\ q_{90} + Q w]$; khoảng không bao giờ bị lật vì $Q \ge -0{,}5$. Không đi qua quy tắc D21 vì đây là sửa lỗi của phương án `interval`, không phải ứng viên mới | Độ rộng trung vị của khoảng thô trên thang logit đổi mạnh giữa hai năm liền kề (2021: 3,95; 2022: 1,39), nên một lượng nới cố định học từ năm 2021 ($Q = -0{,}968$) lớn hơn nửa độ rộng năm 2022 và làm 99,97% khoảng 2022 bị lật (số lịch sử). Sau khi chuẩn hóa (bản 5.4, số lịch sử), năm 2022: $Q = -0{,}245$, bao phủ 0,202 (trước: 0); holdout 0,639 (trước: 0,629); bản 5.5 (lag-1): không khoảng nào bị lật, $Q$ từ −0,106 đến 0,360. Bước 3 vẫn chọn logit / residual với cùng mức lợi (σ `residual` không dùng khoảng) Hai phương án `interval` đổi log loss trên năm phát triển (raw 0,4228 → 0,3920; logit 0,6550 → 0,4304), vẫn kém `residual`. *(Minh chứng: bao phủ 2022 0,202 và 0, 99,97% khoảng 2022 có độ rộng 0 trước D22: [spec_verification.json](../../reports/spec_verification.json), `lịch sử (bản phát hành cũ)` (bản 5.4 và 5.4 trước D22); holdout 0,639 và 0,629: `metadata.json` của `20261215-022843-057080` và `20261215-015130-16cf23`; $Q$ bản 5.5: mục 6.5 của spec_verification.json. $Q$, độ rộng và bao phủ thô của bản 5.4, log loss hai phương án `interval` trước và sau D22: `lịch sử 5.4 (D22 và bước 3, dựng lại)` (dự báo ngoài mẫu dựng lại bằng mã hiện tại với đặc trưng và tham số trong `metadata.json` của bản 5.4; khoảng dựng lại trùng `backtest.parquet` của cả hai bản phát hành 5.4, lệch tối đa 2e-16).)* | `cqr_scores`, `conformal_bounds`, `calibrate`, `run._fit_distribution` |
 | D23 | **Bootstrap hai chiều theo trường × năm; mốc lag-1 là mô hình không đặc trưng.** (a) CI 95% của mọi bước lấy mẫu lại độc lập trường và năm (trọng số là tích số lần trường và số lần năm được rút). (b) Mô hình không đặc trưng: dự báo điểm là lag-1 (`NoChange`), mô hình phân vị là hằng số bằng phân vị thực nghiệm của phần thay đổi trên năm huấn luyện; "phân phối của mốc lag-1" ở bước 3 là raw / interval của mô hình này. (c) Khi bước 1 không nhận đặc trưng, bản phát hành là mốc lag-1 (`predictor` = `lag1`, mô hình lưu dạng hằng số) | #24: mức lợi của `block_population_ratio` đổi dấu giữa các năm (2020 +0,0336, 2022 −0,0317, bản 5.4) mà CI theo trường [0,0012; 0,0079] không phản ánh; năm dự báo là một năm mới nên đơn vị lấy mẫu phải gồm năm. Với CI hai chiều: [−0,0168; 0,0254], không nhận; 0/41 ứng viên vòng 1 hơn lag-1. Mốc lag-1 cũ của bước 3 (khoảng conformal đối xứng, `_baseline_frame`) không cùng họ với các phương án được so; mô hình không đặc trưng cho mốc cùng họ. Bước 3: logit/residual hơn phân phối lag-1, 0,0643 [0,0269; 0,1256], nhận. Không có bước nào xem holdout *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`feature_selection`, `distribution`, `predictor`). | `cluster_bootstrap`, `NoChange`, `fit_model`, `run.train`, `release.model_files` |
-| D24 | **Ngưỡng phân tầng theo tỷ lệ đỗ từng dải:** An toàn ≥ 0,91, Rủi ro cao < 0,31 (thay 0,8 / 0,5). Mục tiêu chốt trước: dải An toàn có cận dưới CI tỷ lệ đỗ ≥ 0,90, dải Rủi ro cao có cận trên ≤ 0,50; dải rộng 0,05, CI hai chiều, năm phát triển | #16. Dải 0,80–0,85 có tỷ lệ đỗ 0,873 [0,806; 0,949], không đạt; dải 0,90–0,95 0,934 [0,895; 0,972]. Cách tính theo trung bình cả tầng cho 0,64 nhưng hứa sai với thí sinh ở biên tầng, bị loại. Holdout (chỉ báo cáo): tầng An toàn 0,979 / 0,939 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | `DECISION_TIERS`, `verify_spec_numbers.tier_thresholds` |
+| D24 | **Ngưỡng phân tầng theo tỷ lệ đỗ từng dãy:** An toàn ≥ 0,91, Rủi ro cao < 0,31 (thay 0,8 / 0,5). Mục tiêu chốt trước: dãy An toàn có cận dưới CI tỷ lệ đỗ ≥ 0,90, dãy Rủi ro cao có cận trên ≤ 0,50 (hai mức 0,90 / 0,50 là lựa chọn thiết kế, không có nguồn); dãy rộng 0,05, CI hai chiều, năm phát triển | #16. Dãy 0,80–0,85 có tỷ lệ đỗ 0,873 [0,806; 0,949], không đạt; dãy 0,90–0,95 0,934 [0,895; 0,972]. Cách tính theo trung bình cả tầng cho 0,64 nhưng hứa sai với thí sinh ở biên tầng, bị loại. Holdout (chỉ báo cáo): tầng An toàn 0,979 / 0,939 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | `DECISION_TIERS`, `verify_spec_numbers.tier_thresholds` |
 | D25 | `RANK_GRID` là lưới hậu kiểm chính; `LOG_RANK_GRID` chỉ để phân tích độ nhạy | #14. Phân rã Brier: phần độ tin cậy nhỏ ở cả hai lưới (năm phát triển 0,0008 và 0,0003); chênh lệch Brier giữa hai lưới nằm ở độ bất định và độ phân giải, tức ở trọng số thí sinh, không ở hiệu chỉnh. `RANK_GRID` đặt trọng số đều theo thí sinh, đúng với người dùng *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | `RANK_GRID`, `verify_spec_numbers.brier_decomposition` |
 | D26 | **Quy tắc một sai số chuẩn để chọn trong lưới siêu tham số.** Bộ đơn giản nhất có RMSE không kém bộ tốt nhất quá một sai số chuẩn của hiệu (bootstrap ghép cặp theo trường × năm, 500 lần); tie-break theo (số lá, số cây) nhỏ rồi `min_child_samples` lớn. Lý do: lưới chọn bộ thấp nhất trên năm phát triển dễ quá khớp, và cây tăng cường cần kiểm soát độ phức tạp (LightGBM docs, Parameters-Tuning: `num_leaves`, `min_data_in_leaf`); quy tắc một sai số chuẩn là lựa chọn của dự án, không có trong `phung2026`; `phung2026` chọn siêu tham số bằng rolling-origin cross-validation và số thành phần GMM bằng BIC. Bản phát hành không đổi: bước 1 không chọn đặc trưng nên mọi bộ của lưới cho cùng dự báo lag-1 (27 bộ cùng RMSE 0,16933), quy tắc chọn 7 / 80 / 200 do hòa và bước 2 không nhận *(minh chứng: [evaluation.json](../../reports/evaluation.json), `tuning`)*. | `one_se_best`, `tune` |
 | D27 | **Lưới lá tối thiểu {20, 40, 80}** (27 cấu hình, thay {20, 80}). Thêm 40 để lưới chứa mặc định 15 / 40 / 400, nên mặc định được so trong cùng một lưới. Căn cứ dữ liệu: số dòng huấn luyện từ 1.422 (dự báo 2019, chỉ học từ 2018) đến 12.245 (dự báo 2023); với 1.422 dòng, lá tối thiểu 20 là 1,4% và 80 là 5,6%. Các giá trị cụ thể chưa có nguồn ngoài. Bản phát hành không đổi: bước 2 không nhận, dựa trên lag-1. | `config/pipeline.yaml` `model.search_space` |
@@ -1645,7 +1683,7 @@ Trạng thái theo quyết định của chủ dự án ở bản 5.1 và 5.2: *
 | 13 | Độ bao phủ CQR năm có cú sốc | Bản 5.5: 2020: 0,718; 2025: 0,580 (bản 5.4: 2020 0,674, 2022 0,202, 2025 0,395, lịch sử) *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`development.interval_by_year`, `holdout.lightgbm.interval_by_year`); số bản 5.4: [spec_verification.json](../../reports/spec_verification.json) (`lịch sử (bản phát hành cũ)`, tính từ `backtest.parquet` của bản phát hành `20261215-022843-057080`). | Ghi chú, đã báo cáo tách (mục 6.7, #4); hạn chế mục 8.4 |
 | 14 | Lưới hậu kiểm xác suất | Brier 0,0742 (`RANK_GRID`) so với 0,0302 (`LOG_RANK_GRID`) trên holdout (bản 5.4: 0,0872 và 0,0318, lịch sử) *Minh chứng:* [evaluation.json](../../reports/evaluation.json). | Đã xử lý (D25): phân rã Brier cho thấy hiệu chỉnh tốt ở cả hai lưới; `RANK_GRID` là chỉ số chính (mục 6.7) |
 | 15 | Thứ tự chọn đặc trưng và siêu tham số | Bản 5.4: bước 2 không nhận lưới nên không chọn lại; bản 5.3: chọn lại với tham số đã tinh chỉnh cho cùng tập; bản 5.2: thêm `school_major_city`; bản 5.1: thêm `score_prior`, `school_min_lag1` | Ghi chú: giữ D10 |
-| 16 | Ngưỡng phân tầng 0,8 / 0,5 | Đến bản 5.4 chưa có căn cứ dữ liệu; dải 0,80–0,85 có tỷ lệ đỗ 0,873 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | Đã xử lý (D24): 0,91 / 0,31 |
+| 16 | Ngưỡng phân tầng 0,8 / 0,5 | Đến bản 5.4 chưa có căn cứ dữ liệu; dãy 0,80–0,85 có tỷ lệ đỗ 0,873 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.7). | Đã xử lý (D24): 0,91 / 0,31 |
 | 17 | `school_major_city` là biến phân loại mã hóa số 0/1/2 | LightGBM xử lý như biến có thứ tự. Bản 5.5: mã hóa thành hai cờ nhị phân cho cùng mức lợi vòng 1, −0,0056 [−0,0297; 0,0160] *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 5.5, mã hóa `school_major_city`). | Đã đóng: giữ mã hóa hiện tại |
 | 18 | Chương trình năm dự báo chép từ 2025 | 2026 có 1.177 chương trình trong phạm vi, 596 ghép được với dòng dự báo *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.6). | Đã xử lý bằng phạm vi mô hình (D13): chương trình mới của năm dự báo không được dự báo; đề xuất: side-problem-plan mục 7 |
 | 19 | Hợp đồng dữ liệu và script của Fetcher | Vùng mặc định `VI`; đọc Parquet bằng bộ đọc CSV (mục 3) | Đề xuất: side-problem-plan mục 5 |
@@ -1656,6 +1694,7 @@ Trạng thái theo quyết định của chủ dự án ở bản 5.1 và 5.2: *
 | 24 | **Đặc trưng chọn được không ổn định theo năm; CI chọn đặc trưng không tính dao động giữa các năm** | `block_population_ratio`: so với lag-1, mức lợi trên năm phát triển là 2020 +0,0336, 2021 +0,0172, 2022 −0,0317, 2023 −0,0029; holdout −0,0313 [−0,0356; −0,0263], riêng 2025 0,2323 so với 0,1791 (bản 5.4). Bootstrap lấy mẫu theo trường, không theo năm (mục 6.2, 6.5) *Minh chứng:* [evaluation.json](../../reports/evaluation.json) (`development.by_year`, `holdout`). | Đã xử lý (D23): bootstrap hai chiều theo trường × năm; CI thành [−0,0168; 0,0254] và đặc trưng không còn được nhận. Còn hạn chế: chỉ 4–5 năm để lấy mẫu (mục 8.3) |
 | 25 | **CQR có thể cho khoảng ngược** | Bản 5.3: năm 2022 có độ rộng trung bình −0,005, bao phủ 0,004 (số lịch sử). Bản 5.4 trước D22 (CQR cộng thêm, số lịch sử): $Q = -0{,}968$, 99,97% khoảng năm 2022 lẽ ra bị lật, sau khi khoảng thô năm 2021 quá rộng (bao phủ thô 0,955) (mục 6.5) *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.5; số bản 5.4: `lịch sử 5.4 (D22 và bước 3, dựng lại)`). | Đã xử lý (D22): nguyên nhân gốc là CQR cộng một lượng cố định trong khi độ rộng khoảng thô đổi mạnh giữa hai năm (2021: 3,95; 2022: 1,39 trên thang logit). CQR chuẩn hóa theo độ rộng: $Q \ge -0{,}5$ nên không khoảng nào bị lật; năm 2022 $Q = -0{,}245$, bao phủ 0,202 |
 | 26 | **Video `video/` theo bản 5.2** | Lời thoại, giọng đọc (12/12/2026) và `data/video-data.json` kể kết quả bản 5.2: LightGBM {`prog_prior`, `cutoff_floor_lag1`} hơn lag-1 trên holdout (0,0082, số lịch sử). Bản phát hành hiện tại là lag-1 không đặc trưng (mục 6). `video/tools/extract_data.py` còn đọc tệp report của notebook `model-training` đã xóa (D28) | Đã xử lý: chủ dự án yêu cầu xóa thư mục `video/` (chỉ thị trực tiếp); video không còn trong repo, lịch sử git giữ bản cũ |
+| 27 | **$\sigma$ `interval` chung trong năm khi không có đặc trưng** | Mô tả cũ ghi `interval` cho $\sigma$ riêng từng chương trình. Với lag-1, mô hình phân vị `NoChange` trả một phân vị chung của phần thay đổi (`fit_model`, `src/admission_core/modeler/training.py`), nên mỗi năm 2020–2025 chỉ có một giá trị `sigma_interval` (thang logit), ví dụ 2025: 0,6732 so với `sigma_residual` 0,8760 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (`mục 5.6 (sigma interval theo năm, #27)`). | Đã sửa mô tả (mục 5.6, 8.3; báo cáo, slide). Chênh log loss giữa logit / interval và logit / residual (mục 6.4) chỉ do mức $\sigma$; $\sigma$ riêng theo chương trình (hay theo trường, có co về $\sigma$ chung) chưa được thử |
 
 ## 10. Thay đổi
 
@@ -1674,6 +1713,11 @@ lưu, `reports/` trong lịch sử git) đã được đối chiếu ở bản 5
   `feature-analysis.ipynb` và `target-parametrization.ipynb` trên gói `admission_core` và bảng Gold; bỏ lưới 27 cấu hình với 38
   đặc trưng khỏi `target-parametrization` (bước 2 thật nằm trong pipeline). K-fold ngẫu nhiên và đối chiếu năm 2026 chuyển vào
   `verify_spec_numbers.py`. Mục 6.8 thành kiểm tra tính tất định của pipeline.
+- **Sửa tài liệu cho khớp mã và D24** (không đổi số): ngưỡng phân tầng ở mục 5.6 còn ghi 0,8 / 0,5, nay là 0,91 / 0,31 như
+  D24; ví dụ minh họa top 8% (0,84) đổi từ "an toàn" thành "cạnh tranh". $\sigma$ `residual` được gọi đúng là RMSE của sai
+  số năm trước (mã tính $\sqrt{\text{mean}(e^2)}$, không trừ trung bình), không phải độ lệch chuẩn; báo cáo và slide sửa theo.
+  Bảng dãy xác suất ở mục 6.7 (ngưỡng phân tầng) mở rộng từ 7 lên đủ 20 dãy của `spec_verification.json` và nói rõ dãy trượt
+  bước 0,01 (slide "Bước 3.2: Tầng" vẽ cả 20 dãy).
 - **RMSE năm phát triển trên 14.000 dòng** (D29): 0,16933 (trước: 0,16938 trên 11.629 dòng). Bản phát hành
   `20261216-142111-63b5ea`; số holdout, phân phối và bước 1 không đổi.
 - **So mục tiêu cắt dự báo phần dư về [0, 1]** như pipeline (`target-parametrization.ipynb`): RMSE phần dư 0,1679 (trước
@@ -1695,6 +1739,18 @@ lưu, `reports/` trong lịch sử git) đã được đối chiếu ở bản 5
   trong báo cáo và slide (trừ ví dụ ghi minh họa) có trong đặc tả. Mục 5 ghi đủ 12 tháng của hồ sơ mùa vụ Trends. Slide:
   năm huấn luyện bắt đầu từ 2018, không phải 2016 (khớp mục 1); nhãn minh họa cho bảng Bước 1.4; nhãn
   "bản hiện tại" thay "bản 5.5" cho vòng 1.
+- **Sửa mô tả $\sigma$ `interval`** (#27, không đổi số): với lag-1, $\sigma$ `interval` chung cho mọi chương trình trong năm,
+  không riêng từng chương trình (mục 5.6, 8.3). `verify_spec_numbers.py` thêm khóa `mục 5.6 (sigma interval theo năm, #27)`.
+  Báo cáo và slide sửa theo.
+- **Báo cáo và slide chỉ trình bày bản phát hành hiện tại** (không đổi số). Bỏ cột và câu so với bản 5.4 (holdout RMSE
+  0,1930, MAE năm 2026 2,27 điểm, CI chỉ theo trường, vòng 1 "1 hơn, 37 kém"), câu về hiệu chỉnh cộng −0,968 và nhãn thêm-bớt một
+  đặc trưng của bản cũ. Số lịch sử vẫn nằm ở đặc tả này. Slide thêm chú thích phương án lag-1 và mức lợi bước 3. Hai slide holdout và đối chiếu 2026 chỉ còn chỉ số của bản phát hành
+  (bỏ cột phân phối lag-1 raw / interval và dòng "giữ nguyên điểm chuẩn 2025"); báo cáo vẫn giữ các mốc so sánh này.
+  Slide holdout gộp dự báo `cutoff_rank` và xác suất vào một bảng theo năm. `verify_spec_numbers.py` thêm khóa
+  `mục 6.5 (xác suất holdout theo năm)` (Brier, log loss, ECE, bao phủ cho 2024, 2025; mục 6.5). Báo cáo và slide bỏ
+  phép so trung vị với lag-1 (đầu ra chỉ dùng $\mu$; phép so vẫn ở #12, mục 6.7). Slide holdout bỏ ý phân rã Brier (lựa
+  chọn lưới chấm, vẫn ở #14 và đoạn *Grid and tiers* của báo cáo). Hướng phát triển (báo cáo, slide) gom lại theo định
+  hướng của chủ dự án: bổ sung, hiệu chỉnh nguồn dữ liệu để đa dạng hóa đặc trưng; khắc phục điểm gãy do đổi chương trình.
 
 ### Bản 5.5 (so với 5.4)
 

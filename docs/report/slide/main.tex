@@ -39,6 +39,9 @@
 \usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,decorations.pathreplacing,patterns}
+\usepackage{pgfplots}
+\usepackage{multirow}
+\pgfplotsset{compat=1.18}
 \usepackage{multicol}
 \usepackage{array}
 \usepackage{ragged2e}
@@ -147,7 +150,7 @@ Võ Minh Quân -- 24521459}
 \begin{itemize}
   \item Tổng quan 25 nghiên cứu AI trong tuyển sinh: \textbf{không nghiên cứu Việt Nam nào} dự báo điểm chuẩn hay xác suất trúng tuyển (3 nghiên cứu Việt Nam đều là chatbot tư vấn).
   \item Ở Việt Nam, \textbf{phương thức xét tuyển đa dạng} và \textbf{khác nhau giữa các trường}.
-  \item Độ khó đề và quần thể thí sinh thay đổi theo năm (ví dụ chương trình 2018 từ năm 2025).
+  \item Độ khó đề và quần thể thí sinh thay đổi theo năm (VD chương trình 2018 từ năm 2025).
 \end{itemize}
 \end{block}
 \end{column}
@@ -187,7 +190,7 @@ Võ Minh Quân -- 24521459}
 Ước lượng \textbf{xác suất trúng tuyển} của một thí sinh vào một chương trình đào tạo, tại thời điểm sau khi có điểm thi và trước khi có điểm chuẩn.
 \begin{enumerate}
   \item Đưa điểm chuẩn về \textbf{rank} để so sánh được giữa các năm.
-  \item Dự báo một \textbf{phân phối xác suất} của điểm chuẩn, không chỉ một con số.
+  \item Dự báo một \textbf{phân phối xác suất} của \code{cutoff\_rank}, không chỉ một con số.
   \item Chia theo năm thành 3 vai trò:
 \begin{itemize}
   \item \textbf{Train} (\textit{từ 2018}): Mọi năm trước năm cần dự báo, dùng cho model học (2016--2017 chỉ làm đặc trưng trễ).
@@ -319,9 +322,6 @@ Modeler & Áp \textbf{phạm vi}; dựng phổ điểm, nhãn, đặc trưng; hu
 BE, FE & Nạp bản phát hành; tra phân vị; tính xác suất; giao diện & Huấn luyện\\
 \bottomrule
 \end{tabular}
-
-\vspace{0.15cm}
-{\scriptsize Cleaner trả lời “dòng này có hợp lệ không”; Modeler trả lời “dòng này có thuộc bài toán không”.}
 \end{frame}
 
 \begin{frame}
@@ -425,16 +425,17 @@ Có môn nhân hệ số & 608\\
 \node[st, right=of d, fill=GoodGreen!12, draw=GoodGreen] (e) {Phát hành\\ {\scriptsize kết quả B1--B3}};
 \foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
 \end{tikzpicture}
-
-\vspace{0.35cm}
-\begin{block}{Quy tắc}
-\small Mỗi quyết định so \textbf{ứng viên} với \textbf{trạng thái hiện tại} trên năm phát triển 2019--2023, bằng sai số ngoài mẫu theo năm. Gain có CI 95\% từ bootstrap hai chiều theo trường và năm (500 lần). \textbf{Nhận chỉ khi cận dưới CI $> 0$}; bước phải huấn luyện lại còn phải đạt điều kiện này với 2 bộ seed khác. Không nhận thì giữ trạng thái hiện tại.
-\end{block}
+\vspace{0.5cm}
+\[
+\hat f(S)\approx\text{cutoff\_rank}-\text{prog\_prior}
+\;\Rightarrow\;
+\widehat{\text{cutoff\_rank}}=\text{prog\_prior}+\hat f(S)
+\]
 \raggedright
-\begin{itemize}\small\setlength{\itemsep}{0.3em}
-  \item Dự báo $= \text{prog\_prior} + \hat f(S)$. Nền có $S = \varnothing$ (0 đặc trưng) $\Rightarrow \hat f = 0 \Rightarrow$ dự báo $=$ \code{prog\_prior}, tức \textbf{lag-1} (năm nay giống năm ngoái). Vì vậy mọi Gain đều nói ``hơn lag-1 bao nhiêu''.
-  \item Holdout 2024--2025 không dùng cho quyết định nào, chỉ để báo cáo.
-\end{itemize}
+Ban đầu chưa có đặc trưng nào, tức $S=\varnothing$, nên $\hat f(\varnothing)=0$:
+\[
+\widehat{\text{cutoff\_rank}}=\text{prog\_prior}\quad(\text{lag-1})
+\]
 \end{frame}
 
 \begin{frame}
@@ -458,15 +459,6 @@ Có môn nhân hệ số & 608\\
 \draw[arr, draw=GoodGreen] (g.west) -| node[pos=0.6, above, font=\tiny, text=GoodGreen] {có: $S \leftarrow S+f^{*}$, vòng mới} (a.south);
 \draw[arr, draw=BadRed] (g) -- node[right, font=\tiny, text=BadRed] {không} (z);
 \end{tikzpicture}
-
-\vspace{0.25cm}
-\raggedright
-\begin{itemize}\small\setlength{\itemsep}{0.25em}
-  \item Bước 2--5 chạy lặp cho mọi ứng viên $f$ còn lại. Bước 6 chọn $f^{*}$ là ứng viên có Gain lớn nhất; bước 7 quyết định nhận hay dừng.
-  \item \textbf{Đo}: RMSE trên 14.000 dự báo ngoài mẫu (2019--2023, 5 seed).
-  \item Ứng viên luôn so với \textbf{trạng thái hiện tại} $S$; chỉ ở gain (vòng 1), $S$ mới là lag-1.
-  \item Bước kiểm định $f^{*}$ bằng bootstrap ở B1.4.
-\end{itemize}
 \end{frame}
 
 \begin{frame}
@@ -570,7 +562,7 @@ Gain $> 0$: $S+f$ sai ít hơn $S$.
 \frametitle{Bước 1.4 -- Bootstrap}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
-{\scriptsize\textbf{Gom các dòng theo ô (trường, năm)} (\textit{minh họa}, tiếp ví dụ Bước 1.3)}\\[0.05cm]
+{\scriptsize\textbf{Gom các dòng theo ô (trường, năm)} (\textit{minh họa}, tiếp VD Bước 1.3)}\\[0.05cm]
 {\scriptsize
 \begin{tabular}{lrrr}
 \toprule
@@ -623,7 +615,7 @@ Gain $> 0$: $S+f$ sai ít hơn $S$.
 \begin{column}{0.48\textwidth}
 \textbf{Quán tính mạnh, một bậc}
 \begin{itemize}\small
-  \item Năm ngoái gần như quyết định năm nay $\Rightarrow$ \textbf{lag-1} (“năm nay giống năm ngoái”) là mốc so sánh.
+  \item \code{cutoff\_rank} năm ngoái gần như quyết định năm nay $\Rightarrow$ \textbf{lag-1} (“năm nay giống năm ngoái”) là mốc so sánh.
   \item Bậc 2, 3 (\textit{\code{prog\_lag2}, \code{prog\_lag3}}) chỉ thêm ít thông tin.
 \end{itemize}
 \vspace{0.1cm}
@@ -952,7 +944,7 @@ Google Trends & 4 & 0 & 0\\
 \textbf{Tổng} & \textbf{38} & \textbf{0} & \textbf{4}\\
 \bottomrule
 \end{tabular}\\[0.05cm]
-{\scriptsize Gain (vòng 1) của B1; ``hơn'', ``kém'': CI 95\% (trường $\times$ năm) không chứa 0. Bản 5.4 chỉ bốc theo trường: 1 và 37 (số lịch sử).}
+{\scriptsize Gain (vòng 1) của B1; ``hơn'', ``kém'': CI 95\% (trường $\times$ năm) không chứa 0.}
 \end{frame}
 
 \begin{frame}
@@ -977,7 +969,7 @@ lag-1 + \code{block\_population\_ratio} & 0,1647\\
 \end{columns}
 
 \vspace{0.1cm}
-{\small Tốt nhất theo gain (vòng 1) là \code{block\_population\_ratio}: $+0{,}0046$ [$-0{,}0168$; $0{,}0254$], CI chứa 0 $\Rightarrow$ \textbf{dừng}. Tập đặc trưng rỗng, dự báo điểm vẫn là lag-1; chuyển sang B2.}
+{\small Tốt nhất theo gain (vòng 1) là \code{block\_population\_ratio}: $+0{,}0046$ [$-0{,}0168$; $0{,}0254$], CI chứa 0 $\Rightarrow$ \textbf{dừng}. Tập đặc trưng rỗng, dự báo \code{cutoff\_rank} vẫn là lag-1; chuyển sang B2.}
 \vspace{0.1cm}
 {\small\textbf{Kết luận:} không đặc trưng riêng lẻ nào hơn lag-1 chắc chắn. Kiểm định chỉ xét từng đặc trưng, nên chưa kiểm tra các tổ hợp đặc trưng.}
 \end{frame}
@@ -1030,9 +1022,6 @@ trực tiếp ($\text{cutoff\_rank}$) & 0,2190 & 0,1926 & 0,1768 & 0,1735 & 0,15
 \vspace{0.2cm}
 \begin{minipage}{0.9\textwidth}\justifying
 {\small Trực tiếp $-$ phần dư $= 0{,}0135$, CI 95\% $[0{,}0017;\ 0{,}0274]$ (bootstrap trường $\times$ năm): phần dư tốt hơn có ý nghĩa. Phần dư tốt hơn lag-1 ở 4/5 năm, kém ở 2019.}
-
-\vspace{0.1cm}
-{\scriptsize\color{TextSoft} Nguồn: \code{target-parametrization.ipynb} (gọi \code{fit\_model}, \code{SeedEnsemble}, \code{cluster\_bootstrap} của pipeline).}
 \end{minipage}
 \end{frame}
 
@@ -1143,18 +1132,38 @@ $\text{SE} = \sqrt{\dfrac{1}{B-1}\sum_{b=1}^{B}(\Delta_b - \bar\Delta)^2}$, $B =
 \end{frame}
 
 \begin{frame}
+\frametitle{Bước 2.3: Kiểm tra sai số chuẩn (SE)}
+\raggedright
+Bước 1 không nhận đặc trưng nào, tức $S=\varnothing$. Cây chia nhánh theo đặc trưng, nên không có đặc trưng thì không chia được: với mọi bộ $\theta=(\text{lá},\ \text{lá tối thiểu},\ \text{cây})$,
+\[
+\hat f_\theta(\varnothing)=0
+\;\Rightarrow\;
+\widehat{\text{cutoff\_rank}}_\theta=\text{prog\_prior}+0=\text{prog\_prior}\quad(\text{lag-1})
+\]
+Dự báo không phụ thuộc $\theta$, nên sai số cũng vậy:
+\[
+\text{RMSE}_\theta=\text{RMSE}(\text{prog\_prior})=0{,}1693
+\;\Rightarrow\;
+\Delta_\theta=0,\ \text{SE}_\theta=0
+\;\Rightarrow\;
+\Delta_\theta\le\text{SE}_\theta\quad\forall\theta
+\]
+Cả 27 bộ đều đủ điều kiện nhưng thực chất là \textbf{cùng một mô hình}; siêu tham số không có tác dụng.
+\end{frame}
+
+\begin{frame}
 \frametitle{Bước 2.3: Chọn bộ đơn giản nhất}
 \begin{columns}[T]
 \begin{column}{0.5\textwidth}
 Ứng viên \textbf{đủ điều kiện} khi $\Delta \le$ SE. Trong các bộ đủ điều kiện, chọn theo thứ tự:
 \begin{enumerate}\setlength{\itemsep}{0.3em}
-  \item ít \textbf{lá} nhất (\code{num\_leaves});
-  \item ít \textbf{cây} nhất (\code{n\_estimators});
-  \item \textbf{lá tối thiểu} lớn nhất (\code{min\_child\_samples}).
+  \item Ít \textbf{lá} nhất (\code{num\_leaves});
+  \item Ít \textbf{cây} nhất (\code{n\_estimators});
+  \item \textbf{Lá tối thiểu} lớn nhất (\code{min\_child\_samples}).
 \end{enumerate}
 
 \vspace{0.2cm}
-Lý do: các bộ đủ điều kiện không khác nhau có ý nghĩa, nên chọn bộ đơn giản, ít khớp nhiễu hơn.
+Lý do: Các bộ đủ điều kiện không khác nhau có ý nghĩa, nên chọn bộ đơn giản, ít khớp nhiễu hơn.
 \end{column}
 \begin{column}{0.46\textwidth}
 \centering
@@ -1175,8 +1184,6 @@ Bộ ít lá, ít cây nhất & Lá & Cây & Lá tối thiểu\\
 
 \vspace{0.2cm}
 {\scriptsize Lá ít nhất: 7 (9 bộ) $\rightarrow$ cây ít nhất: 200 (3 bộ) $\rightarrow$ lá tối thiểu lớn nhất: 80 $\rightarrow$ chọn 7 / 80 / 200.}
-
-{\scriptsize\color{TextSoft} Nguồn: \code{reports/evaluation.json} (\code{tuning}).}
 \end{column}
 \end{columns}
 \end{frame}
@@ -1192,16 +1199,13 @@ Bộ ít lá, ít cây nhất & Lá & Cây & Lá tối thiểu\\
 \begin{block}{Trên dữ liệu thật}
 \small Bước 1 không chọn đặc trưng, nên mọi bộ của lưới đều cho dự báo lag-1: gain $= 0$, CI $[0; 0]$. Bước 2 vẫn chạy nhưng không nhận; bộ mặc định được giữ.
 \end{block}
-
-\vspace{0.15cm}
-{\scriptsize Lưu ý dấu: \textbf{$\Delta$} ở Bước 2.3 và \textbf{gain} ở đây đổi dấu cho nhau.}
 \end{frame}
 
 \begin{frame}
 \frametitle{Bước 2: Kết quả}
 \begin{columns}[T]
 \begin{column}{0.52\textwidth}
-\textbf{Trên dữ liệu thật: bước 1 chọn 0 đặc trưng}
+\textbf{Trên dữ liệu thật: Bước 1 chọn 0 đặc trưng}
 \begin{itemize}\small\setlength{\itemsep}{0.3em}
   \item Không có đặc trưng nên mọi cấu hình cho cùng dự báo lag-1: cả 27 bộ có RMSE \textbf{0,1693}, $\Delta = 0$, SE $= 0$.
   \item Quy tắc chọn bộ đơn giản nhất cho \textbf{7 / 80 / 200}.
@@ -1212,86 +1216,215 @@ Bộ ít lá, ít cây nhất & Lá & Cây & Lá tối thiểu\\
 \begin{block}{Kết luận bước 2}
 \small Không cấu hình nào được nhận. Bước 2 chỉ có tác dụng khi bước 1 nhận ít nhất một đặc trưng. Mô hình cuối cùng là lag-1 cộng phần phân phối (bước 3).
 \end{block}
-
-\vspace{0.2cm}
-{\scriptsize\color{TextSoft} Nguồn: \code{reports/evaluation.json} (\code{tuning}: \code{trials}, \code{best}, \code{gain}, \code{ci\_low}, \code{ci\_high}).}
 \end{column}
 \end{columns}
 \end{frame}
 
 \subsection{Bước 3: Đầu ra của mô hình}
 \begin{frame}
-\frametitle{Bước 3: Định nghĩa}
-Thay vì một con số, mô hình dự báo \textbf{một khoảng có xác suất}.
-
-\vspace{0.5cm}
-\begin{itemize}
-  \item \textbf{Không gian logit}: $g(p) = \ln\dfrac{p}{1-p}$, với $p = \text{cutoff\_rank} \in (0,1)$. Hàm $g$ đưa $(0,1)$ về $\mathbb{R}$; đổi ngược bằng $g^{-1}$ thì luôn ra trong $(0,1)$.
-  \item $g(\text{cutoff\_rank}) \sim \mathcal{N}(\mu, \sigma^2)$, trong đó:
-  \begin{itemize}
-    \item $\hat\mu = g(\text{prog\_prior}) + \hat f$: lag-1 cộng phần thay đổi $\hat f$ (khi không có đặc trưng, $\hat f = 0$).
-    \item $\sigma$ (\code{residual}): độ lệch chuẩn sai số ngoài mẫu năm trước, đo trong không gian $g$.
-  \end{itemize}
-\end{itemize}
-
-\vspace{0.2cm}
-{\footnotesize Ví dụ: $g(0{,}5) = 0$, $g(0{,}8) = \ln 4 \approx 1{,}39$, $g(0{,}2) \approx -1{,}39$. Khoảng cách gần 0 và 1 bị giãn ra trên thang logit.}
-\end{frame}
-
-\begin{frame}
-\frametitle{Khoảng dự báo và hiệu chỉnh CQR}
-\begin{itemize}
-  \item \textbf{Phân vị}: LightGBM hồi quy phân vị 0,1 và 0,9 với pinball loss $\rho_\tau(u) = u\,(\tau - \mathbf{1}[u<0])$. Không có đặc trưng thì hai phân vị là hằng số, lấy từ phân vị thực nghiệm của phần thay đổi.
-  \item \textbf{Hiệu chỉnh CQR}: trên năm trước, đo điểm thật nằm ngoài khoảng bao xa theo độ rộng $w$. Lấy mức nới $\widehat{\text{correction}}$ sao cho 80\% điểm được chứa trọn. Áp cho năm nay:
-\end{itemize}
-\[
-[\text{lower}, \text{upper}] = g^{-1}\!\left([\widehat{\text{quantile}}_{0.1} - \widehat{\text{correction}}\cdot w,\ \widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}\cdot w]\right)
-\]
-\vspace{0.1cm}
-{\footnotesize Mục đích của CQR: điều chỉnh để độ bao phủ gần 80\% thay vì để LightGBM tự đoán.}
-\end{frame}
-
-\begin{frame}
-\frametitle{Xác suất trúng tuyển}
-Thí sinh đỗ khi phân vị của mình không lớn hơn phân vị điểm chuẩn. Vì $g$ đồng biến:
-\[
-\text{probability}_{\text{student},\text{program},\text{block},\text{year}}
-= \Phi\!\left(\frac{\mu_{\text{program},\text{year}} - g(\text{student\_rank}_{\text{student},\text{block},\text{year}})}{\sigma_{\text{program},\text{year}}}\right)
-\]
-\begin{columns}[T]
-\begin{column}{0.54\textwidth}
-\textbf{Ví dụ minh họa} (thang thô, $\mu = 0{,}12$, $\sigma = 0{,}04$)
-
-\vspace{0.1cm}
-\small
-\begin{tabular}{lll}
+\frametitle{Bước 3: Đầu ra của mô hình}
+\centering
+\vspace{0.3cm}
+\setlength{\tabcolsep}{12pt}
+\begin{tabular}{@{}lll@{}}
 \toprule
-Thí sinh & Xác suất & Phân tầng\\
+Thành phần & Định nghĩa & Ý nghĩa\\
 \midrule
-top 8\% & $\Phi(1) \approx 0{,}84$ & cạnh tranh\\
-top 12\% & $\Phi(0) = 0{,}50$ & cạnh tranh\\
-top 16\% & $\Phi(-1) \approx 0{,}16$ & rủi ro cao\\
+probability & $\displaystyle\Phi\!\left(\frac{\hat\mu - g(\text{student\_rank})}{\hat\sigma}\right)$ & Xác suất đỗ\\
+\addlinespace
+lower & $g^{-1}\big(q_{0,1} - Q\,w\big)$ & \multirow{2}{*}{\begin{tabular}{@{}l@{}}Khoảng dao động 80\%\\ của cutoff\_rank\end{tabular}}\\
+upper & $g^{-1}\big(q_{0,9} + Q\,w\big)$ & \\
+\addlinespace
+tầng & \begin{tabular}[t]{@{}l@{}}An toàn $\ge 0{,}91$\\ Cạnh tranh $[0{,}31;\ 0{,}91)$\\ Rủi ro cao $< 0{,}31$\end{tabular} & Nhãn của xác suất\\
 \bottomrule
 \end{tabular}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\small
+Đặt $r=\text{rank}(\text{score})$, $R=\text{cutoff\_rank}$, $g(x)=\ln\tfrac{x}{1-x}$ và $\Phi(z)=\mathbb{P}(Z\le z)$.
+\begin{align*}
+  \text{probability}&=\mathbb{P}(\text{rank(score)}\le\text{cutoff\_rank})=\mathbb{P}(R\ge r)=1-\text{CDF}_R(r^-)
+\end{align*}
+Giả định:
+\begin{align*}
+  g(R)\sim\mathcal{N}(\hat\mu,\hat\sigma^2)\ \Leftrightarrow\ Z=\tfrac{g(R)-\hat\mu}{\hat\sigma}\sim\mathcal{N}(0,1)
+\end{align*}
+Khi đó CDF của $R$ là $\Phi$ sau khi đổi thang ($g$ tăng):
+\begin{align*}
+  \text{CDF}_R(x)&=\mathbb{P}(R\le x)=\mathbb{P}\big(g(R)\le g(x)\big)
+  =\mathbb{P}\Big(Z\le\tfrac{g(x)-\hat\mu}{\hat\sigma}\Big)=\Phi\Big(\tfrac{g(x)-\hat\mu}{\hat\sigma}\Big)
+\end{align*}
+$R$ liên tục nên $\text{CDF}_R(r^-)=\text{CDF}_R(r)$:
+\begin{align*}
+  \text{probability}&=1-\Phi\Big(\tfrac{g(r)-\hat\mu}{\hat\sigma}\Big)
+  =\Phi\Big(\tfrac{\hat\mu-g(r)}{\hat\sigma}\Big)
+\end{align*}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\framesubtitle{Chọn không gian phân phối}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\raggedright\small
+\begin{itemize}\setlength{\itemsep}{0.2em}
+  \item \textbf{Tâm $\hat\mu$}: Dự báo $\text{cutoff\_rank}$ năm nay trên thang đặt phân phối ($g(\text{cutoff\_rank})$ với logit), là kỳ vọng của phân phối.
+  \item \textbf{Độ dao động $\hat\sigma$}: $\text{cutoff\_rank}$ thật (cùng thang) thường lệch khỏi $\hat\mu$ bao nhiêu. $\hat\sigma$ càng lớn, mô hình càng kém chắc chắn.
+  \item Khoảng $\hat\mu\pm\hat\sigma$ chứa khoảng 68\% xác suất: $\Phi(1)-\Phi(-1)\approx0{,}68$.
+  \item \textbf{Biên độ} $\Delta R$: độ rộng của khoảng đó khi đọc trên thang rank
+  \[\text{Raw: } 2\hat\sigma\qquad \text{Logit: } g^{-1}(\hat\mu+\hat\sigma)-g^{-1}(\hat\mu-\hat\sigma)\]
+  \item $\hat\sigma$ nhỏ: xác suất đỗ gần 0 hoặc 1. $\hat\sigma$ lớn: xác suất kéo về gần 0,5.
+\end{itemize}
 \end{column}
-\begin{column}{0.42\textwidth}
-\begin{itemize}\small
-  \item Nhiều tổ hợp: lấy xác suất lớn nhất.
-  \item Phân tầng: an toàn $\ge 0{,}91$; cạnh tranh $[0{,}31;\ 0{,}91)$; rủi ro cao $< 0{,}31$.
-  \item Hậu kiểm bằng \textbf{thí sinh ảo} ở mọi mức phân vị: Brier, log loss, ECE.
+\begin{column}{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=6.4cm, height=4.4cm, axis lines=left, ymin=0, ymax=0.5, ytick=\empty,
+  xmin=-3.3, xmax=3.3, xtick={-1,0,1}, xticklabels={$\hat\mu-\hat\sigma$, $\hat\mu$, $\hat\mu+\hat\sigma$},
+  xlabel={\scriptsize thang đặt phân phối}, tick label style={font=\scriptsize},
+  axis line style={TextSoft}, every tick/.style={TextSoft}, clip=false]
+\addplot[draw=none, fill=MainColor!25, domain=-1:1, samples=50] {exp(-x^2/2)/sqrt(2*pi)} \closedcycle;
+\addplot[MainColor, line width=1.2pt, domain=-3.3:3.3, samples=120] {exp(-x^2/2)/sqrt(2*pi)};
+\draw[TextSoft, dashed] (axis cs:0,0) -- (axis cs:0,0.42);
+\draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, BadRed, line width=0.8pt] (axis cs:-1,0.19) -- (axis cs:1,0.19) node[midway, above, font=\scriptsize, text=BadRed] {$\hat\mu\pm\hat\sigma$};
+\node[font=\small\bfseries, text=MainColor] at (axis cs:0,0.08) {68\%};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\framesubtitle{Chọn không gian phân phối}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\raggedright\small
+\textbf{Raw}: Phân phối đặt thẳng trên rank, khoảng $\hat\mu\pm\hat\sigma$ đã nằm trên rank:
+\[\hat\mu-\hat\sigma\le R\le\hat\mu+\hat\sigma\]
+\[\Delta R=(\hat\mu+\hat\sigma)-(\hat\mu-\hat\sigma)=2\hat\sigma\]
+\begin{itemize}\setlength{\itemsep}{0.1em}
+  \item Không phụ thuộc $\hat\mu$: Mọi chương trình cùng biên độ.
+  \item Đầu mút có thể ra ngoài $[0;1]$:
+  \begin{itemize}
+    \item $\hat\mu-\hat\sigma<0 \Leftrightarrow \hat\mu<\hat\sigma$: Chương trình top.
+    \item $\hat\mu+\hat\sigma>1 \Leftrightarrow \hat\mu>1-\hat\sigma$: Chương trình gần như ai cũng đỗ.
+  \end{itemize}
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\raggedright\small
+\textbf{Logit}: Khoảng nằm trên thang $g(R)$; vì hàm ngược $g^{-1}$ tăng nên đổi về $R$ vẫn giữ chiều:
+\[\begin{array}{@{}r@{\ }r@{\ }c@{\ }c@{\ }c@{\ }l@{}}
+  & \hat\mu-\hat\sigma & \le & g(R) & \le & \hat\mu+\hat\sigma\\[0.2em]
+  \Leftrightarrow & g^{-1}(\hat\mu-\hat\sigma) & \le & R & \le & g^{-1}(\hat\mu+\hat\sigma)
+\end{array}\]
+\[\Delta R=g^{-1}(\hat\mu+\hat\sigma)-g^{-1}(\hat\mu-\hat\sigma)\]
+\begin{itemize}\setlength{\itemsep}{0.1em}
+  \item Phụ thuộc $\hat\mu$: Hẹp ở top, rộng ở mid.
+  \item Luôn nằm trong $(0;1)$: $g^{-1}(y)=\frac{1}{1+e^{-y}}$ với $e^{-y}>0$ nên $0<g^{-1}(y)<1$ với mọi $y$.
 \end{itemize}
 \end{column}
 \end{columns}
 \end{frame}
 
 \begin{frame}
-\frametitle{Chọn phân phối}
-\begin{columns}[T]
-\begin{column}{0.44\textwidth}
-{\scriptsize\textbf{Ứng viên} 2 $\times$ 2. Không gian: \code{raw} (phân vị gốc) hoặc \code{logit} ($g$). $\sigma$: \code{residual} (sai số năm trước, chung) hoặc \code{interval} (suy từ khoảng 80\%, riêng từng chương trình). Chấm bằng log loss, so với phân phối của lag-1.\par}
-
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\framesubtitle{Chọn không gian phân phối}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=11.5cm, height=5.6cm, axis lines=left, xmin=-0.06, xmax=0.7, ymin=0.4, ymax=4.6,
+  ytick={1,2,3,4}, yticklabels={logit giữa, logit top, raw giữa, raw top},
+  xtick={0,0.1,0.2,0.3,0.4,0.5,0.6,0.7}, xticklabel style={/pgf/number format/.cd, use comma, fixed},
+  xlabel={\footnotesize rank}, tick label style={font=\footnotesize},
+  axis line style={TextSoft}, every tick/.style={TextSoft}, clip=false]
+\fill[BadRed!12] (axis cs:-0.06,0.4) rectangle (axis cs:0,4.6);
+\node[font=\scriptsize, text=BadRed, rotate=90] at (axis cs:-0.03,2.5) {rank $<0$};
+\draw[BadRed, line width=2.5pt] (axis cs:-0.01,4) -- (axis cs:0,4);
+\draw[MainColor, line width=2.5pt] (axis cs:0,4) -- (axis cs:0.05,4);
+\draw[MainColor, line width=2.5pt] (axis cs:0.47,3) -- (axis cs:0.53,3);
+\draw[MainColor, line width=2.5pt] (axis cs:0.012,2) -- (axis cs:0.033,2);
+\draw[MainColor, line width=2.5pt] (axis cs:0.378,1) -- (axis cs:0.622,1);
+\addplot[only marks, mark=*, mark size=1.4pt, black] coordinates {(0.02,4) (0.5,3) (0.02,2) (0.5,1)};
+\node[font=\footnotesize, anchor=west] at (axis cs:0.06,4) {rộng 0,06};
+\node[font=\footnotesize, anchor=west] at (axis cs:0.54,3) {rộng 0,06};
+\node[font=\footnotesize, anchor=west] at (axis cs:0.04,2) {rộng 0,02};
+\node[font=\footnotesize, anchor=south] at (axis cs:0.5,1.1) {rộng 0,24};
+\end{axis}
+\end{tikzpicture}\par
 \vspace{0.1cm}
-\textbf{Năm phát triển 2019--2023}
+{\centering \scriptsize\color{TextSoft} Minh họa: khoảng $\hat\mu\pm\hat\sigma$ với tâm 0,02 và 0,50; $\hat\sigma=0{,}03$ (raw), $0{,}5$ (logit).}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\framesubtitle{Chọn $\hat\sigma$: Residual}
+\small
+\textit{Năm ngoái mô hình thực tế sai bao nhiêu thì năm nay dự kiến sai bấy nhiêu.}
+\[\hat\sigma_{\text{year}}=\sqrt{\frac{1}{n}\sum_{\text{program}}\big(y-\hat\mu\big)^2_{\text{year}-1}}\]
+\begin{itemize}\setlength{\itemsep}{0.3em}
+  \item $y=g(\text{cutoff\_rank})$ thật của năm $\text{year}-1$; $\hat\mu$ là dự báo ngoài mẫu cho năm đó.
+  \item $y-\hat\mu$: sai số của từng chương trình; RMSE là căn trung bình bình phương các sai số, trên $n$ chương trình.
+  \item Một $\hat\sigma$ \textbf{chung} cho mọi chương trình trong năm.
+  \item Chỉ dùng năm trước nên không rò rỉ: năm $\text{year}$ chưa có điểm chuẩn khi dự báo.
+\end{itemize}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\framesubtitle{Chọn $\hat\sigma$: Interval}
+\begin{columns}[T]
+\begin{column}{0.6\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=7.6cm, height=5.2cm, axis lines=left, ymin=0, ymax=0.62, ytick=\empty,
+  xmin=-4.4, xmax=0.4, xtick={-2.94,-1.99,-1.04},
+  xticklabels={$lo$\\[-0.2em]{\tiny top 5\%}, $\hat\mu$\\[-0.2em]{\tiny top 12\%}, $hi$\\[-0.2em]{\tiny top 26\%}},
+  xticklabel style={align=center}, xlabel={\scriptsize $g(\text{cutoff\_rank})$},
+  tick label style={font=\scriptsize}, axis line style={TextSoft}, every tick/.style={TextSoft}, clip=false]
+\addplot[draw=none, fill=MainColor!25, domain=-2.94:-1.04, samples=50] {exp(-(x+1.99)^2/(2*0.5476))/(0.74*sqrt(2*pi))} \closedcycle;
+\addplot[MainColor, line width=1.2pt, domain=-4.4:0.4, samples=120] {exp(-(x+1.99)^2/(2*0.5476))/(0.74*sqrt(2*pi))};
+\draw[TextSoft, dashed] (axis cs:-1.99,0.2) -- (axis cs:-1.99,0.56);
+\node[font=\small\bfseries, text=MainColor] at (axis cs:-1.99,0.28) {80\%};
+\node[font=\scriptsize, text=TextSoft] at (axis cs:-3.75,0.14) {10\%};
+\node[font=\scriptsize, text=TextSoft] at (axis cs:-0.23,0.14) {10\%};
+\draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, BadRed, line width=0.8pt] (axis cs:-2.94,0.07) -- (axis cs:-1.04,0.07)
+  node[midway, above, font=\scriptsize, text=BadRed] {$hi-lo=2\times1{,}28\,\hat\sigma$};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.38\textwidth}
+\raggedright\small
+\begin{itemize}\setlength{\itemsep}{0.3em}
+  \item $lo$ ($q_{0,1}$): cutoff\_rank năm nay chỉ có \textbf{10\%} khả năng thấp hơn mức này.
+  \item $hi$ ($q_{0,9}$): \textbf{90\%} khả năng thấp hơn mức này.
+  \item $\hat\sigma$: Chọn vùng chuẩn có là 80\% khớp đúng $[lo;\ hi]$:
+  \[\hat\sigma=\frac{hi-lo}{2\times1{,}28}=\frac{1{,}9}{2{,}56}\approx0{,}74\]
+\end{itemize}
+\end{column}
+\end{columns}
+{\scriptsize\color{TextSoft} Số liệu minh họa.}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\raggedright\small
+\textbf{Chấm bằng student\_rank ảo.} Không có danh sách đỗ, trượt, nên đặt student\_rank ảo ở mọi mức phân vị 0,01; 0,02; \dots; 0,99.
+
+\vspace{0.15cm}
+Mỗi chương trình $\times$ student\_rank ảo cho một \textbf{cặp $(p, y)$}:
+\begin{itemize}\setlength{\itemsep}{0.1em}
+  \item $p$: probability mô hình báo, tính \textbf{trước} khi biết điểm chuẩn.
+  \item $y = 1$ (đỗ) nếu student\_rank ảo $\le$ cutoff\_rank thật, ngược lại $y = 0$.
+\end{itemize}
+So $p$ với $y$ bằng Brier, log loss, ECE (nhỏ hơn là tốt hơn).
+\end{column}
+\begin{column}{0.5\textwidth}
+\centering
 
 \vspace{0.05cm}
 \footnotesize
@@ -1306,162 +1439,271 @@ raw / interval\textsuperscript{*} & 0,0822 & 0,3306 & 0,0323\\
 \bottomrule
 \end{tabular}
 
-\vspace{0.15cm}
-{\scriptsize * phân phối lag-1. Hơn nó 0,0643 [0,0269; 0,1256]: \good{nhận}.}
-\end{column}
-\begin{column}{0.52\textwidth}
-\begin{block}{Quyết định}
-\small Chọn \textbf{logit / residual}. Log loss phạt nặng nhất khi mô hình tự tin mà sai.
-\end{block}
+\vspace{0.1cm}
+{\scriptsize\raggedright \textsuperscript{*}Phân phối của mốc lag-1 (trạng thái hiện tại). logit / residual giảm log loss 0,0643 [0,0269; 0,1256] $\Rightarrow$ \textbf{nhận}.\par}
+
 \end{column}
 \end{columns}
 \end{frame}
 
 \begin{frame}
-\frametitle{Độ bao phủ sau CQR}
-\textbf{Độ bao phủ} là tỉ lệ điểm chuẩn thật nằm trong khoảng dự báo. Mục tiêu: \textbf{0,80}.
-
-\vspace{0.15cm}
-\footnotesize
-\begin{tabular}{llrrr}
-\toprule
-Năm & Tập & Thô & Sau CQR & Độ rộng\\
-\midrule
-2020 & phát triển & 0,529 & \bad{0,718} & 0,306\\
-2021 & phát triển & 0,572 & \bad{0,722} & 0,299\\
-2022 & phát triển & 0,795 & 0,912 & 0,451\\
-2023 & phát triển & 0,828 & 0,836 & 0,290\\
-2024 & holdout & 0,859 & 0,821 & 0,231\\
-2025 & holdout & 0,699 & \bad{0,580} & 0,198\\
-\bottomrule
-\end{tabular}
-
-\vspace{0.15cm}
-{\scriptsize Năm sốc (2020: đề dễ; 2025: điểm gãy CT2018) bao phủ 0,638, năm thường 2021--2024 0,825. Năm 2025: mức nới học từ 2024 âm ($-$0,106) nên khoảng hẹp lại. Nới theo tỷ lệ độ rộng nên không khoảng nào bị lật.}
+\frametitle{Bước 3.1: Xác suất đỗ (probability)}
+\small
+\begin{columns}[T]
+\begin{column}{0.32\textwidth}
+\raggedright
+\textbf{Brier}
+\[\frac{1}{n}\sum_i (p_i-y_i)^2\]
+Sai lệch bình phương trung bình.
+\begin{itemize}\footnotesize
+  \item Báo 0,9, đỗ: phạt 0,01.
+  \item Báo 0,9, trượt: phạt 0,81.
+  \item Luôn báo 0,5: Brier = 0,25.
+\end{itemize}
+\end{column}
+\begin{column}{0.34\textwidth}
+\raggedright
+\textbf{Log loss}
+\[-\frac{1}{n}\sum_i \big[y_i\ln p_i+(1-y_i)\ln(1-p_i)\big]\]
+Phạt rất nặng khi tự tin mà sai.
+\begin{itemize}\footnotesize
+  \item Báo 0,9, trượt: phạt 2,30.
+  \item Báo 0,99, trượt: phạt 4,61 (Brier chỉ 0,98).
+  \item Luôn báo 0,5: log loss = 0,693.
+  \item Chỉ số chính để chọn phương án.
+\end{itemize}
+\end{column}
+\begin{column}{0.32\textwidth}
+\raggedright
+\textbf{ECE}
+\[\sum_{b=1}^{10}\frac{n_b}{n}\,\big|\bar p_b-\bar y_b\big|\]
+Chia 10 nhóm theo $p$; so xác suất báo trung bình $\bar p_b$ với tỷ lệ đỗ thật $\bar y_b$.
+\begin{itemize}\footnotesize
+  \item Nhóm báo 0,74, đỗ thật 0,64: lệch 0,10.
+  \item Chỉ đo ``70\% có đúng là 70\%''; không đo khả năng phân biệt đỗ, trượt.
+\end{itemize}
+\end{column}
+\end{columns}
+\vfill
+{\scriptsize\color{TextSoft} VD minh họa.}
 \end{frame}
 
-\subsection{Phát hành}
 \begin{frame}
-\frametitle{Sổ quyết định}
+\frametitle{Bước 3.2: Khoảng dao động lower -- upper}
+\framesubtitle{Khoảng thô và hiệu chỉnh CQR: kéo ra hoặc thu vào}
 \centering
-\footnotesize
-\begin{tabular}{llll}
-\toprule
-Bước & Ứng viên tốt nhất & Gain [CI 95\%] & Kết quả\\
-\midrule
-Bước 1 & \code{block\_population\_ratio} & 0,0046 [$-$0,0168; 0,0254] & \bad{dừng}\\
-Bước 2 & (không có đặc trưng) & 0 & \bad{không nhận}\\
-Bước 3 & logit / residual & 0,0643 [0,0269; 0,1256] & \good{nhận}\\
-\bottomrule
-\end{tabular}\\[0.05cm]
-{\scriptsize Bước 1, 2: RMSE; bước 3: log loss so với phân phối của lag-1 (raw / interval). CI: bootstrap trường $\times$ năm.}
+\begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize]
+\draw[TextSoft, -{Stealth[length=1.5mm]}] (0.6,0) -- (9.6,0) node[right] {thang $g$};
+\draw[TextSoft, densely dotted] (3,2.15) -- (3,0); \node[below] at (3,0) {$q_{0,1}$};
+\draw[TextSoft, densely dotted] (7,2.15) -- (7,0); \node[below] at (7,0) {$q_{0,9}$};
+\draw[decorate, decoration={brace, amplitude=4pt}, TextSoft] (3,2.2) -- (7,2.2) node[midway, above=4pt] {khoảng thô, độ rộng $w$};
+% Q > 0: kéo ra
+\node[anchor=east, text=MainColor] at (1.6,1.5) {\textbf{$Q>0$: kéo ra}};
+\draw[TextSoft!50, line width=7pt] (3,1.5) -- (7,1.5);
+\draw[MainColor, line width=3pt] (2,1.5) -- (8,1.5);
+\draw[MainColor] (2,1.32) -- (2,1.68) (8,1.32) -- (8,1.68);
+\node[above, text=MainColor] at (2,1.68) {$lo$};
+\node[above, text=MainColor] at (8,1.68) {$hi$};
+\draw[{Stealth[length=1.2mm]}-, MainColor] (2.05,1.2) -- (2.95,1.2) node[midway, below] {$Q w$};
+\draw[-{Stealth[length=1.2mm]}, MainColor] (7.05,1.2) -- (7.95,1.2) node[midway, below] {$Q w$};
+% Q < 0: thu vào
+\node[anchor=east, text=BadRed] at (1.6,0.55) {\textbf{$Q<0$: thu vào}};
+\draw[TextSoft!50, line width=7pt] (3,0.55) -- (7,0.55);
+\draw[BadRed, line width=3pt] (3.6,0.55) -- (6.4,0.55);
+\draw[BadRed] (3.6,0.37) -- (3.6,0.73) (6.4,0.37) -- (6.4,0.73);
+\node[above, text=BadRed] at (3.6,0.73) {$lo$};
+\node[above, text=BadRed] at (6.4,0.73) {$hi$};
+\end{tikzpicture}
 
-\vspace{0.3cm}
-\raggedright
-\begin{itemize}\small
-  \item \textbf{Bản phát hành}: lag-1 (0 đặc trưng) + siêu tham số mặc định + phân phối \textbf{logit / residual}.
-  \item \textbf{Năm phát triển} 2019--2023: dùng cho mọi quyết định.
-  \item \textbf{Năm holdout} 2024--2025: chỉ đánh giá một lần, sau khi mọi quyết định đã xong.
-  \item \textbf{K-fold ngẫu nhiên lạc quan giả}: RMSE 0,1145 so với 0,1679 khi chia theo năm (lạc quan hơn 32\%), vì mô hình “thấy tương lai” của chính chương trình.
+{\scriptsize\color{TextSoft} Sơ đồ minh họa. Xám: khoảng thô; màu: khoảng sau CQR.}
+
+\vspace{0.1cm}
+\raggedright\footnotesize
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Công thức}
+\[w = q_{0,9}-q_{0,1}\]
+\[lo = q_{0,1} - Q\,w,\qquad hi = q_{0,9} + Q\,w\]
+\[\text{lower} = g^{-1}(lo),\qquad \text{upper} = g^{-1}(hi)\]
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Các mốc}
+\begin{itemize}\setlength{\itemsep}{0.1em}
+  \item $q_{0,1}, q_{0,9}$: khoảng thô, $g(\text{prog\_prior})$ cộng phân vị 0,1 và 0,9 của phần thay đổi.
+  \item $Q$: phân vị 0,8 của $\max(q_{0,1}-y,\ y-q_{0,9})/w$ trên năm trước, $y = g(\text{cutoff\_rank})$ thật.
+  \item Năm trước khoảng thô chứa dưới 80\% thì $Q>0$, kéo ra; trên 80\% thì $Q<0$, thu vào.
 \end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.2: Khoảng dao động lower -- upper}
+\framesubtitle{Độ bao phủ sau CQR}
+\raggedright
+\textbf{Độ bao phủ}: tỉ lệ chương trình có $\text{cutoff\_rank}$ thật nằm trong khoảng. Mục tiêu: \textbf{0,80}.
+\begin{columns}[T]
+\begin{column}{0.58\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=7.2cm, height=5cm, ybar, bar width=7pt, ymin=0, ymax=1.05, enlarge x limits={abs=0.55cm}, clip=false,
+  symbolic x coords={2020,2021,2022,2023,2024,2025}, xtick=data, ytick={0,0.2,0.4,0.6,0.8,1},
+  yticklabels={$0$,$0{,}2$,$0{,}4$,$0{,}6$,$0{,}8$,$1$}, tick label style={font=\scriptsize},
+  axis lines=left, axis line style={TextSoft}, every tick/.style={TextSoft},
+  legend style={font=\scriptsize, draw=none, fill=none, at={(0.5,1.04)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=6pt}},
+  nodes near coords style={font=\tiny}]
+\addplot[fill=TextSoft!35, draw=none] coordinates {(2020,0.529) (2021,0.572) (2022,0.795) (2023,0.828) (2024,0.859) (2025,0.699)};
+\addplot[fill=MainColor, draw=none, nodes near coords, point meta=explicit symbolic] coordinates {(2020,0.718)[0,718] (2021,0.722)[0,722] (2022,0.912)[0,912] (2023,0.836)[0,836] (2024,0.821)[0,821] (2025,0.580)[0,580]};
+\legend{Thô, Sau CQR}
+\draw[BadRed, dashed, line width=0.8pt] (axis cs:2020,0.8) -- (axis cs:2025,0.8);
+\end{axis}
+\end{tikzpicture}\par
+{\scriptsize\color{TextSoft} 2020--2023: phát triển; 2024--2025: holdout. Nét đứt: mục tiêu 0,80.}
+\end{column}
+\begin{column}{0.4\textwidth}
+\raggedright\small
+CQR giả định \textbf{năm nay sai giống năm trước}.
+\begin{itemize}\setlength{\itemsep}{0.2em}
+  \item Năm thường 2021--2024: bao phủ 0,825, gần mục tiêu.
+  \item Năm sốc (2020: đề dễ; 2025: điểm gãy CT2018): 0,638.
+  \item 2025: mức nới học từ 2024 âm ($-$0,106) nên khoảng hẹp lại đúng lúc cần rộng ra.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.3: Tầng}
+\begin{columns}[T]
+\begin{column}{0.53\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=6.6cm, height=5.2cm, xmin=0, xmax=1, ymin=0, ymax=1, axis lines=left,
+  xtick={0,0.31,0.91}, xticklabels={$0$,$0{,}31$,$0{,}91$}, ytick={0,0.5,0.9,1}, yticklabels={$0$,$0{,}5$,$0{,}9$,$1$},
+  xlabel={\scriptsize probability}, ylabel={\scriptsize tỷ lệ đỗ thực tế}, tick label style={font=\scriptsize},
+  axis line style={TextSoft}, every tick/.style={TextSoft}, clip=false]
+\fill[BadRed!8] (axis cs:0,0) rectangle (axis cs:0.31,1);
+\fill[GoodGreen!10] (axis cs:0.91,0) rectangle (axis cs:1,1);
+\draw[GoodGreen, dashed, line width=0.7pt] (axis cs:0,0.9) -- (axis cs:1,0.9);
+\draw[BadRed, dashed, line width=0.7pt] (axis cs:0,0.5) -- (axis cs:1,0.5);
+\node[font=\tiny, text=BadRed] at (axis cs:0.155,0.96) {rủi ro cao};
+\node[font=\tiny, text=TextSoft] at (axis cs:0.61,0.96) {cạnh tranh};
+\node[font=\tiny, text=GoodGreen, anchor=east] at (axis cs:0.995,0.05) {an toàn};
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.025,0.008) -- (axis cs:0.025,0.026);
+\fill[MainColor] (axis cs:0.025,0.017) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.075,0.028) -- (axis cs:0.075,0.101);
+\fill[MainColor] (axis cs:0.075,0.067) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.125,0.043) -- (axis cs:0.125,0.221);
+\fill[MainColor] (axis cs:0.125,0.123) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.175,0.053) -- (axis cs:0.175,0.335);
+\fill[MainColor] (axis cs:0.175,0.175) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.225,0.073) -- (axis cs:0.225,0.413);
+\fill[MainColor] (axis cs:0.225,0.217) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.275,0.092) -- (axis cs:0.275,0.490);
+\fill[MainColor] (axis cs:0.275,0.263) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.325,0.120) -- (axis cs:0.325,0.540);
+\fill[MainColor] (axis cs:0.325,0.304) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.375,0.156) -- (axis cs:0.375,0.595);
+\fill[MainColor] (axis cs:0.375,0.348) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.425,0.228) -- (axis cs:0.425,0.648);
+\fill[MainColor] (axis cs:0.425,0.406) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.475,0.300) -- (axis cs:0.475,0.705);
+\fill[MainColor] (axis cs:0.475,0.488) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.525,0.385) -- (axis cs:0.525,0.763);
+\fill[MainColor] (axis cs:0.525,0.566) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.575,0.483) -- (axis cs:0.575,0.811);
+\fill[MainColor] (axis cs:0.575,0.639) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.625,0.587) -- (axis cs:0.625,0.857);
+\fill[MainColor] (axis cs:0.625,0.715) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.675,0.652) -- (axis cs:0.675,0.887);
+\fill[MainColor] (axis cs:0.675,0.762) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.725,0.706) -- (axis cs:0.725,0.911);
+\fill[MainColor] (axis cs:0.725,0.801) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.775,0.757) -- (axis cs:0.775,0.934);
+\fill[MainColor] (axis cs:0.775,0.842) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.825,0.806) -- (axis cs:0.825,0.949);
+\fill[MainColor] (axis cs:0.825,0.873) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.875,0.851) -- (axis cs:0.875,0.961);
+\fill[MainColor] (axis cs:0.875,0.905) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.925,0.895) -- (axis cs:0.925,0.972);
+\fill[MainColor] (axis cs:0.925,0.934) circle (1.6pt);
+\draw[MainColor!70, line width=0.8pt] (axis cs:0.975,0.970) -- (axis cs:0.975,0.992);
+\fill[MainColor] (axis cs:0.975,0.982) circle (1.6pt);
+\end{axis}
+\end{tikzpicture}\par
+\end{column}
+\begin{column}{0.45\textwidth}
+\raggedright\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+\textbf{Miền} & \textbf{Tên} & \textbf{Mô tả}\\
+\midrule
+$[0;\ 0{,}31)$ & \textcolor{BadRed}{\textbf{Rủi ro cao}} & Tỷ lệ đỗ $\le 50\%$ (cận trên CI)\\
+$[0{,}31;\ 0{,}91)$ & \textbf{Cạnh tranh} & Còn lại\\
+$[0{,}91;\ 1]$ & \textcolor{GoodGreen}{\textbf{An toàn}} &Tỷ lệ đỗ $\ge 90\%$ (cận dưới CI)\\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}
+\frametitle{Bước 3.3: Tầng}
+\framesubtitle{Cách tính ngưỡng 0,91 và 0,31}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\small
+\textbf{Dãy xác suất}: $[t;\ t+0{,}05)$, $t \in \{0;\ 0{,}01;\ \dots;\ 0{,}99\}$; khi $t \ge 0{,}95$ dãy là $[t;\ 1]$.
+
+\vspace{0.1cm}
+\textbf{Tỷ lệ đỗ của dãy}: trong các cặp có $p$ thuộc dãy,
+\[\text{tỷ lệ đỗ} = \frac{\text{số cặp có } y = 1}{\text{số cặp}}\]
+CI 95\%: bootstrap trường $\times$ năm.
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{center}
+\begin{tikzpicture}[
+  st/.style={draw=MainColor, fill=MainColor!10, rounded corners=3pt, line width=0.6pt, text width=5.2cm, align=center, font=\scriptsize, inner sep=2pt, minimum height=0.55cm},
+  half/.style={st, text width=2.45cm, minimum height=0.9cm},
+  arr/.style={-{Stealth[length=1.4mm]}, line width=0.6pt, draw=TextSoft}]
+\node[st] (a) {\textbf{1. Tạo cặp} $(p, y)$: chương trình $\times$ 99 student\_rank ảo};
+\node[st, below=0.2cm of a] (b) {\textbf{2. Chia dãy} $[t;\ t+0{,}05)$};
+\node[st, below=0.2cm of b] (c) {\textbf{3. Mỗi dãy}: tỷ lệ đỗ, CI 95\%};
+\node[half, below left=0.3cm and -2.6cm of c, fill=GoodGreen!8, draw=GoodGreen] (d) {\textbf{4. An toàn}\\ quét từ trên xuống; dừng ở dãy đầu tiên có cận dưới $< 0{,}90$};
+\node[half, below right=0.3cm and -2.6cm of c, fill=BadRed!8, draw=BadRed] (e) {\textbf{5. Rủi ro cao}\\ quét từ 0 lên; dừng ở dãy đầu tiên có cận trên $> 0{,}50$};
+\node[half, below=0.2cm of d, minimum height=0.5cm, fill=GoodGreen!18, draw=GoodGreen] (f) {$t$ dừng $+\ 0{,}01$: $p \ge \mathbf{0{,}91}$};
+\node[half, below=0.2cm of e, minimum height=0.5cm, fill=BadRed!18, draw=BadRed] (g) {cuối dãy trước: $p < \mathbf{0{,}31}$};
+\foreach \x/\y in {a/b,b/c,c/d,c/e,d/f,e/g} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+\end{column}
+\end{columns}
 \end{frame}
 
 \begin{frame}
 \frametitle{Đánh giá trên holdout 2024--2025}
-\begin{columns}[T]
-\begin{column}{0.56\textwidth}
-\footnotesize
-\begin{tabular}{lrrrrr}
-\toprule
-Phần & n & \multicolumn{2}{c}{RMSE} & \multicolumn{2}{c}{MAE}\\
- & & 5.4 & PH & 5.4 & PH\\
-\midrule
-Tổng & 6.954 & 0,1930 & \textbf{0,1617} & 0,1315 & \textbf{0,0972}\\
-2024 & 3.428 & 0,1417 & \textbf{0,1416} & 0,0768 & \textbf{0,0747}\\
-2025 & 3.526 & 0,2323 & \textbf{0,1791} & 0,1846 & \textbf{0,1192}\\
-\bottomrule
-\end{tabular}
-
-\vspace{0.2cm}
-\small
-\begin{itemize}
-  \item Bản phát hành = lag-1 cho dự báo điểm. Bản 5.4 (\code{block\_population\_ratio}) kém lag-1 $-$0,0313, gần hết ở 2025.
-  \item Trung vị phân phối kém lag-1 về MAE (0,1002 so với 0,0972) $\Rightarrow$ hiển thị $\mu$.
-  \item Phân rã Brier: độ tin cậy nhỏ ở cả 2 lưới $\Rightarrow$ giữ \code{RANK\_GRID}.
-\end{itemize}
-\end{column}
-\begin{column}{0.4\textwidth}
-\textbf{Xác suất trên holdout}
-
-\vspace{0.1cm}
-\footnotesize
-\begin{tabular}{lrr}
-\toprule
- & PH & PP lag-1\\
-\midrule
-Brier & \textbf{0,0742} & 0,0778\\
-Log loss & \textbf{0,2612} & 0,3482\\
-ECE & \textbf{0,0332} & 0,0505\\
-Bao phủ 80\% & 0,699 & \textbf{0,754}\\
-\bottomrule
-\end{tabular}
-
-\vspace{0.15cm}
-{\scriptsize Lưới \code{RANK\_GRID} (99 mức phân vị). PH: phát hành; PP lag-1: raw / interval.}
-\end{column}
-\end{columns}
-\end{frame}
-
-\begin{frame}
-\frametitle{Đối chiếu với điểm chuẩn thật năm 2026}
-\begin{itemize}
-  \item 1.177 chương trình có điểm chuẩn thật 2026 trong phạm vi; \textbf{596} ghép được với dòng dự báo.
-  \item Chưa có phổ điểm 2026: phân vị dự báo được đổi ra điểm bằng phổ điểm 2025.
-\end{itemize}
-\vspace{0.1cm}
 \centering
-\begin{tabular}{lrrr}
+\footnotesize
+\begin{tabular}{lrrrrrrr}
 \toprule
-Dự báo & MAE (điểm) & Sai $\le$ 1 điểm & Độ lệch TB\\
+ & & \multicolumn{2}{c}{\textbf{Dự báo \code{cutoff\_rank}}} & \multicolumn{4}{c}{\textbf{Dự báo xác suất trúng tuyển}}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}
+Phần & n & RMSE & MAE & Brier & Log loss & ECE & Bao phủ 80\%\\
 \midrule
-Phát hành (phân vị $\to$ điểm, phổ 2025) & 1,21 & 55,0\% & 0,08\\
-Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
+Tổng & 6.954 & 0,1617 & 0,0972 & 0,0742 & 0,2612 & 0,0332 & 0,699\\
+2024 & 3.428 & 0,1416 & 0,0747 & 0,0611 & 0,2150 & 0,0280 & 0,821\\
+2025 & 3.526 & 0,1791 & 0,1192 & 0,0869 & 0,3061 & 0,0556 & 0,580\\
 \bottomrule
 \end{tabular}
 
-\vspace{0.3cm}
-\justifying
-\begin{block}{Cách hiểu}
-\small Phân vị dự báo là phân vị 2025; đổi ra điểm bằng phổ 2025 cho lại gần đúng điểm chuẩn 2025, nên hai dòng gần nhau: chênh 0,02 điểm là sai số quy đổi. Bản 5.4 có MAE 2,27, vậy sai số đó do mô hình. Kiểm dự báo phân vị cần phổ điểm 2026.
-\end{block}
-\end{frame}
-
-%=========================================================
-\section{Triển khai hệ thống}
-%=========================================================
-
-\begin{frame}
-\frametitle{Bản phát hành, API và giao diện}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\textbf{Bản phát hành} \code{20261216-142111-63b5ea}
-\begin{itemize}\small
-  \item Mốc lag-1 (không đặc trưng, phân vị lưu dạng hằng số) + logit / residual: đúng kết quả của B1--B3. API trả \code{predictor} = \code{lag1}.
-  \item Kèm dự báo ngoài mẫu 2020--2025 (18.583 chương trình-năm) làm \textbf{lịch sử dự báo}.
-  \item Pipeline tất định: hai lần chạy \code{train} cho cùng metadata và cùng lịch sử dự báo (holdout: bao phủ 0,699; log loss 0,2612).
+\vspace{0.4cm}
+\raggedright\small
+\begin{itemize}\setlength{\itemsep}{0.3em}
+  \item $\hat\mu$ chính là lag-1 (phân vị năm trước): dự báo \code{cutoff\_rank} không thêm gì so với lag-1.
+  \item Bao phủ 0,699 $<$ 0,80: khoảng hơi hẹp. 2024 đạt (0,821); 2025 hụt (0,580) do CQR học từ 2024 yên ổn nên thu hẹp khoảng đúng năm sốc.
+  \item Mọi chỉ số đều kém đi ở 2025 (điểm gãy CT2018).
 \end{itemize}
-\end{column}
-\begin{column}{0.48\textwidth}
-\textbf{Luồng một lần dự báo}
-\begin{enumerate}\small
-  \item Người dùng nhập tổng điểm tổ hợp hoặc phân vị.
-  \item BE tra phân vị thí sinh trên phổ điểm.
-  \item Áp công thức xác suất với $\mu$, $\sigma$ của chương trình.
-  \item FE hiển thị xác suất, phân tầng (0,91 / 0,31), kịch bản, \textbf{lịch sử điểm chuẩn} và \textbf{lịch sử dự báo}.
-\end{enumerate}
-{\scriptsize API \code{/api/v1}: \code{predict}, \code{programs}, \code{cdf}, \code{trends}, \ldots{} BE không cần Spark.}
-\end{column}
-\end{columns}
 \end{frame}
 
 %=========================================================
@@ -1484,12 +1726,12 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \begin{column}{0.48\textwidth}
 \textbf{Phương pháp và đánh giá}
 \begin{itemize}\small
-  \item 0/38 đặc trưng hơn lag-1 ổn định qua các năm: dự báo điểm chỉ bằng lag-1, đóng góp nằm ở phân phối.
+  \item 0/38 đặc trưng hơn lag-1 ổn định qua các năm: dự báo \code{cutoff\_rank} chỉ bằng lag-1, đóng góp nằm ở phân phối.
   \item Bốc lại năm chỉ có 4--5 năm; CI lạc quan với ứng viên được chọn.
   \item CQR chỉ hiệu chỉnh bằng năm trước: năm sốc thiếu bao phủ (2025: 0,580).
   \item Holdout đã được xem ở các phiên bản trước, không còn độc lập hoàn toàn.
   \item Xác suất chỉ hậu kiểm bằng nhãn thay thế (không có dữ liệu đỗ, trượt thật).
-  \item Ngưỡng phân tầng 0,91 / 0,31 chọn trên thí sinh ảo, chưa kiểm bằng đỗ, trượt thật.
+  \item Ngưỡng phân tầng 0,91 / 0,31 chọn trên student\_rank ảo, chưa kiểm bằng đỗ, trượt thật.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -1510,8 +1752,8 @@ Giữ nguyên điểm chuẩn 2025 & \textbf{1,19} & \textbf{59,7\%} & 0,20\\
 \begin{frame}
 \frametitle{Hướng phát triển}
 \begin{itemize}\small
-  \item Mô hình tuyến tính cho đặc trưng mức năm (độ khó đề, số thí sinh) để tránh lỗi ngoại suy của cây.
-  \item Thu thập lại Google Trends theo cách giữ độ phân giải; bổ sung tín hiệu thị trường lao động.
+  \item Hiệu chỉnh và bổ sung nguồn dữ liệu để đa dạng hóa đặc trưng: thu thập lại Google Trends giữ độ phân giải, thêm tín hiệu thị trường lao động.
+  \item Khắc phục điểm gãy do đổi chương trình giáo dục (CT2018 từ 2025); thử mô hình tuyến tính cho đặc trưng mức năm (độ khó đề, số thí sinh) để tránh lỗi ngoại suy của cây.
   \item Phương án dự báo cho chương trình mới; kiểm ngưỡng phân tầng bằng kết quả đỗ, trượt thật.
   \item Kiểm dự báo phân vị năm 2026 khi có phổ điểm 2026.
 \end{itemize}

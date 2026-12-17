@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs" / "report"
 SKIP = re.compile(r"\\(node|draw|fill|path|coordinate|foreach|def|setlength|vspace|hspace|includegraphics|column|"
-                  r"resizebox|scalebox)|cm|pt\b|em\b|textwidth|linewidth|width")
+                  r"resizebox|scalebox|pgfplotsset)|symbolic x coords|cm|pt\b|em\b|textwidth|linewidth|width")
 
 
 def _numbers(text: str) -> set:

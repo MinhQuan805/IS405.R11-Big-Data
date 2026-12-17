@@ -235,7 +235,7 @@ We use one method for every data source. We first study the data, write a hypoth
 
 \textit{Seed ensemble.} Each ``model'' is the mean of five LightGBM models with different random seeds. The standard deviation between single seeds (0.0003--0.0008) is as large as the effect of many features.
 
-\textit{Description only.} The missing rate and the Spearman correlation with the label and with the residual ($\text{cutoff\_rank} - \text{prog\_prior}$) describe each feature but decide nothing. An earlier version also labelled features with add-one and drop-one tests against two other references; those labels could disagree with the selection, so we removed them.
+\textit{Description only.} The missing rate and the Spearman correlation with the label and with the residual ($\text{cutoff\_rank} - \text{prog\_prior}$) describe each feature but decide nothing.
 
 \subsection{Findings and Features by Data Source}
 \textit{Cutoffs (10 features).} The partial autocorrelation (PACF) of the label is 0.878 at lag 1, but only 0.111 at lag 2 and 0.116 at lag 3. Last year almost decides this year. So the ``lag-1'' forecast (``this year equals last year'') is the baseline that every model must beat. Cutoffs also gather at round floor values: among the 42,852 in-scope rows, 15 points is the most common cutoff (7,985 rows), followed by 16 (2,510) and 14 (2,054). Many programs keep the same raw floor score, so their rank moves with the exam difficulty. From these findings we built seven label-history features (\code{prog\_prior}, which is last year's rank, \code{prog\_lag2}, \ldots) and three cutoff-row features. One of them, \code{cutoff\_floor\_lag1}, marks a program whose cutoff last year was at most 18 points and a whole or half number (15, 15.5, 16, \ldots). Used alone, it does not beat lag-1 ($-0.0051$, CI $[-0.0268;\ 0.0168]$). No label-history feature beats lag-1 when used alone, because the target already contains \code{prog\_prior}; \code{prog\_prior} itself is clearly worse ($-0.0141$, CI $[-0.0273;\ -0.0028]$).
@@ -251,7 +251,7 @@ We use one method for every data source. We first study the data, write a hypoth
 We use only January to June because July and August already contain reactions to exam scores and cutoffs. We compare an entity only with itself, because Google scales each series by an unknown constant. The data quality is low: the queries were sent five per request, and Google scales the five series together. As a result, 80.0\% of the series never reach 100, the median peak of the other series is 4, and 19.1\% of the series are all zero. The seasonality is clear, with a peak in July (1.45 times the mean). No Trends feature beats lag-1, and their correlation with the label is at most 0.03 in absolute value. We keep the Trends data only for description in the interface.
 
 \subsection{Results}
-Table~\ref{tab:featres} sums up the first-round gains by data source. No feature beats lag-1 with a CI above zero; four are worse with a CI below zero, and 37 of 38 have a negative gain. In the previous version, which resampled schools only, one feature was better and 37 were worse (historical numbers): without the years in the bootstrap, the CIs were too narrow, because the differences between years are larger than the differences between features. Features with $|\rho| > 0.9$ form three groups; the selection also tries each group as one candidate, so features that help only together are not missed. No group beats lag-1 (largest group, nine features around \code{prog\_prior}: $-0.0021$, CI $[-0.0140;\ 0.0117]$).
+Table~\ref{tab:featres} sums up the first-round gains by data source. No feature beats lag-1 with a CI above zero; four are worse with a CI below zero, and 37 of 38 have a negative gain. The bootstrap resamples years because the differences between years are larger than the differences between features. Features with $|\rho| > 0.9$ form three groups; the selection also tries each group as one candidate, so features that help only together are not missed. No group beats lag-1 (largest group, nine features around \code{prog\_prior}: $-0.0021$, CI $[-0.0140;\ 0.0117]$).
 
 \begin{table}[!t]
 \caption{First-Round Gain Over Lag-1 by Data Source (38 Features)\label{tab:featres}}
@@ -310,9 +310,9 @@ The correction $\widehat{\text{correction}}$ is the $\lceil(n+1)\cdot 0.8\rceil$
 \text{upper} &= g^{-1}\bigl(\widehat{\text{quantile}}_{0.9} + \widehat{\text{correction}}\cdot w\bigr).
 \end{aligned}
 \end{equation}
-This is correct when the errors of two neighboring years are exchangeable. We check this assumption with the coverage of each year. Dividing by $w$ makes the correction a share of the interval width, so it still fits when the previous year had much wider or narrower intervals. Since conformity is at least $-0.5$, the lower bound can never pass the upper bound.
+This is correct when the errors of two neighboring years are exchangeable. We check this assumption with the coverage of each year. Dividing by $w$ makes the correction a share of the interval width, so it still fits when the previous year had much wider or narrower intervals. A positive correction widens the interval, and a negative one narrows it. Since conformity is at least $-0.5$, the lower bound can never pass the upper bound.
 
-The spread $\sigma$ can be computed in two ways. The \textit{interval} method takes $\sigma$ from the width of the 80\% interval of each program, $\sigma = (g(\text{upper}) - g(\text{lower}))/(2\,\Phi^{-1}(0.9))$. The \textit{residual} method uses one $\sigma$ for all programs: the standard deviation of last year's out-of-time errors in $g$ space.
+The spread $\sigma$ can be computed in two ways. The \textit{interval} method takes $\sigma$ from the width of the 80\% interval, $\sigma = (g(\text{upper}) - g(\text{lower}))/(2\,\Phi^{-1}(0.9))$. With features, the quantile models give each program its own width. With lag-1 there are no features, so the quantile models give one shared quantile of the change, and in logit space $\sigma$ is the same for all programs in a year. The \textit{residual} method uses one $\sigma$ for all programs: the root mean square of last year's out-of-time errors in $g$ space.
 
 \subsection{Admission Probability}
 A student passes when their rank is not larger than the cutoff rank. Because $g$ is increasing,
@@ -323,7 +323,7 @@ A student passes when their rank is not larger than the cutoff rank. Because $g$
 where $\text{student\_rank} = \text{rank}_{\text{block},\text{year}}(\text{score}_{\text{student},\text{block},\text{year}})$ and $\Phi$ is the standard normal CDF. For example (illustration on the raw scale), with $\mu = 0.12$ and $\sigma = 0.04$, a top-8\% student gets $\Phi(1) \approx 0.84$, a top-12\% student gets $0.50$, and a top-16\% student gets $\Phi(-1) \approx 0.16$. If the student has scores in several blocks of the program, we take the highest probability. The interface shows three tiers: safe ($\ge 0.91$), competitive ($[0.31,\ 0.91)$) and high risk ($< 0.31$). The thresholds come from the data (Section~\ref{sec:results}).
 
 \subsection{Checking Probabilities With Proxy Labels}
-We have no data on which real students passed or failed. So, for each labelled program-year, we create virtual students at every rank of a grid, \code{RANK\_GRID} $=\{0.01, 0.02, \ldots, 0.99\}$, and set $\text{proxy\_admitted} = \mathds{1}\{\text{student\_rank} \le \text{cutoff\_rank}\}$. We compare the out-of-time probabilities with these labels using the Brier score, the log loss and the expected calibration error (ECE, 10 bins). The log loss punishes a model most when it is confident and wrong, for example when it says ``95\% safe'' and the student fails.
+We have no data on which real students passed or failed. So, for each labelled program-year, we create virtual student ranks at every point of a grid, \code{RANK\_GRID} $=\{0.01, 0.02, \ldots, 0.99\}$, and set $\text{proxy\_admitted} = \mathds{1}\{\text{student\_rank} \le \text{cutoff\_rank}\}$. We compare the out-of-time probabilities with these labels using the Brier score, the log loss and the expected calibration error (ECE, 10 bins). The log loss punishes a model most when it is confident and wrong, for example when it says ``95\% safe'' and the student fails.
 
 %=====================================================================
 \section{Experiments and Results}\label{sec:results}
@@ -353,7 +353,7 @@ With the full pool, random K-fold gives a development RMSE of 0.1145, while the 
 We compare two targets with the same features, the same expanding training windows and five seeds. The residual target learns $\text{cutoff\_rank} - \text{prog\_prior}$ and predicts $\text{prog\_prior} + \hat f$. The direct target learns $\text{cutoff\_rank}$ itself. Over the development years, the RMSE is 0.1679 for the residual target, 0.1814 for the direct target, and 0.1693 for lag-1. The difference, direct minus residual, is 0.0135 with CI 95\% $[0.0017; 0.0274]$, so the residual target is significantly better. The residual target beats lag-1 in four of five years but is worse in 2019 (0.1951 against 0.1691). The comparison is in the notebook \code{target-parametrization.ipynb}, which calls the same model, seeds and bootstrap functions as the pipeline.
 
 \subsection{Step 1: Features}
-Forward selection starts from lag-1. The candidates are the 38 features and the three correlated groups. In each round the candidate that reduces the RMSE most is tested with the rule. In round 1, the best candidate, \code{block\_population\_ratio}, has a gain of 0.0046 with CI [$-0.0168$; 0.0254], so the selection stops with no feature. The previous version of this work resampled only schools; its CI for the same feature was [0.0012; 0.0079], so it kept the feature. That model was better than lag-1 on the development years but clearly worse on the holdout (RMSE 0.1930 vs.\ 0.1617), almost all of it in 2025. Resampling years puts this year-to-year risk into the CI. The result is negative for single features: none beats lag-1 with a CI above zero. The rule tests features one at a time, so a set that helps only in combination would not pass, and this work does not test such sets.
+Forward selection starts from lag-1. The candidates are the 38 features and the three correlated groups. In each round the candidate that reduces the RMSE most is tested with the rule. In round 1, the best candidate, \code{block\_population\_ratio}, has a gain of 0.0046 with CI [$-0.0168$; 0.0254], so the selection stops with no feature. Its gain changes sign from year to year, and resampling years puts this risk into the CI. The result is negative for single features: none beats lag-1 with a CI above zero. The rule tests features one at a time, so a set that helps only in combination would not pass, and this work does not test such sets.
 
 \subsection{Step 2: Hyperparameters and Ablation}
 The grid has 27 combinations of \code{num\_leaves} $\in \{7, 15, 31\}$, \code{min\_child\_samples} $\in \{20, 40, 80\}$ and \code{n\_estimators} $\in \{200, 400, 800\}$. We do not take the setting with the lowest out-of-time RMSE. We take the simplest setting whose RMSE is within one standard error of the best one. The standard error comes from a paired cluster bootstrap over schools and years (500 draws). The one-standard-error rule is our own choice. Validation over time follows the rolling-origin design of \cite{phung2026}, which also chooses its hyperparameters with rolling-origin cross-validation. With no feature, every setting gives the same lag-1 forecast. The rule then picks the simplest setting (7 leaves, 200 trees, minimum child 80), the gain is 0, and the step keeps the defaults. There is no kept feature, so the ablation is empty.
@@ -376,7 +376,7 @@ raw / interval (lag-1) & 0.0822 & 0.3306 & 0.0323\\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:coverage} shows the coverage of the 80\% interval. Year 2019 is missing because CQR needs out-of-time forecasts of the previous year. In shock years, 2020 (an easy exam) and 2025 (the structural break), the coverage stays low: the errors are much larger than in the year before, so the correction from last year is not enough. In 2025 the correction learned from the calm year 2024 is even negative ($-0.106$) and lowers the coverage from 0.699 to 0.580. Together, the two shock years have coverage 0.638 (RMSE 0.1773), while the normal years 2021--2024 reach 0.825 (RMSE 0.1610). In an earlier version, a fixed additive correction learned from a very wide 2021 interval ($-0.968$ on the logit scale) inverted the 2022 intervals. Measuring the correction as a share of the width fixes this: the correction is between $-0.106$ and 0.360, and no interval is inverted or has zero width.
+Table~\ref{tab:coverage} shows the coverage of the 80\% interval. Year 2019 is missing because CQR needs out-of-time forecasts of the previous year. In shock years, 2020 (an easy exam) and 2025 (the structural break), the coverage stays low: the errors are much larger than in the year before, so the correction from last year is not enough. In 2025 the correction learned from the calm year 2024 is even negative ($-0.106$) and lowers the coverage from 0.699 to 0.580. Together, the two shock years have coverage 0.638 (RMSE 0.1773), while the normal years 2021--2024 reach 0.825 (RMSE 0.1610). Because the correction is a share of the width, it stays between $-0.106$ and 0.360, and no interval is inverted or has zero width.
 
 \begin{table}[!t]
 \caption{Coverage of the 80\% Interval by Year\label{tab:coverage}}
@@ -396,25 +396,23 @@ Year & Set & Raw & After CQR & Mean width\\
 \end{table}
 
 \subsection{Holdout Evaluation}
-Table~\ref{tab:holdout} gives the results on 6,954 holdout program-years. The released point forecast is lag-1, so its errors are those of lag-1. The previous version, with \code{block\_population\_ratio}, is shown for comparison: almost all of its loss comes from 2025, when the number of candidates of many blocks changed very strongly and the tree extrapolated badly. The median of the forecast distribution is also worse than lag-1 in MAE (0.1002 vs.\ 0.0972, CI of the gain [$-0.0055$; $-0.0006$]), so the interface shows $\mu$.
+Table~\ref{tab:holdout} gives the results on 6,954 holdout program-years. The released point forecast is lag-1, so its errors are those of lag-1. The error is larger in 2025, the year of the structural break.
 
 \begin{table}[!t]
-\caption{Rank Forecast on the Holdout Years (Release = Lag-1; Prev.\ = Previous Version With One Feature)\label{tab:holdout}}
+\caption{Rank Forecast of the Release (Lag-1) on the Holdout Years\label{tab:holdout}}
 \centering
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrr}
 \toprule
- & & \multicolumn{2}{c}{RMSE} & \multicolumn{2}{c}{MAE}\\
-Part & $n$ & Prev. & Release & Prev. & Release\\
+Part & $n$ & RMSE & MAE\\
 \midrule
-Total & 6,954 & 0.1930 & \textbf{0.1617} & 0.1315 & \textbf{0.0972}\\
-2024 & 3,428 & 0.1417 & \textbf{0.1416} & 0.0768 & \textbf{0.0747}\\
-2025 & 3,526 & 0.2323 & \textbf{0.1791} & 0.1846 & \textbf{0.1192}\\
+Total & 6,954 & 0.1617 & 0.0972\\
+2024 & 3,428 & 0.1416 & 0.0747\\
+2025 & 3,526 & 0.1791 & 0.1192\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-For the probabilities (Table~\ref{tab:prob}), the released distribution is better than the lag-1 distribution on all three metrics, as step 3 found on the development years. Its interval is narrower, so its coverage is lower.
+For the probabilities (Table~\ref{tab:prob}), the released distribution is better than the lag-1 distribution on all three metrics, as step 3 found on the development years. Its interval is narrower, so its coverage is lower. By year, the release has Brier 0.0611 and 0.0869, log loss 0.2150 and 0.3061, and ECE 0.0280 and 0.0556 in 2024 and 2025: all metrics are worse in the break year.
 
 \begin{table}[!t]
 \caption{Admission Probability on the Holdout Years (\code{RANK\_GRID})\label{tab:prob}}
@@ -431,10 +429,10 @@ ECE & \textbf{0.0332} & 0.0505\\
 \end{tabular}
 \end{table}
 
-\textit{Grid and tiers.} The Brier score depends on the grid of virtual students (holdout 0.0742 on \code{RANK\_GRID}, 0.0302 on a log grid denser at top ranks), but the Murphy decomposition shows that the reliability part is small on both (0.0021 and 0.0001); the difference comes from uncertainty and resolution. We keep \code{RANK\_GRID}, which weights all students equally. For the tiers we fixed targets first: in every probability band (width 0.05) of the safe tier, the lower CI bound of the proxy admit rate must be at least 0.90, and in the high-risk tier the upper bound at most 0.50. On the development years this gives 0.91 and 0.31; the old threshold 0.8 fails (band 0.80--0.85: 0.873, CI [0.806; 0.949]). On the holdout, the safe tier has admit rates 0.979 (2024) and 0.939 (2025).
+\textit{Grid and tiers.} The Brier score depends on the grid of virtual student ranks (holdout 0.0742 on \code{RANK\_GRID}, 0.0302 on a log grid denser at top ranks), but the Murphy decomposition shows that the reliability part is small on both (0.0021 and 0.0001); the difference comes from uncertainty and resolution. We keep \code{RANK\_GRID}, which weights all students equally. For the tiers we fixed targets first: in every probability band (width 0.05) of the safe tier, the lower CI bound of the proxy admit rate must be at least 0.90, and in the high-risk tier the upper bound at most 0.50. The targets 0.90 and 0.50 are a design choice with no source. On the development years they give 0.91 and 0.31; the old threshold 0.8 fails (band 0.80--0.85: 0.873, CI [0.806; 0.949]). On the holdout, the safe tier has admit rates 0.979 (2024) and 0.939 (2025).
 
 \subsection{Check With Real 2026 Cutoffs}
-The raw data contain real 2026 cutoffs for 1,177 in-scope programs; 596 of them match a forecast row. The 2026 score distribution is not yet available, so we turned the forecast rank into points with the 2025 distribution. Table~\ref{tab:y2026} shows that the release is close to simply keeping the 2025 cutoff. This is expected: its rank forecast is the 2025 rank, so turning it into points with the 2025 distribution nearly gives the 2025 cutoff back, and the small gap is the error of the conversion. The previous version had MAE 2.27, so its error came from the rank model, not from the conversion. A real check of the rank forecast needs the 2026 distribution.
+The raw data contain real 2026 cutoffs for 1,177 in-scope programs; 596 of them match a forecast row. The 2026 score distribution is not yet available, so we turned the forecast rank into points with the 2025 distribution. Table~\ref{tab:y2026} shows that the release is close to simply keeping the 2025 cutoff. This is expected: its rank forecast is the 2025 rank, so turning it into points with the 2025 distribution nearly gives the 2025 cutoff back, and the small gap is the error of the conversion, not of the model. A real check of the rank forecast needs the 2026 distribution.
 
 \begin{table}[!t]
 \caption{Check With Real 2026 Cutoffs (596 Programs)\label{tab:y2026}}
@@ -473,9 +471,9 @@ The holdout does not block a release: what is released is decided only by the st
 %=====================================================================
 \section{Conclusion}\label{sec:conclusion}
 %=====================================================================
-We built an end-to-end framework that estimates the university admission probability of Vietnamese students from public data only. The framework moves cutoffs to a rank scale, forecasts a calibrated distribution of the cutoff rank, and turns it into a probability for each student. All choices follow one decision rule with out-of-time validation: start from the last-year baseline and keep a change only if it is clearly better. When the bootstrap resamples both schools and years, no feature passes the rule, so the released point forecast is the last-year baseline; the rule keeps the logit distribution, which also has a better log loss than the baseline distribution on the 2024--2025 holdout (0.2612 vs.\ 0.3482). The main lesson is that a feature must be checked for stability across years, not only across schools: a previous version that resampled only schools kept one feature and was clearly worse on the holdout. Every forecast is therefore shown with its own forecast history so that users can judge it.
+We built an end-to-end framework that estimates the university admission probability of Vietnamese students from public data only. The framework moves cutoffs to a rank scale, forecasts a calibrated distribution of the cutoff rank, and turns it into a probability for each student. All choices follow one decision rule with out-of-time validation: start from the last-year baseline and keep a change only if it is clearly better. When the bootstrap resamples both schools and years, no feature passes the rule, so the released point forecast is the last-year baseline; the rule keeps the logit distribution, which also has a better log loss than the baseline distribution on the 2024--2025 holdout (0.2612 vs.\ 0.3482). The main lesson is that a feature must be checked for stability across years, not only across schools: the best single feature, \code{block\_population\_ratio}, helps in some years and hurts in others. Every forecast is therefore shown with its own forecast history so that users can judge it.
 
-Future work includes: a linear model for year-level features (exam difficulty, number of candidates) to avoid the extrapolation problem of trees; a new Google Trends collection that keeps the resolution, plus labor market signals; a method for new programs; real admission outcomes to check the tiers; and a separation of the two error sources of 2026 once its score distribution is published.
+Future work includes: better and more data sources for more varied features, such as a new Google Trends collection that keeps the resolution and labor market signals; a way to handle the break caused by the change of the education program (the 2018 program from 2025), for example a linear model for year-level features (exam difficulty, number of candidates) to avoid the extrapolation problem of trees; a method for new programs; real admission outcomes to check the tiers; and a separation of the two error sources of 2026 once its score distribution is published.
 
 \section*{Acknowledgments}
 The authors thank MSc. Nguyễn Hồ Duy Trí for his guidance during this project.

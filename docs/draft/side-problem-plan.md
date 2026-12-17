@@ -33,7 +33,7 @@ nguyện vọng rơi vào tầng đó, không theo một con số tròn.
 
 1. Chốt trước mục tiêu (quyết định sản phẩm, không phải kết quả dữ liệu), ví dụ: trong tầng an toàn, tỷ lệ trượt thực tế
    không quá 10%; trong tầng rủi ro cao, tỷ lệ đỗ không quá 50%.
-2. Trên dự báo ngoài mẫu của **năm phát triển** (`reports/out_of_time_predictions.parquet`), sinh thí sinh ảo theo
+2. Trên dự báo ngoài mẫu của **năm phát triển** (`reports/out_of_time_predictions.parquet`), sinh student_rank ảo theo
    lưới của mục 3, tính xác suất và nhãn thay thế $\text{proxy\_admitted}$.
 3. Ngưỡng an toàn $t_{\text{safe}}$ = giá trị nhỏ nhất sao cho trong các cặp có $\text{probability} \ge t_{\text{safe}}$,
    cận dưới CI 95% (bootstrap theo trường) của tỷ lệ đỗ $\ge 0{,}9$. Tương tự cho ngưỡng còn lại.
@@ -58,8 +58,8 @@ xác suất **và** `passes_even_competitive`, để nhãn "an toàn" không ph�
 **Giới hạn.** Nhãn thay thế giả định thí sinh đỗ khi phân vị của mình không lớn hơn phân vị điểm chuẩn. Giả định này bỏ
 qua thứ tự nguyện vọng và chỉ tiêu, nên "tỷ lệ đỗ" ở đây là cận trên của tỷ lệ đỗ thật.
 
-**Kết quả (bản 5.5, D24).** Theo dải xác suất rộng 0,05, CI hai chiều theo trường × năm, trên năm phát triển: ngưỡng An toàn
-0,91 (dải 0,80–0,85 có tỷ lệ đỗ 0,873 [0,806; 0,949], không đạt), ngưỡng Rủi ro cao 0,31. Cách tính theo trung bình cả tầng
+**Kết quả (bản 5.5, D24).** Theo dãy xác suất rộng 0,05, CI hai chiều theo trường × năm, trên năm phát triển: ngưỡng An toàn
+0,91 (dãy 0,80–0,85 có tỷ lệ đỗ 0,873 [0,806; 0,949], không đạt), ngưỡng Rủi ro cao 0,31. Cách tính theo trung bình cả tầng
 cho 0,64 nhưng hứa sai với thí sinh ở biên tầng nên bị loại. Holdout (chỉ báo cáo): tầng An toàn 0,979 (2024), 0,939 (2025)
 *(minh chứng: [spec_verification.json](../../reports/spec_verification.json), mục 6.7; đặc tả mục 6.7)*.
 
@@ -108,7 +108,7 @@ báo điểm *(minh chứng: [spec_verification.json](../../reports/spec_verific
 
 ## 3. Lưới hậu kiểm xác suất (#14)
 
-**Thực trạng.** Không có dữ liệu đỗ/trượt thật. Xác suất được hậu kiểm bằng thí sinh ảo đặt tại các mức
+**Thực trạng.** Không có dữ liệu đỗ/trượt thật. Xác suất được hậu kiểm bằng student_rank ảo đặt tại các mức
 $\text{student\_rank}$ của một lưới (đặc tả mục 5.6). Hai lưới cho Brier khác nhau gần gấp đôi (số liệu cập nhật ở mục 6
 của đặc tả): `RANK_GRID` (99 điểm cách đều trên $[0{,}01;\ 0{,}99]$) và `LOG_RANK_GRID` (60 điểm cách đều theo log từ
 $10^{-4}$). Hai lưới đặt trọng số khác nhau lên từng nhóm thí sinh, nên đo hai đại lượng khác nhau. Hiện chưa lưới nào được
@@ -125,7 +125,7 @@ lập luận là đúng.
 **Đề xuất.** Thay cặp lưới hiện tại bằng hai chỉ số có ý nghĩa rõ ràng:
 1. **Chỉ số chính, theo quần thể:** lưới đều, đổi tên thành "trọng số theo thí sinh" (giữ `RANK_GRID`). Đây là chỉ số chọn
    phân phối và báo cáo chính.
-2. **Chỉ số phụ, vùng quyết định:** với mỗi chương trình-năm, đặt thí sinh ảo tại
+2. **Chỉ số phụ, vùng quyết định:** với mỗi chương trình-năm, đặt student_rank ảo tại
    $g^{-1}(\mu + k\sigma)$, $k \in \{-2, -1{,}5, \dots, 2\}$ ($g$ là không gian phân phối đã chọn), tức vùng mà xác suất
    nằm giữa khoảng 0,02 và 0,98. Chỉ số này đo đúng vùng thí sinh phải cân nhắc. Lưới phụ thuộc dự báo nên cũng phải tính
    lại cho mốc lag-1 khi so sánh.

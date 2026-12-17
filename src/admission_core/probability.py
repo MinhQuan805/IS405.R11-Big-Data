@@ -143,7 +143,7 @@ def calibration_table(mu, sigma, actual, grid=RANK_GRID, bins=10, space="raw") -
     """Brier, log loss và bảng tin cậy cho nhãn thay thế proxy_admitted = 1{student_rank <= cutoff_rank}
     trên lưới phân vị student_rank.
 
-    Mỗi chương trình được ghép với mọi điểm của lưới (thí sinh ảo). Xác suất dự đoán được kẹp vào [1e-6, 1 - 1e-6]
+    Mỗi chương trình được ghép với mọi điểm của lưới (student_rank ảo). Xác suất dự đoán được kẹp vào [1e-6, 1 - 1e-6]
     trước khi tính log loss.
 
     Args:
