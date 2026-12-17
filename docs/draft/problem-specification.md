@@ -71,7 +71,7 @@ lấy từ dữ liệu được ghi rõ là *minh họa*; mọi con số khác �
 ## 1. Định nghĩa bài toán
 
 **Tên đề tài:** Framework dự đoán khả năng trúng tuyển Đại học tại Việt Nam dựa trên dữ liệu công khai bên ngoài nhà trường:
-tích hợp điểm chuẩn, phổ điểm thi và tín hiệu thị trường lao động.
+tích hợp điểm chuẩn, phổ điểm thi và mức quan tâm tìm kiếm trực tuyến.
 
 **Bối cảnh và khoảng trống nghiên cứu.** Đề tài xuất phát từ hai hạn chế của các mô hình dự đoán trúng tuyển hiện có:
 - **Phụ thuộc dữ liệu nội bộ của nhà trường.** Các mô hình dựa nhiều vào yếu tố phía trường như **chỉ tiêu tuyển sinh** và **số
@@ -81,7 +81,12 @@ tích hợp điểm chuẩn, phổ điểm thi và tín hiệu thị trường l
   dạng và khác nhau giữa các trường, còn độ khó đề và quần thể thí sinh thay đổi theo năm (mục 5.1).
 
 *Nguồn:* `phung2026` (chỉ tiêu, số hồ sơ) và `sharma2026` (hồ sơ trong hệ thống của trường) cho ý thứ nhất; `civan2026` cho ý
-thứ hai; phần mô tả độ khó đề và quần thể thí sinh là của nhóm, căn cứ mục 5.1.
+thứ hai; phần mô tả độ khó đề và quần thể thí sinh là của nhóm, căn cứ mục 5.1. Phương thức đa dạng và khác nhau giữa các trường,
+đo trên 131.716 dòng điểm chuẩn hợp lệ của Silver: 16 tên phương thức; `Điểm thi THPT` chiếm 58,1% số dòng; 70,9% trong 423
+trường dùng hơn một phương thức (trung vị 3, tối đa 10). Báo cáo, tóm tắt, slide chỉ dùng thứ tự "điểm thi công bố trước điểm chuẩn" (mã chỉ dựa vào thứ tự
+này: nhãn năm trước, phổ điểm mới nhất, Trends tháng 1–6); tên tháng 7, 8 (ở mọi bản, kể cả đặc tả) chỉ còn ở đỉnh Trends (1,45 và 1,41 lần trung bình, mục 5.4). *Minh chứng:*
+[spec_verification.json](../../reports/spec_verification.json) (`mục 4.2 (Điểm chuẩn)`: `valid_admission_methods`,
+`valid_share_national_exam_pct`, `schools_more_than_one_method_pct`; `mục 3, 4.4 (Trends)`: `seasonality_profile_2004_2025`).
 
 Từ đó, đề tài **chỉ dùng dữ liệu công khai bên ngoài nhà trường, trong bối cảnh Việt Nam**, gồm ba nguồn:
 
@@ -101,7 +106,7 @@ $$\text{probability}_{\text{student},\text{program},\text{year}} =
 \mathbb{P}\left(\text{score}_{\text{student},\text{block},\text{year}} \ge \text{cutoff}_{\text{program},\text{year}}\right)$$
 
 **Đọc công thức.** Thí sinh đỗ khi điểm của mình không thấp hơn điểm chuẩn. Ở thời điểm dự báo, điểm của thí sinh **đã
-biết** (công bố tháng 7), nhưng điểm chuẩn **chưa biết** (công bố tháng 8). Vì vậy xác suất đến hoàn toàn từ độ bất định của
+biết** (điểm thi công bố trước), nhưng điểm chuẩn **chưa biết** (công bố sau). Vì vậy xác suất đến hoàn toàn từ độ bất định của
 điểm chuẩn: hệ thống dự báo một **phân phối** cho điểm chuẩn (giá trị khả dĩ nhất và mức dao động quanh nó), rồi tính xem
 điểm của thí sinh vượt điểm chuẩn với xác suất bao nhiêu.
 
@@ -117,12 +122,12 @@ nhiêu phần trăm" khá ổn định qua các năm, kể cả khi điểm thô
 - Nhãn từ 2016 đến 2025. Năm 2016–2017 chỉ làm nguồn cho đặc trưng trễ; do điều kiện ít nhất 2 năm lịch sử (mục 5.0), năm có
   nhãn để huấn luyện bắt đầu từ 2018.
 - Tám tổ hợp có đủ điểm môn trong cả hai nguồn phổ điểm: A00, A01, A02, B00, C00, C01, D01, D07. *Minh chứng:* cấu hình [pipeline.yaml](../../config/pipeline.yaml).
-- **Thời điểm dự báo:** sau khi Bộ GD&ĐT công bố điểm thi (tháng 7), trước khi các trường công bố điểm chuẩn (tháng 8).
+- **Thời điểm dự báo:** sau khi Bộ GD&ĐT công bố điểm thi, trước khi các trường công bố điểm chuẩn (repo không có dữ liệu ngày công bố; mã chỉ dựa vào thứ tự này).
   Đây là lúc thí sinh điều chỉnh nguyện vọng.
 
 **Thông tin có tại thời điểm dự báo năm $\text{year}$.** Hệ thống **không dùng dữ liệu đề án tuyển sinh năm $\text{year}$**
 (danh sách chương trình, tổ hợp, chỉ tiêu, môn hệ số của năm nay). Nguyên tắc chung: mô hình chỉ được dùng thông tin mà thí
-sinh thật sự có trong tay vào tháng 7 năm đó. Nếu huấn luyện bằng thông tin chỉ có sau này (ví dụ đề án được tổng hợp lại sau
+sinh thật sự có trong tay khi điểm thi năm đó vừa công bố. Nếu huấn luyện bằng thông tin chỉ có sau này (ví dụ đề án được tổng hợp lại sau
 mùa tuyển sinh), kết quả đánh giá sẽ đẹp hơn thực tế, gọi là **rò rỉ dữ liệu**. Chỉ có ba nguồn:
 
 | Nguồn | Phần được dùng |
@@ -141,7 +146,7 @@ Hệ quả:
   chưa cho biết chương trình dao động thế nào.
 - Mọi kết quả dự báo đều hiển thị kèm **lịch sử điểm chuẩn** của chương trình và **điểm chuẩn dự đoán quy ra điểm** (mục 7).
 
-**Ngoài phạm vi** (chưa có dữ liệu để cài đặt hay kiểm chứng): chế độ dự báo trước tháng 7, CDF tiên nghiệm từ đề thi thử,
+**Ngoài phạm vi** (chưa có dữ liệu để cài đặt hay kiểm chứng): chế độ dự báo trước khi có điểm thi, CDF tiên nghiệm từ đề thi thử,
   phương sai thay đổi theo tháng, các phương thức xét tuyển khác, và chương trình chưa đủ lịch sử điểm chuẩn.
 
 ## 2. Kiến trúc
@@ -527,7 +532,7 @@ $\text{score\_value}$. **Vì sao phải dùng giới hạn trái.** Trường A 
 Vì điểm thi là số rời rạc (chấm theo bước cố định) nên nhiều thí sinh có cùng một tổng điểm; hai cách tính trên lệch nhau đúng bằng số thí sinh ở
 mức điểm đó, không phải sai số nhỏ có thể bỏ qua.
 
-**Đặc trưng dự đoán.** Phổ điểm năm $\text{year}$ được công bố (tháng 7) trước điểm chuẩn (tháng 8), nên được phép dùng. Năm
+**Đặc trưng dự đoán.** Phổ điểm năm $\text{year}$ được công bố trước điểm chuẩn, nên được phép dùng. Năm
 dự báo chưa có phổ điểm: dùng năm gần nhất, $\text{cdf\_year} = \min(\text{year}, \text{năm cuối có phổ điểm})$, cờ
 `score_prior_proxy_cdf = 1`.
 
@@ -541,7 +546,7 @@ dự báo chưa có phổ điểm: dùng năm gần nhất, $\text{cdf\_year} = 
 **Giải thích các đặc trưng.**
 - `score_prior` trả lời câu hỏi: "nếu trường giữ nguyên điểm chuẩn thô của năm ngoái, thì năm nay mức đó là top bao nhiêu
   phần trăm?". Ví dụ (*minh họa*): năm ngoái điểm chuẩn 24 là top 10%; năm nay đề dễ hơn, 24 điểm là top 18%. Đặc trưng này
-  dùng được vì phổ điểm năm nay có từ tháng 7, trước khi biết điểm chuẩn.
+  dùng được vì phổ điểm năm nay có trước khi biết điểm chuẩn.
 - `score_prior_delta` tách riêng phần thay đổi do độ khó đề: trong ví dụ trên là 0,18 − 0,10 = 0,08.
 - `score_density_at_prior` đếm tỷ lệ thí sinh trong khoảng ±0,5 điểm quanh điểm chuẩn năm ngoái. Ở vùng đông thí sinh, điểm
   chuẩn chỉ nhích 0,5 điểm cũng làm phân vị đổi nhiều.
@@ -843,7 +848,7 @@ nhất 2 chương trình. Giá trị khuyết để trống, LightGBM học hư�
   $\text{scale}_{\text{entity}}$ vẫn khác nhau giữa các thực thể nên mức tuyệt đối không so sánh được; $\text{yoy}$ (so một
   thực thể với chính nó) không bị ảnh hưởng bởi $\text{scale}$ khi $\text{smoothing} = 0$.
 - **Tính mùa vụ rõ.** Hồ sơ theo tháng (chuẩn hóa về trung bình của từng chuỗi): tháng 1–2 thấp nhất (0,72; 0,66), đỉnh tháng
-  7 (1,45, công bố điểm thi), tháng 8 (1,41) và tháng 12 (1,02); đủ 12 tháng từ tháng 1: 0,72; 0,66; 1,06; 0,94; 0,91; 0,92; 1,45; 1,41; 1,08; 0,95;
+  7 (1,45), tháng 8 (1,41) và tháng 12 (1,02); đủ 12 tháng từ tháng 1: 0,72; 0,66; 1,06; 0,94; 0,91; 0,92; 1,45; 1,41; 1,08; 0,95;
   0,90; 1,02. Tính trên 694 chuỗi có trung bình dương, năm 2004–2025. *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (`seasonality_profile_2004_2025`, `seasonality_peak_month`).
 - **Thưa.** Tỷ lệ năm có tổng cửa sổ bằng 0: ngành 57,5%, nhóm ngành 63,4%, trường 27,7% (năm 2016–2025); tỷ lệ `yoy` khuyết tương ứng 55,1%,
   60,9%, 25,2%. *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (`zero_window_share_pct`, `yoy_missing_share_pct`). Tỷ lệ này tính trên dòng entity-năm; tỷ lệ khuyết của đặc trưng ở bảng dưới tính trên chương trình-năm nên khác.
@@ -877,8 +882,8 @@ $\text{yoy}_{2024} = \ln(301/201) \approx 0{,}40$, tức mức quan tâm tăng k
 0 là không đổi. Ý tưởng của đặc trưng: ngành được tìm kiếm nhiều hơn năm trước thì có thể nhiều thí sinh đăng ký hơn, và điểm
 chuẩn lấy top cao hơn.
 
-**Vì sao chỉ dùng tháng 1–6.** Điểm chuẩn công bố tháng 8, và người ta tìm kiếm nhiều nhất quanh tháng 7–8 (mục trên). Nếu
-dùng cả tháng 7–8, đặc trưng sẽ chứa phản ứng của người dùng **sau khi** đã biết điểm thi hay điểm chuẩn, tức là rò rỉ.
+**Vì sao chỉ dùng tháng 1–6.** Người ta tìm kiếm nhiều nhất vào tháng 7–8 (mục trên), sau kỳ thi. Nếu
+dùng cả tháng 7–8, đặc trưng có thể chứa phản ứng của người dùng **sau khi** đã biết điểm thi hay điểm chuẩn, tức là rò rỉ.
 
 Khi $\text{smoothing} = 0$, $\text{yoy}$ bất biến với $\text{scale}_{\text{entity}}$:
 
@@ -1122,6 +1127,7 @@ cao".
 
 - Nhiều tổ hợp: $\text{probability}_{\text{student},\text{program},\text{year}} = \max_{\text{block}}
   \text{probability}_{\text{student},\text{program},\text{block},\text{year}}$ trên các tổ hợp của chương trình mà thí sinh có điểm.
+  BE, FE hiện chỉ tính cho một tổ hợp thí sinh chọn; phép $\max$ chưa được cài đặt (#28).
 - Phân tầng chỉ dựa trên $\text{probability}$: an toàn $\ge 0{,}91$; cạnh tranh $[0{,}31;\ 0{,}91)$; rủi ro cao $< 0{,}31$ (D24, mục 6.7).
 - Năm chưa có phổ điểm: $\text{student\_rank}$ tính trên phổ điểm gần nhất, kết quả có cờ `rank_from_proxy_cdf` và phải hiển
   thị cho người dùng.
@@ -1301,7 +1307,7 @@ Bước này vẫn chạy để chuỗi quyết định không có nhánh riêng
 Phương án tốt nhất là **logit / residual** (tốt nhất ở cả ba chỉ số, giống các bản trước). Trạng thái hiện tại của bước này là
 **phân phối của mốc lag-1** (raw / interval). Mức lợi là log loss của lag-1 trừ log loss của logit / residual, bootstrap hai
 chiều trên log loss từng chương trình: 0,0643 [0,0269; 0,1256], **được nhận**. Không gian logit tốt hơn vì phân vị gần 0 thì
-sai số nhỏ và phân vị ở giữa thì sai số lớn; thang logit giãn hai đầu, nên một $\sigma$ chung trên thang logit hợp với cả hai
+sai số nhỏ và phân vị ở giữa thì sai số lớn (sai số tuyệt đối trung vị của lag-1 trên năm phát triển: 0,014 với phân vị ≤ 0,1; 0,074 với 0,1–0,3; 0,179 với 0,3–0,7; 0,034 với > 0,7; *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json), `mục 6.5 (sai số lag-1 theo vùng phân vị)`); thang logit giãn hai đầu, nên một $\sigma$ chung trên thang logit hợp với cả hai
 vùng (mục 5.6). Log loss phạt nặng nhất khi mô hình tự tin mà sai (mục 5.6), ví dụ báo "an toàn 95%" mà thực tế trượt, là loại
 lỗi gây hại nhiều nhất cho thí sinh.
 
@@ -1612,13 +1618,13 @@ liệu gốc và về điểm nghi vấn tương ứng ở mục 9.2 (ký hiệu
   năm phát triển, đã dùng để ra quyết định, nên trông tốt hơn thực tế (mục 7).
 - **Ngưỡng phân tầng 0,91 / 0,31 dựa trên nhãn thay thế** (D24, #16): tỷ lệ đỗ tính trên student_rank ảo, không phải thí sinh
   thật; mỗi dãy xác suất 0,05 chỉ có vài chục cụm trường × năm nên CI rộng (mục 6.7).
-- **Chương trình nhiều tổ hợp** có một dự báo phân vị chung (nhãn là trung bình trên các cặp dòng, tổ hợp; #9) và lấy xác suất
-  lớn nhất trên các tổ hợp. Điểm quy đổi tính trên phổ điểm của tổ hợp thí sinh hỏi, nên có thể lệch điểm chuẩn công bố của
+- **Chương trình nhiều tổ hợp** có một dự báo phân vị chung (nhãn là trung bình trên các cặp dòng, tổ hợp; #9); theo định nghĩa
+  lấy xác suất lớn nhất trên các tổ hợp, nhưng BE, FE hiện chỉ tính cho một tổ hợp thí sinh chọn (#28). Điểm quy đổi tính trên phổ điểm của tổ hợp thí sinh hỏi, nên có thể lệch điểm chuẩn công bố của
   tổ hợp đó (mục 5.6, 7).
 
 ### 8.6 Ngoài phạm vi
 
-Dự báo trước tháng 7 (trước khi có phổ điểm), CDF tiên nghiệm từ đề thi thử, xấp xỉ chuẩn theo định lý giới hạn trung tâm cho
+Dự báo trước khi có phổ điểm, CDF tiên nghiệm từ đề thi thử, xấp xỉ chuẩn theo định lý giới hạn trung tâm cho
 tổ hợp thiếu dữ liệu (các môn trong tổ hợp tương quan với nhau), phương sai thay đổi theo tháng, các phương thức xét tuyển
 khác, và các chương trình có môn nhân hệ số.
 
@@ -1695,12 +1701,43 @@ Trạng thái theo quyết định của chủ dự án ở bản 5.1 và 5.2: *
 | 25 | **CQR có thể cho khoảng ngược** | Bản 5.3: năm 2022 có độ rộng trung bình −0,005, bao phủ 0,004 (số lịch sử). Bản 5.4 trước D22 (CQR cộng thêm, số lịch sử): $Q = -0{,}968$, 99,97% khoảng năm 2022 lẽ ra bị lật, sau khi khoảng thô năm 2021 quá rộng (bao phủ thô 0,955) (mục 6.5) *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (mục 6.5; số bản 5.4: `lịch sử 5.4 (D22 và bước 3, dựng lại)`). | Đã xử lý (D22): nguyên nhân gốc là CQR cộng một lượng cố định trong khi độ rộng khoảng thô đổi mạnh giữa hai năm (2021: 3,95; 2022: 1,39 trên thang logit). CQR chuẩn hóa theo độ rộng: $Q \ge -0{,}5$ nên không khoảng nào bị lật; năm 2022 $Q = -0{,}245$, bao phủ 0,202 |
 | 26 | **Video `video/` theo bản 5.2** | Lời thoại, giọng đọc (12/12/2026) và `data/video-data.json` kể kết quả bản 5.2: LightGBM {`prog_prior`, `cutoff_floor_lag1`} hơn lag-1 trên holdout (0,0082, số lịch sử). Bản phát hành hiện tại là lag-1 không đặc trưng (mục 6). `video/tools/extract_data.py` còn đọc tệp report của notebook `model-training` đã xóa (D28) | Đã xử lý: chủ dự án yêu cầu xóa thư mục `video/` (chỉ thị trực tiếp); video không còn trong repo, lịch sử git giữ bản cũ |
 | 27 | **$\sigma$ `interval` chung trong năm khi không có đặc trưng** | Mô tả cũ ghi `interval` cho $\sigma$ riêng từng chương trình. Với lag-1, mô hình phân vị `NoChange` trả một phân vị chung của phần thay đổi (`fit_model`, `src/admission_core/modeler/training.py`), nên mỗi năm 2020–2025 chỉ có một giá trị `sigma_interval` (thang logit), ví dụ 2025: 0,6732 so với `sigma_residual` 0,8760 *Minh chứng:* [spec_verification.json](../../reports/spec_verification.json) (`mục 5.6 (sigma interval theo năm, #27)`). | Đã sửa mô tả (mục 5.6, 8.3; báo cáo, slide). Chênh log loss giữa logit / interval và logit / residual (mục 6.4) chỉ do mức $\sigma$; $\sigma$ riêng theo chương trình (hay theo trường, có co về $\sigma$ chung) chưa được thử |
+| 28 | **Xác suất nhiều tổ hợp lấy $\max$ chưa được cài đặt** | Mục 5.6 định nghĩa xác suất của chương trình nhiều tổ hợp là $\max$ trên các tổ hợp thí sinh có điểm. BE `predict` (`src/admission_core/inference.py`) nhận đúng một `block` mỗi yêu cầu, FE (`frontend/src/components/modules/StudentModule.tsx`) cho chọn một tổ hợp; không nơi nào lấy $\max$. Người dùng muốn $\max$ phải tự thử từng tổ hợp | Ghi chú. Báo cáo (mục Distribution Model) mô tả đúng hành vi hiện tại: một tổ hợp do thí sinh chọn |
 
 ## 10. Thay đổi
 
 Các số của bản 5.0–5.4 là lịch sử. Pipeline hiện tại không sinh ra chúng; những số kiểm lại được (bản phát hành còn
 lưu, `reports/` trong lịch sử git) đã được đối chiếu ở bản 5.6 (khóa `lịch sử ...` của
 `spec_verification.json`).
+
+### Bản 5.7 (so với 5.6)
+
+- **Thêm tóm tắt đề tài** `docs/report/project-summary/main.tex` (một trang A4, 13pt, tiếng Anh): tên đề tài, bối cảnh sử
+  dụng, khoảng trống nghiên cứu, phương pháp; số lấy từ mục 1, 4.1 và 6 (không có số mới). Tên báo cáo đổi thành bản tiếng Anh
+  của tên đề tài ở mục 1 (trước: *A Quantile-Based Framework for Estimating University Admission Probability in Vietnam from
+  Public External Data*); báo cáo từ 7 lên 8 trang. Slide thêm khung "Bối cảnh sử dụng" ở phần Giới thiệu. Không đổi phương
+  pháp hay số liệu.
+- **Đổi tên đề tài** (mục 1): "tín hiệu thị trường lao động" thành "mức quan tâm tìm kiếm trực tuyến" (báo cáo, tóm tắt:
+  *Online Search Interest*), vì nguồn thứ ba thật sự dùng là Google Trends, không có dữ liệu thị trường lao động. Đổi cùng lúc ở
+  đặc tả, báo cáo, slide và tóm tắt đề tài. Dữ liệu thị trường lao động vẫn là hướng phát triển (báo cáo mục Conclusion, slide
+  "Kết luận").
+- **Rà soát báo cáo, tóm tắt, slide với pipeline và tài liệu tham khảo** (không đổi phương pháp hay số liệu; mọi số đã đối
+  chiếu với `reports/*.json`, notebook và `metadata.json` của bản phát hành `20261216-142111-63b5ea`). Báo cáo: phần Related
+  Work bỏ các nhận định không có nguồn trong `references.bib` (LightGBM "nhanh", CQR đạt độ bao phủ mục tiêu, Google Trends
+  dùng để nowcast), thay bằng điều `phung2026`, `sharma2026` thật sự nói (cây tăng cường, khoảng theo phân vị phần dư) và mô tả
+  việc đề tài làm; quy tắc một sai số chuẩn mô tả như quy tắc của đề tài, không trích `phung2026` (bài dùng một sai số chuẩn cho số thành phần GMM theo BIC, không tương đương; theo chủ dự án chỉ trích khi nội dung thật sự tương đương), bỏ "We use LightGBM in the same way"; điểm khác biệt thứ ba không còn ghi "xác suất đã hiệu chỉnh" (`dasgupta2026` cũng báo cáo xác suất hiệu chỉnh).
+  Báo cáo, slide: bước 3 dùng năm 2020–2023 (CQR cần năm trước); so mục tiêu học dùng đủ 38 đặc trưng; mô hình điểm của bước
+  1–2 học trên thang phân vị gốc; bỏ câu "lấy xác suất cao nhất trên các tổ hợp" (chưa cài đặt, #28); bước không nhận gì giữ
+  trạng thái của chính bước đó (bước 2 giữ tham số mặc định, không phải lag-1); thiếu dữ liệu ghi đủ bốn loại như mục 8.1.
+  Slide: sơ đồ kiến trúc ghi BE là API Python, FE là Next.js (trước: "Web · NodeJS"); bỏ nguồn "Tuyensinh247" (không có căn cứ
+  trong repo); holdout "chỉ để báo cáo" thay cho "đánh giá một lần" (mâu thuẫn với hạn chế holdout đã được xem). Tóm tắt: bỏ
+  "Most of Vietnamese studies are advising chatbots" (vượt quá `civan2026`), "used once" và "They usually compare…".
+  Câu bối cảnh gắn với số đo được (mục 1): "most universities admit by exam score" thành "58,1% dòng điểm chuẩn hợp lệ";
+  "phương thức khác nhau giữa các trường" kèm 70,9% trong 423 trường dùng hơn một phương thức (khóa mới của
+  `verify_spec_numbers.py`, `cutoff_checks`); bỏ tên tháng 7, 8 khỏi câu về ngày công bố (không có dữ liệu ngày công bố trong repo), chỉ giữ thứ tự điểm thi trước điểm
+  chuẩn và đỉnh Trends tháng 7, 8. Đặc tả cũng bỏ tên tháng khỏi các câu về ngày công bố (mục 1, 1.2, 5.3, 5.4, 11) và `statistics-cheatsheet.md`. Fetcher chỉ mô tả điều
+  repo có: script Google Trends (Python); tệp điểm chuẩn, phổ điểm là đầu vào cho sẵn (mục 3). Theo quyết định của chủ dự án, **không thêm nguồn mới** vào `references.bib`: câu nào không có trong bốn bài thì không trích, chỉ mô tả việc hệ thống làm (CQR, Spark, LightGBM). Sửa thêm hai câu trích vượt quá nguồn: `dasgupta2026` chỉ ghi chia 70/30, không ghi "ngẫu nhiên", nên báo cáo ghi "kiểm tra trên phần hồ sơ giữ lại (30%, 20%), không bài nào báo cáo kiểm định theo năm"; `civan2026` không tự kết luận "không có nghiên cứu Việt Nam dự báo điểm chuẩn", nên báo cáo, slide ghi ba nghiên cứu Việt Nam trong tổng quan đều là chatbot và không nghiên cứu nào dự báo. Rà từng câu tóm tắt và slide với mã: đóng góp "phân phối hiệu chỉnh bằng CQR cho ra xác suất" (báo cáo, slide) sửa thành phân phối cho ra xác suất, kèm khoảng 80% hiệu chỉnh bằng CQR, vì bản phát hành dùng σ residual (RMSE ngoài mẫu năm trước, không qua CQR); "hệ thống xoay quanh Spark" (báo cáo, slide) sửa thành Spark cho làm sạch và dựng nhãn, LightGBM huấn luyện; tóm tắt: luật cận dưới bootstrap > 0 so với lựa chọn hiện tại (bắt đầu từ lag-1; siêu tham số so với bộ mặc định sau khi lọc bằng quy tắc một sai số chuẩn), không phải luôn so với lag-1; báo cáo ghi rõ ví dụ $\text{rank}(24)=0{,}12$ là minh họa; Deployed System ghi $\mu$, $\sigma$ "của chương trình được chọn" (`predict` nhận một chương trình mỗi yêu cầu); Conclusion không còn gọi phân phối là "calibrated", chỉ khoảng 80% được hiệu chỉnh conformal; tóm tắt, slide, abstract không còn nói mọi mô hình đã xem dùng hồ sơ "do nhà trường nắm giữ" (`dasgupta2026` lấy hồ sơ từ công ty tư vấn), chỉ nói dữ liệu riêng; lý do bootstrap theo năm ghi đúng căn cứ D23 (mức lợi đổi dấu giữa các năm); lý do chọn logit kèm số mới (khóa `mục 6.5 (sai số lag-1 theo vùng phân vị)` của `verify_spec_numbers.py`).
+- **Thêm `scripts/export_source.sh`**: nén mã nguồn thành zip (tham số: đường dẫn đầu ra), bỏ dữ liệu (`data-raw/`,
+  `lakehouse/`, `models/releases/`, `*.parquet`), mọi `CLAUDE.md`, `docs/references/` và `.claude/`.
 
 ### Bản 5.6 (so với 5.5)
 

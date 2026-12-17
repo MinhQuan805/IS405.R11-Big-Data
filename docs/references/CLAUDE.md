@@ -69,7 +69,7 @@ chỉ rõ nội dung nào của đề tài liên quan tới bài nào, để tr�
   `guardian_rank`, tức hai biến xếp hạng **trùng thông tin**.
 - **Đánh giá xác suất.** Phân rã Brier thành **độ tin cậy** (reliability, độ lệch hiệu chỉnh) và **độ phân giải** (resolution, khả
   năng phân biệt), theo Murphy (1973). Phân tích độ nhạy cho $x_0$, $k$; kiểm tra công bằng theo 8 quốc tịch.
-- **Kiểm định.** Chia ngẫu nhiên 70/30, không theo thời gian.
+- **Kiểm định.** Chia 70/30 trên hồ sơ gộp năm năm; bài không nói cách chia, không có kiểm định theo năm.
 
 ### 2.4 `civan2026`: tổng quan phạm vi về AI trong tuyển sinh đại học
 
@@ -97,9 +97,9 @@ một rủi ro mà đề tài đã tránh hoặc cần tránh.
 | Đơn vị chương trình-năm; phổ điểm và phân vị $\text{rank} = 1 - \widehat{\text{CDF}}$ (đặc tả 5.1, 5.2) | `phung2026` | Cùng hướng | `phung2026` cũng tính số ứng viên vượt điểm chuẩn qua $1 - F(s)$ của phổ điểm |
 | Điểm chuẩn nằm trên lưới rời rạc; ngưỡng sàn tròn, `cutoff_floor_lag1` (đặc tả 5.2) | `phung2026` | Cùng hướng | `phung2026` mô hình hóa điểm chuẩn là lựa chọn trong tập mức được công nhận. Bài không nói về ngưỡng sàn |
 | Quán tính, mốc lag-1, học phần thay đổi so với năm trước (D19) | `phung2026` | Cùng hướng | Mốc "heuristic" của bài là điểm chuẩn theo lịch sử + điều chỉnh dần; hàm mục tiêu phạt thay đổi so với năm trước |
-| Cửa sổ mở rộng, holdout theo thời gian, không dùng năm kiểm tra cho mọi bước chọn (đặc tả 6.1) | `phung2026` / `sharma2026`, `dasgupta2026` | Cùng hướng / đối chứng | `phung2026` dùng rolling-origin và một năm kiểm tra nghiêm ngặt; hai bài kia chia ngẫu nhiên, đúng kiểu đặc tả 6.1 cho thấy lạc quan 32% |
+| Cửa sổ mở rộng, holdout theo thời gian, không dùng năm kiểm tra cho mọi bước chọn (đặc tả 6.1) | `phung2026` / `sharma2026`, `dasgupta2026` | Cùng hướng / đối chứng | `phung2026` dùng rolling-origin và một năm kiểm tra nghiêm ngặt; hai bài kia giữ lại một phần hồ sơ (20%, 30%), không kiểm định theo năm, đúng kiểu đặc tả 6.1 cho thấy lạc quan 32% |
 | Phạm vi mô hình bỏ chương trình thiếu lịch sử (D13, #11, #18) | `phung2026`, `dasgupta2026` | Cùng hướng / phương án | `phung2026` cũng bỏ chương trình mới; `dasgupta2026` cho phương án trộn theo lượng lịch sử (side-problem-plan mục 7) |
-| Chọn đặc trưng bằng gain RMSE ngoài mẫu (đặc tả 5.5, 6.2) | `sharma2026`, `dasgupta2026` | Khác | Hai bài chọn bằng độ quan trọng, ANOVA, SHAP trên dữ liệu chia ngẫu nhiên. Không bài nào dùng *thêm một / bỏ một* |
+| Chọn đặc trưng bằng gain RMSE ngoài mẫu (đặc tả 5.5, 6.2) | `sharma2026`, `dasgupta2026` | Khác | Hai bài chọn bằng độ quan trọng, ANOVA, SHAP trên dữ liệu chia không theo thời gian. Không bài nào dùng *thêm một / bỏ một* |
 | Đặc trưng trùng lặp, *bỏ một* bị che (#3, #23) | `dasgupta2026` | Cùng hướng | Độ quan trọng có điều kiện cho thấy hai biến xếp hạng trùng thông tin (side-problem-plan mục 8) |
 | Phân phối dự báo, khoảng tin cậy, xác suất | `phung2026`, `dasgupta2026` | Cùng hướng | `phung2026` dùng khoảng theo phân vị của phần dư; `dasgupta2026` báo cáo xác suất có hiệu chỉnh. Không bài nào dùng CQR |
 | Hậu kiểm xác suất, Brier, lưới (#14, D25) | `dasgupta2026` | Phương án | Phân rã Brier (đã áp dụng ở bản 5.5); chỉ số gộp vô nghĩa ở vùng dự báo gần hằng (side-problem-plan mục 3) |
@@ -116,6 +116,9 @@ một rủi ro mà đề tài đã tránh hoặc cần tránh.
 | Introduction, khoảng trống 1 | `phung2026`, `sharma2026` | Đã sửa (bản tài liệu 14/12/2026): trước ghi cả hai dùng "chỉ tiêu và số hồ sơ"; nay tách: `phung2026` dùng chỉ tiêu, số hồ sơ, `sharma2026` dùng hồ sơ ứng viên nội bộ |
 | Introduction, khoảng trống 2 | `civan2026` | Đúng |
 | Related Work, Admission prediction | `dasgupta2026`, `sharma2026`, `civan2026`, `phung2026` | Đã sửa: trước ghi các bài "dự báo kết quả của thí sinh hoặc điểm chuẩn của chương trình" và "dùng chỉ tiêu, số hồ sơ"; thực tế `dasgupta2026` dự báo thư mời, `sharma2026` dự báo nhập học, cả hai dùng hồ sơ không công khai |
+| Related Work, Models and uncertainty | `sharma2026`, `phung2026` | Thêm (bản 5.7): LightGBM là một mô hình cơ sở của stacking trong `sharma2026`; `phung2026` dự báo số hồ sơ và tỷ lệ nhập học bằng cây tăng cường, biểu diễn độ bất định bằng phân phối phần dư và khoảng theo phân vị. Không bài nào dùng CQR hay dữ liệu tìm kiếm; các câu về CQR, Google Trends, Spark nay chỉ mô tả việc đề tài làm |
+| Related Work, câu kết (điểm khác biệt thứ ba) | `phung2026` | Sửa (bản 5.7): trước ghi "xác suất đã hiệu chỉnh thay vì một điểm chuẩn", nhưng `dasgupta2026` cũng báo cáo xác suất hiệu chỉnh; nay ghi đề tài phục vụ thí sinh, còn `phung2026` quyết định điểm chuẩn cho trường |
+| Experiments, Step 2 (quy tắc một sai số chuẩn) | — | Bỏ trích dẫn (bản 5.7, theo chủ dự án: chỉ trích khi nội dung thật sự tương đương). `phung2026` dùng một sai số chuẩn để chọn số thành phần GMM theo BIC, không phải chọn siêu tham số trên lưới như đề tài; câu trong báo cáo chỉ mô tả quy tắc của đề tài (`training.py:one_se_best`) |
 
 ## 5. Điều bốn bài không hỗ trợ
 
@@ -124,7 +127,8 @@ Không trích dẫn bốn bài này cho các nội dung sau:
 - Phương pháp *thêm một / bỏ một* và bốn nhãn kết luận (đặc tả 5.5 đến bản 5.3; bỏ ở bản 5.4, D21): không bài nào đề xuất. Nguồn phù hợp nằm ngoài thư mục
   (lý thuyết liên quan mạnh / yếu của John, Kohavi & Pfleger 1994; wrapper của Kohavi & John 1997; LOCO của Lei và cộng sự
   2018), chủ dự án quyết định có thêm hay không.
-- Bootstrap theo cụm, CQR, LightGBM, thang phân vị của điểm chuẩn.
+- Bootstrap theo cụm, CQR (mã trích Romano và cộng sự 2019, chưa có trong `references.bib`), thang phân vị của điểm chuẩn.
+  LightGBM chỉ được hỗ trợ ở mức "là một mô hình cơ sở trong `sharma2026`", không cho tính chất của thư viện.
 - Google Trends.
 
 ### 5.1. Nguồn ngoài thư mục đề xuất cho phương pháp kiểm nghiệm đặc trưng (#23, side-problem-plan mục 8)

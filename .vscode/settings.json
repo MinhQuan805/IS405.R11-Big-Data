@@ -30,6 +30,7 @@
         "-interaction=nonstopmode",
         "-file-line-error",
         "-outdir=%OUTDIR%",
+        "-auxdir=%WORKSPACE_FOLDER%/.latex-build/%RELATIVE_DIR%",
         "%DOC%"
       ],
       "env": {
@@ -47,5 +48,5 @@
   ],
   "latex-workshop.latex.recipe.default": "first",
   "latex-workshop.latex.autoBuild.run": "never",
-  "latex-workshop.latex.outDir": "%WORKSPACE_FOLDER%/.latex-build/%DOCFILE%"
+  "latex-workshop.latex.outDir": "%DIR%"
 }

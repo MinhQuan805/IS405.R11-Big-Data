@@ -1,0 +1,60 @@
+% Project summary (one A4 page, 13 pt, English B1-B2). Compile with XeLaTeX:  latexmk -xelatex main.tex
+% Every number comes from docs/draft/problem-specification.md (lines marked "Minh chứng"); keep it in step with
+% docs/report/main-report/main.tex and docs/report/slide/main.tex.
+\documentclass[a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.2em}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\newcommand{\head}[1]{\par\smallskip{\bfseries #1}\par}
+
+\begin{document}
+\fontsize{13}{15.5}\selectfont
+
+\begin{center}
+University of Information Technology -- Faculty of Information Systems\\[4pt]
+{\large\bfseries PROJECT SUMMARY}\\[4pt]
+Cao Thái Bảo -- Võ Minh Quân
+\end{center}
+\vspace{-6pt}\hrule\vspace{2pt}
+
+\head{Project title}
+A Framework for Predicting University Admission Chances in Vietnam from Public Data Outside the University:
+Combining Cutoff Scores, Exam Score Distributions and Online Search Interest.
+
+\head{Context of use}
+Vietnamese students receive their National High School exam scores before universities publish their cutoff
+scores; Google Trends interest in schools and majors peaks in July and August. In this gap, students, parents and teachers must choose programs and put them in order. The
+only cutoffs they can see are from past years, but exam difficulty changes a lot: 0.8\% of A00 candidates reached 24
+points in 2018, but 23.7\% did in 2020. Through a web page, our system gives each student a chance of admission at this
+moment for every program with enough cutoff history.
+
+\head{Research gap}
+\begin{itemize}
+\item The admission models we reviewed need private data, such as quotas, the number of applications or applicant
+records. These records are held by the school or by recruitment agencies, so outside users cannot apply the models.
+\item In a recent review of AI in admissions, the three Vietnamese studies are all advising chatbots; none predicts
+cutoffs or admission chances. Yet Vietnam is a hard case: admission methods differ between schools (70.9\% of 423 schools in our data use more
+than one), and exam difficulty
+and the pool of candidates change every year.
+\end{itemize}
+
+\head{Method}
+\begin{itemize}
+\item \textbf{Public data only:} Past cutoff scores, the scores of all 9.6 million exam candidates, and Google Trends.
+Raw data are kept unchanged; cleaning, labels and features run on Apache Spark; LightGBM trains on one machine.
+\item \textbf{Rank scale:} Each cutoff becomes ``the top share of candidates'' in its subject block, so cutoffs can be
+compared across years.
+\item \textbf{Distribution, not one number:} LightGBM can predict the change of rank from last year; quantile models with
+conformal calibration give an 80\% interval; a normal distribution in logit space turns the forecast into a probability.
+\item \textbf{Strict out-of-time testing:} Every choice (features, model settings, distribution) is made on the years 2019--2023 and kept only if it beats
+the current choice, starting from the last-year baseline, with a 95\% bootstrap bound above zero; the years 2024--2025 are used only for reporting. No feature passes, so
+the released forecast is the last-year rank itself; the gain is in the distribution, which on the holdout has a lower log
+loss than the baseline distribution (0.2612 vs.\ 0.3482).
+\end{itemize}
+
+\end{document}

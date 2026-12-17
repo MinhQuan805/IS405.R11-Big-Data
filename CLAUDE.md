@@ -33,8 +33,8 @@ sửa).
 | Huấn luyện, hiệu chỉnh, đánh giá, bản phát hành | Đặc tả mục 6, 8, 9; `docs/draft/big-data-pipeline-specification.md` mục 5; `docs/draft/data-contract.md` mục 3, 4; báo cáo mục Experiments, Deployed System, Limitations; slide "Xây dựng mô hình" (Kết quả thực nghiệm) |
 | BE (`api.py`, `inference.py`, `probability.py`), FE (`frontend/`) | Đặc tả mục 7; `docs/draft/data-contract.md` mục 5 (API); `docs/draft/huong-dan-van-hanh.md` mục 5; báo cáo mục Deployed System |
 | Cấu hình `config/pipeline.yaml` | Mọi mục của đặc tả nhắc khóa đó; `docs/draft/huong-dan-van-hanh.md` |
-| Lệnh chạy, cài đặt, phụ thuộc (`requirements.txt`, `pyproject.toml`) | `docs/draft/huong-dan-van-hanh.md`; `README.md` mục "Chạy nhanh" |
-| Thêm, xóa, đổi tên tệp hay thư mục | `docs/draft/cau-truc-du-an.md`; bảng tài liệu trong `README.md`; mọi liên kết tới tệp đó |
+| Lệnh chạy, cài đặt, phụ thuộc (`requirements.txt`, `pyproject.toml`) | `docs/draft/huong-dan-van-hanh.md`; `README.md` mục "Chạy nhanh" và "Hướng dẫn vận hành" (bản chép của tài liệu trên) |
+| Thêm, xóa, đổi tên tệp hay thư mục | `docs/draft/cau-truc-du-an.md`; `README.md` mục "Cấu trúc dự án" (bản chép của tài liệu trên) và bảng tài liệu; mọi liên kết tới tệp đó |
 | Hạn chế mới, điểm nghi vấn mới | Đặc tả mục 8, 9.2; báo cáo mục Limitations; slide "Kết luận" (Hạn chế); `docs/draft/side-problem-plan.md` nếu có đề xuất xử lý |
 
 ## 3. Quy tắc về số liệu
@@ -61,8 +61,8 @@ sửa).
   `\cite` trong nội dung; phần cuối liệt kê toàn bộ `docs/report/slide/references.bib` (`\nocite{*}`), giống hệt tệp của báo cáo.
 - Nút Build của LaTeX Workshop dùng recipe `latexmk (xelatex)` khai báo trong `.vscode/settings.json`; không đổi về
   pdflatex vì `fontspec` cần XeLaTeX.
-- Tệp sinh ra khi biên dịch (`*.aux`, `*.log`, `*.pdf` tạm…) không phải tài liệu; nên biên dịch ra thư mục tạm
-  (`latexmk -outdir=<tạm>`).
+- Tệp trung gian khi biên dịch (`*.aux`, `*.log`, `*.xdv`…) không phải tài liệu; để chúng ở thư mục tạm, còn PDF nằm cạnh
+  `main.tex`: `latexmk -xelatex -outdir=. -auxdir=<repo>/.latex-build/<thư mục tương đối>` (nút Build làm đúng như vậy).
 
 ## 5. Quy tắc làm việc khác
 

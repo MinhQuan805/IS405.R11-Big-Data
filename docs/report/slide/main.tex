@@ -84,7 +84,7 @@
 % Trang tiêu đề
 \title[Dự đoán khả năng trúng tuyển Đại học]
 {\vspace*{0.85cm}\\\textblack{\small BÁO CÁO ĐỒ ÁN MÔN HỌC}\\[0.05cm]
-\textblack{\normalsize FRAMEWORK DỰ ĐOÁN KHẢ NĂNG TRÚNG TUYỂN ĐẠI HỌC TẠI VIỆT NAM DỰA TRÊN DỮ LIỆU CÔNG KHAI BÊN NGOÀI NHÀ TRƯỜNG: TÍCH HỢP ĐIỂM CHUẨN, PHỔ ĐIỂM THI VÀ TÍN HIỆU THỊ TRƯỜNG LAO ĐỘNG}}
+\textblack{\normalsize FRAMEWORK DỰ ĐOÁN KHẢ NĂNG TRÚNG TUYỂN ĐẠI HỌC TẠI VIỆT NAM DỰA TRÊN DỮ LIỆU CÔNG KHAI BÊN NGOÀI NHÀ TRƯỜNG: TÍCH HỢP ĐIỂM CHUẨN, PHỔ ĐIỂM THI VÀ MỨC QUAN TÂM TÌM KIẾM TRỰC TUYẾN}}
 
 \subtitle{}
 
@@ -95,10 +95,6 @@ Cao Thái Bảo -- 24520145\\
 Võ Minh Quân -- 24521459}
 
 \institute[UIT]
-{\footnotesize
-  Đại học Quốc gia Thành phố Hồ Chí minh\\
-  Trường Đại học Công nghệ Thông tin
-}
 
 \date[12/2026]{\footnotesize Tháng 12 năm 2026}
 
@@ -132,15 +128,40 @@ Võ Minh Quân -- 24521459}
 \section{Giới thiệu}
 %=========================================================
 
+\subsection{Bối cảnh sử dụng}
+\begin{frame}
+\frametitle{Bối cảnh sử dụng}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Khoảng trống giữa điểm thi và điểm chuẩn}
+\begin{itemize}
+  \item \textbf{Trước:} Bộ GD\&ĐT công bố điểm thi THPT.
+  \item \textbf{Sau:} các trường công bố điểm chuẩn.
+  \item Giữa hai mốc, thí sinh, phụ huynh, giáo viên phải \textbf{chọn và xếp thứ tự nguyện vọng}.
+  \item Google Trends về trường, ngành đạt đỉnh đúng tháng 7 (1,45) và 8 (1,41 lần trung bình).
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{So với điểm chuẩn năm trước là chưa đủ}
+\begin{itemize}
+  \item Độ khó đề đổi mạnh: tỷ lệ thí sinh A00 đạt từ 24 điểm là \textbf{0,8\%} năm 2018 nhưng \textbf{23,7\%} năm 2020.
+  \item[$\Rightarrow$] Hệ thống cho mỗi thí sinh \textbf{xác suất trúng tuyển} vào từng chương trình đủ lịch sử điểm chuẩn, qua trang web và HTTP API.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
 \subsection{Khoảng trống nghiên cứu}
 \begin{frame}
 \frametitle{Khoảng trống nghiên cứu}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
-\begin{block}{1. Phụ thuộc dữ liệu nội bộ các trường}
+\begin{block}{1. Phụ thuộc dữ liệu không công khai}
 \begin{itemize}
-  \item Mô hình dựa nhiều vào yếu tố phía trường: \textbf{chỉ tiêu tuyển sinh}, \textbf{số hồ sơ đăng ký}, hồ sơ ứng viên nội bộ.
-  \item Đây là dữ liệu nội bộ, thường \textbf{không công khai}.
+  \item Mô hình dựa nhiều vào dữ liệu riêng: \textbf{chỉ tiêu tuyển sinh}, \textbf{số hồ sơ đăng ký}, hồ sơ ứng viên.
+  \item Đây là hồ sơ \textbf{do nhà trường hay công ty tư vấn nắm giữ}, người ngoài không lấy được.
   \item[$\Rightarrow$] Người dùng bên ngoài (thí sinh, phụ huynh, giáo viên) \textbf{khó áp dụng} trong thực tế.
 \end{itemize}
 \end{block}
@@ -148,8 +169,8 @@ Võ Minh Quân -- 24521459}
 \begin{column}{0.48\textwidth}
 \begin{block}{2. Chưa sát bối cảnh Việt Nam}
 \begin{itemize}
-  \item Tổng quan 25 nghiên cứu AI trong tuyển sinh: \textbf{không nghiên cứu Việt Nam nào} dự báo điểm chuẩn hay xác suất trúng tuyển (3 nghiên cứu Việt Nam đều là chatbot tư vấn).
-  \item Ở Việt Nam, \textbf{phương thức xét tuyển đa dạng} và \textbf{khác nhau giữa các trường}.
+  \item Tổng quan 25 nghiên cứu AI trong tuyển sinh: 3 nghiên cứu Việt Nam đều là chatbot tư vấn, \textbf{không nghiên cứu nào} dự báo điểm chuẩn hay xác suất trúng tuyển.
+  \item Ở Việt Nam, \textbf{phương thức xét tuyển đa dạng} (16 phương thức) và \textbf{khác nhau giữa các trường} (70,9\% trong 423 trường dùng hơn một).
   \item Độ khó đề và quần thể thí sinh thay đổi theo năm (VD chương trình 2018 từ năm 2025).
 \end{itemize}
 \end{block}
@@ -180,7 +201,7 @@ Võ Minh Quân -- 24521459}
 \begin{itemize}\small
   \item Chỉ dùng dữ liệu công khai bên ngoài nhà trường.
   \item Làm việc trên thang phân vị thay vì điểm thô
-  \item Cho ra xác suất đã hiệu chỉnh thay vì một con số điểm chuẩn.
+  \item Phục vụ thí sinh: dự báo phân phối điểm chuẩn rồi đổi ra xác suất trúng tuyển (không phải quyết định điểm chuẩn cho nhà trường).
 \end{itemize}
 \end{frame}
 
@@ -194,8 +215,8 @@ Võ Minh Quân -- 24521459}
   \item Chia theo năm thành 3 vai trò:
 \begin{itemize}
   \item \textbf{Train} (\textit{từ 2018}): Mọi năm trước năm cần dự báo, dùng cho model học (2016--2017 chỉ làm đặc trưng trễ).
-  \item \textbf{Validation} (\textit{2019--2023}): So sánh, lựa chọn đặc trưng, siêu tham số, phân phối.
-  \item \textbf{Test (holdout)} (\textit{2024--2025}): Đánh giá một lần, chỉ để báo cáo.
+  \item \textbf{Validation} (\textit{2019--2023}): So sánh, lựa chọn đặc trưng, siêu tham số; phân phối chỉ dùng 2020--2023 (khoảng CQR cần năm trước).
+  \item \textbf{Test (holdout)} (\textit{2024--2025}): Chỉ để báo cáo, không dùng cho quyết định nào.
 \end{itemize}
 \textbf{Cửa sổ mở rộng} (\textit{expanding window}): Đầu cố định 2018, cuối tiến dần theo năm
 (\textit{train 18--21 → val 22, train 18--22 → val 23,...}).
@@ -226,7 +247,7 @@ Thí sinh đỗ khi điểm của mình không thấp hơn điểm chuẩn:
 \]
 \small{Trong đó, $\text{score}_{\text{student},\text{block},\text{year}}$ đã biết.}
 \vspace{0.5cm}
-\begin{block}{Chỉ dùng thông tin có được vào tháng 7}
+\begin{block}{Chỉ dùng thông tin có được lúc dự báo}
 \small
 \begin{tabular}{ll}
 Điểm chuẩn & Mọi năm $\le \text{year}-1$\\
@@ -278,7 +299,7 @@ Trên $\text{total\_candidates}_{\text{block},\text{year}}$ thí sinh có đủ 
 \node[store, right=of C] (S) {Silver};
 \node[mod,   right=of S] (M) {\textbf{Modeler}\\Spark + LightGBM};
 \node[store, right=of M] (REL) {Release};
-\node[mod,   right=of REL] (BE) {\textbf{Web} $\cdot$ NodeJS};
+\node[mod,   right=of REL] (BE) {\textbf{BE}: API Python\\\textbf{FE}: Next.js};
 \node[store, below=0.6cm of M] (G) {Gold};
 \draw[arr] (F) -- (R); \draw[arr] (R) -- (C); \draw[arr] (C) -- (S);
 \draw[arr] (S) -- (M); \draw[arr] (M) -- (REL); \draw[arr] (REL) -- (BE);
@@ -308,7 +329,7 @@ Release\newline(\textit{Bản phát hành}) & Mô hình, dự báo năm 2026, l�
   \item \textbf{Phổ điểm}: Điểm từng thí sinh 2016--2025 (chương trình 2006 và 2018).
   \item \textbf{Điểm chuẩn}: Dòng điểm chuẩn mọi phương thức, 2010--2026.
   \item \textbf{Google Trends}: 879 truy vấn, vùng VN, chuỗi tháng 2004-01 đến 2026-10.
-  \item Danh mục 506 ngành và 279 tổ hợp (\textit{theo định nghĩa của kênh Tuyensinh247}).
+  \item Danh mục 506 ngành và 279 tổ hợp.
 \end{itemize}
 
 \vspace{0.3cm}
@@ -850,7 +871,7 @@ D01 & 2025 & 360.248 & 3,8\%\\
 \begin{enumerate}\small
   \item \textbf{Chỉ số tương đối}: 0--100, tháng cao nhất là 100. Gửi 5 truy vấn một yêu cầu thì Google chuẩn hóa chung, mỗi yêu cầu đúng một chuỗi đạt 100.
   \item \textbf{Thưa, làm tròn}: Chuỗi nhỏ bị làm tròn về số nguyên, nhiều chuỗi bằng 0.
-  \item \textbf{Mùa vụ}: Đỉnh tháng 7 (công bố điểm thi) và 8 (công bố điểm chuẩn).
+  \item \textbf{Mùa vụ}: Đỉnh tháng 7 (1,45) và 8 (1,41), sau kỳ thi.
 \end{enumerate}
 \vspace{0.1cm}
 {\scriptsize
@@ -1427,6 +1448,7 @@ So $p$ với $y$ bằng Brier, log loss, ECE (nhỏ hơn là tốt hơn).
 \centering
 
 \vspace{0.05cm}
+{\footnotesize\textbf{Năm phát triển 2020--2023}}\\[0.05cm]
 \footnotesize
 \setlength{\tabcolsep}{4pt}\begin{tabular}{lrrr}
 \toprule
@@ -1517,7 +1539,6 @@ Chia 10 nhóm theo $p$; so xác suất báo trung bình $\bar p_b$ với tỷ l�
 
 {\scriptsize\color{TextSoft} Sơ đồ minh họa. Xám: khoảng thô; màu: khoảng sau CQR.}
 
-\vspace{0.1cm}
 \raggedright\footnotesize
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
@@ -1531,7 +1552,7 @@ Chia 10 nhóm theo $p$; so xác suất báo trung bình $\bar p_b$ với tỷ l�
 \begin{itemize}\setlength{\itemsep}{0.1em}
   \item $q_{0,1}, q_{0,9}$: khoảng thô, $g(\text{prog\_prior})$ cộng phân vị 0,1 và 0,9 của phần thay đổi.
   \item $Q$: phân vị 0,8 của $\max(q_{0,1}-y,\ y-q_{0,9})/w$ trên năm trước, $y = g(\text{cutoff\_rank})$ thật.
-  \item Năm trước khoảng thô chứa dưới 80\% thì $Q>0$, kéo ra; trên 80\% thì $Q<0$, thu vào.
+  \item Năm trước khoảng thô chứa $<80\%$: $Q>0$, kéo ra; $>80\%$: $Q<0$, thu vào.
 \end{itemize}
 \end{column}
 \end{columns}
@@ -1717,7 +1738,7 @@ Tổng & 6.954 & 0,1617 & 0,0972 & 0,0742 & 0,2612 & 0,0332 & 0,699\\
 \begin{column}{0.48\textwidth}
 \textbf{Dữ liệu và phạm vi}
 \begin{itemize}\small
-  \item Thiếu chỉ tiêu, số hồ sơ, dữ liệu lọc ảo: mọi biến động cung cầu dồn vào $\sigma$.
+  \item Thiếu chỉ tiêu, số hồ sơ, dữ liệu lọc ảo, điểm ưu tiên khu vực: mọi biến động cung cầu dồn vào $\sigma$.
   \item Điểm gãy 2025 vừa là năm cuối có nhãn vừa là năm holdout.
   \item 29--32\% chương trình-năm ở năm holdout không được dự báo; chương trình mới chưa có phương án.
   \item Google Trends thu thập theo lô 5 truy vấn, mất độ phân giải.
@@ -1742,8 +1763,8 @@ Tổng & 6.954 & 0,1617 & 0,0972 & 0,0742 & 0,2612 & 0,0332 & 0,699\\
 \frametitle{Đóng góp}
 \begin{itemize}\small
   \item Chỉ dùng \textbf{dữ liệu công khai bên ngoài nhà trường} (điểm chuẩn, phổ điểm, mức quan tâm xã hội): người dùng bên ngoài áp dụng được, không cần chỉ tiêu hay số hồ sơ.
-  \item Framework đầu-cuối trên Spark: thu thập, làm sạch có kiểm toán, dựng nhãn trên thang phân vị, huấn luyện, phát hành, API và web.
-  \item Đổi bài toán điểm chuẩn sang \textbf{thang phân vị} và dự báo \textbf{phân phối} hiệu chỉnh bằng CQR, cho ra xác suất trúng tuyển.
+  \item Framework đầu-cuối: dữ liệu thô giữ nguyên; làm sạch có kiểm toán và dựng nhãn trên thang phân vị bằng Spark; huấn luyện LightGBM; phát hành, API và web.
+  \item Đổi bài toán điểm chuẩn sang \textbf{thang phân vị} và dự báo \textbf{phân phối} cho ra xác suất trúng tuyển, kèm khoảng 80\% hiệu chỉnh bằng CQR.
   \item Mọi quyết định dựa trên kiểm định ngoài mẫu theo thời gian; mỗi dự báo kèm lịch sử dự báo để người dùng tự đánh giá.
 \end{itemize}
 \end{frame}

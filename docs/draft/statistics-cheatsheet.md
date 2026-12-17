@@ -152,7 +152,7 @@ $$\text{interest}_{\text{entity},\text{month}} = \text{scale}_{\text{entity}} \c
 **Định nghĩa**: Nowcasting = "bây giờ" (không phải dự báo)
 $$\text{window\_sum}_{\text{entity},\text{year}} = \sum_{\text{month}=1}^{6} \text{interest}_{\text{entity},\text{month}}$$
 
-**Thời điểm**: Tháng 1-6 (trước kỳ thi tháng 7, trước công bố chuẩn tháng 8)
+**Thời điểm**: Tháng 1-6 (cửa sổ kết thúc trước kỳ thi và ngày công bố điểm chuẩn, theo `config/pipeline.yaml`)
 
 ---
 

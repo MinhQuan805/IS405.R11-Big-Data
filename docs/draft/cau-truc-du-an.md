@@ -22,7 +22,7 @@ Cleaner và Modeler được điều khiển bởi một tệp cấu hình duy n
 
 ```text
 IS405.R11-Big-Data/
-├── README.md                    tổng quan, kết quả chính, chạy nhanh
+├── README.md                    tổng quan, kết quả chính, chạy nhanh; chép hướng dẫn vận hành và cấu trúc dự án
 ├── pyproject.toml               package admission-core; lệnh `admission`; cấu hình pytest (marker spark)
 ├── requirements.txt             thư viện cho pipeline, notebook, thu thập dữ liệu, kiểm thử
 │
@@ -43,6 +43,7 @@ IS405.R11-Big-Data/
 │   ├── verify_spec_numbers.py   số kiểm chứng cho tài liệu → reports/spec_verification.json
 ├── helpers/                     crawler Trends bằng Playwright, tiện ích CSV → Parquet, đọc dirs.yaml
 ├── scripts/setup_windows.ps1    tải jar filesystem cho Spark trên Windows (kiểm SHA-256)
+├── scripts/export_source.sh     nén mã nguồn thành zip, bỏ dữ liệu, CLAUDE.md, docs/references/
 ├── tools/                       hadoop-bare-naked-local-fs-0.1.0.jar (không đưa vào git)
 │
 ├── data-raw/                    đầu ra của Fetcher (không đưa vào git)
@@ -169,6 +170,7 @@ Giao diện không chứa dữ liệu tĩnh. Mọi số liệu đến từ API (
 | [statistics-cheatsheet.md](statistics-cheatsheet.md) | người mới | Thuật ngữ và công thức thống kê |
 | [../report/main-report/main.tex](../report/main-report/main.tex) | giảng viên, người đọc ngoài | Báo cáo dạng bài báo (IEEEtran, tiếng Anh, 6–8 trang), tóm tắt đặc tả; biên dịch bằng XeLaTeX |
 | [../report/slide/main.tex](../report/slide/main.tex) | hội đồng | Slide thuyết trình (Beamer, tiếng Việt), 7 phần: Giới thiệu, Phát biểu bài toán, Kiến trúc hệ thống, Phân tích đặc trưng, Xây dựng mô hình, Kết luận, Tài liệu tham khảo; không trích dẫn trong nội dung, liệt kê toàn bộ `references.bib` ở cuối |
+| [../report/project-summary/main.tex](../report/project-summary/main.tex) | giảng viên, hội đồng | Tóm tắt đề tài một trang A4 (13pt, tiếng Anh B1–B2): tên đề tài, bối cảnh sử dụng, khoảng trống nghiên cứu, phương pháp; số lấy từ đặc tả, khớp báo cáo và slide; biên dịch bằng XeLaTeX |
 | [../report/main-report/references.bib](../report/main-report/references.bib), [../report/slide/references.bib](../report/slide/references.bib) | (báo cáo, slide) | Tệp BibTeX, hai bản giống hệt nhau (sửa một bản thì chép sang bản kia); mỗi tài liệu gọi `\bibliography{references}` với kiểu `IEEEtran`; `latexmkrc` cùng thư mục trỏ `BIBINPUTS` về thư mục nguồn để bibtex tìm thấy tệp khi biên dịch ra `-outdir` |
 | [../references/CLAUDE.md](../references/CLAUDE.md) | người viết báo cáo, agent | Tóm tắt bốn tài liệu tham khảo (bản văn bản UTF-16 nằm cùng thư mục) và ánh xạ sang nội dung đề tài |
 | decuong-KLTN.md | giảng viên | Đề cương khóa luận gốc (hiện không có trong repo) |

@@ -82,7 +82,16 @@ python -m pytest                 # toàn bộ (khoảng 2 phút, khởi động 
 python -m pytest -m "not spark"  # chỉ phần không cần Java
 ```
 
-## 7. Sự cố thường gặp
+## 7. Xuất mã nguồn
+
+```bash
+bash scripts/export_source.sh <đường-dẫn-zip>
+```
+
+Nén các tệp git theo dõi và tệp mới chưa bị `.gitignore` loại, bỏ dữ liệu (`data-raw/`, `lakehouse/`, `models/releases/`,
+`*.parquet`), mọi `CLAUDE.md`, `docs/references/` và `.claude/`. Cần `git` và `python` trên PATH.
+
+## 8. Sự cố thường gặp
 
 | Hiện tượng | Nguyên nhân và cách xử lý |
 | --- | --- |
@@ -90,4 +99,4 @@ python -m pytest -m "not spark"  # chỉ phần không cần Java
 | `Py4JError ... getConfs does not exist` | `SPARK_HOME` trỏ tới bản Spark khác. Chạy qua `admission_core` (tự sửa), hoặc bỏ biến môi trường đó |
 | `PySpark does not yet fully support pandas >= 3` | Cài `pandas<3` theo `requirements.txt` |
 | `/health` trả `ready: false` | Chưa chạy `train`, hoặc `manifest.json` không khớp (artifact bị sửa). Chạy lại `train` |
-| Kernel notebook không thấy `duckdb` | Kernel mặc định là Python toàn cục. Dùng kernel `admission-venv` như Mục 4 |
+| Kernel notebook không thấy `duckdb` | Builder chạy bằng Python toàn cục. Chạy builder bằng `.venv\Scripts\python.exe` (kernel `python3` của `.venv`) như Mục 4 |

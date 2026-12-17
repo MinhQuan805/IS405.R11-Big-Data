@@ -77,6 +77,16 @@ def cutoff_checks() -> dict:
     out["programs_single_cutoff_row"] = int((rows == 1).sum())
     out["programs_multi_cutoff_rows"] = int(len(multi))
     out["programs_multi_cutoff_rows_max"] = int(multi.max())
+    # Phương thức xét tuyển khác nhau giữa các trường (đặc tả mục 1; báo cáo Introduction): dòng hợp lệ của Silver.
+    valid = pd.read_parquet(SILVER / "cutoff_scores", columns=["school_id", "score_admission_name", "clean_issue"])
+    valid = valid[valid.clean_issue.isna()]
+    per_school = valid.groupby("school_id").score_admission_name.nunique()
+    out["valid_admission_methods"] = int(valid.score_admission_name.nunique())
+    out["valid_share_national_exam_pct"] = r((valid.score_admission_name == "Điểm thi THPT").mean() * 100, 1)
+    out["schools_with_valid_rows"] = int(len(per_school))
+    out["schools_more_than_one_method_pct"] = r((per_school > 1).mean() * 100, 1)
+    out["methods_per_school_median"] = r(per_school.median(), 1)
+    out["methods_per_school_max"] = int(per_school.max())
     return out
 
 
@@ -730,6 +740,17 @@ def shock_year_checks() -> dict:
     return out
 
 
+def error_by_rank_region() -> dict:
+    """Mục 6.5: sai số tuyệt đối của lag-1 theo vùng phân vị (căn cứ chọn không gian logit), dự báo ngoài mẫu năm phát triển."""
+    ev, oof, space, dev, hold = _released_oof()
+    part = oof[oof.score_year.isin(dev)]
+    regions = pd.cut(part.prog_prior, [0, 0.1, 0.3, 0.7, 1.0001], include_lowest=True,
+                     labels=["<=0.1", "0.1-0.3", "0.3-0.7", ">0.7"])
+    err = (part.cutoff_rank - part.prog_prior).abs()
+    return {str(k): {"n": int(len(g)), "abs_err_median": r(g.median(), 3), "abs_err_mean": r(g.mean(), 3)}
+            for k, g in err.groupby(regions, observed=True)}
+
+
 def holdout_probability_by_year() -> dict:
     """Brier, log loss, ECE (RANK_GRID) và độ bao phủ 80% của bộ dự báo đã phát hành, tổng holdout và từng năm holdout.
 
@@ -759,6 +780,7 @@ def main() -> None:
         "mục 6.7 (lưới hậu kiểm xác suất, #14)": probability_grid_checks(),
         "mục 6.7 (MAE so với lag-1, #12)": mae_checks(),
         "mục 6.7 (năm sốc, #4, #13)": shock_year_checks(),
+        "mục 6.5 (sai số lag-1 theo vùng phân vị)": error_by_rank_region(),
         "mục 6.5 (xác suất holdout theo năm)": holdout_probability_by_year(),
         "lịch sử (bản phát hành cũ)": historical_release_checks(),
     }
